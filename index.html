@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>수학 문제 풀기</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=4">
+  <link rel="stylesheet" href="css/style.css?v=6">
   <link rel="manifest" href="manifest-student.webmanifest">
   <link rel="icon" href="icons/student-192.png">
   <link rel="apple-touch-icon" href="icons/student-192.png">
@@ -26,25 +26,27 @@
   <main class="wrap narrow">
     <!-- 1. 학생 정보 -->
     <section id="view-login" class="card hidden">
-      <h1>학생 로그인</h1>
-      <p class="muted">학번과 이름을 정확히 입력하세요. 처음이면 비밀번호 4자리를 새로 정합니다.</p>
+      <div class="login-deco" aria-hidden="true"><span class="d1">Σ</span><span class="d2">ₙHᵣ</span><span class="d3">P(A∩B)</span><span class="d4">(a+b)ⁿ</span><span class="d5">₅C₂</span><span class="d6">f : X → Y</span></div>
+      <div class="login-emblem" aria-hidden="true">Σ</div>
+      <h1>수학 문제 풀기</h1>
+      <p class="login-sub">학번 · 이름 · 비밀번호로 시작하세요</p>
       <form id="form-login">
         <div class="row">
-          <label class="field"><span>학번 (예: 20203)</span><input id="in-no" type="text" inputmode="numeric" maxlength="20" required autocomplete="off"></label>
-          <label class="field"><span>이름</span><input id="in-name" type="text" maxlength="30" required autocomplete="off"></label>
+          <label class="field"><span>학번</span><input id="in-no" type="text" placeholder="예: 20203" inputmode="numeric" maxlength="20" required autocomplete="off"></label>
+          <label class="field"><span>이름</span><input id="in-name" type="text" placeholder="홍길동" maxlength="30" required autocomplete="off"></label>
         </div>
-        <label class="field"><span>비밀번호 (숫자 4자리)</span>
-          <input id="in-pin" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off"></label>
+        <label class="field"><span>비밀번호</span>
+          <input id="in-pin" class="pin-input" type="password" placeholder="숫자 4자리" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off"></label>
         <div id="pin-new-box" class="notice hidden">
           <strong>처음 오셨네요!</strong> 방금 입력한 숫자가 내 비밀번호가 됩니다. 잊지 않도록 한 번 더 입력하세요.
           <div class="small muted" style="margin-top:4px">1234, 0000, 학번 숫자, 생일처럼 친구가 맞힐 수 있는 숫자는 피하세요.</div>
-          <label class="field" style="margin-top:8px"><span>비밀번호 확인</span>
+          <label class="field"><span>한 번 더</span>
             <input id="in-pin2" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off"></label>
         </div>
         <button id="btn-login" class="primary" type="submit">시작하기</button>
         <div id="login-error" class="error"></div>
       </form>
-      <p class="muted small" style="margin-top:14px">비밀번호를 잊어버렸으면 선생님께 초기화를 부탁하세요.</p>
+      <p class="login-foot">처음이면 비밀번호 4자리를 새로 정해요.<br>잊어버렸으면 선생님께 초기화를 부탁하세요.</p>
     </section>
 
     <!-- 2. 문제지 선택 -->

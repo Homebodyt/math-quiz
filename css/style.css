@@ -307,15 +307,56 @@ table.data th { background: #f4f0e6; }
   .topbar button.link { padding: 4px 2px; font-size: .88rem; white-space: nowrap; }
 }
 
-/* ---------- 로그인 화면: 가운데 작은 상자 ---------- */
-#view-login.card { max-width: 340px; margin: 48px auto 0; padding: 28px 26px 22px; text-align: center; }
-#view-login h1 { font-size: 1.4rem; margin-bottom: .3em; }
-#view-login > p.muted:first-of-type { font-size: .88rem; margin-bottom: 1.2em; }
-#view-login .row { display: block; }
-#view-login label.field { text-align: left; margin-bottom: 12px; }
-#view-login input { width: 100%; max-width: none; }
-#view-login .pin-input { text-align: center; }
-#view-login .notice { text-align: left; }
-#view-login button.primary { width: 100%; padding: 11px; margin-top: 4px; font-size: 1rem; }
+/* ---------- 로그인 화면 (앱 첫 화면처럼) ---------- */
+body:has(#view-login:not(.hidden)) {
+  background-color: var(--bg);
+  background-image: linear-gradient(rgba(31,90,69,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(31,90,69,.07) 1px, transparent 1px);
+  background-size: 22px 22px; background-position: center top; min-height: 100vh;
+}
+body:has(#view-login:not(.hidden)) .topbar { display: none; }
+#view-login.card {
+  position: relative; z-index: 1; max-width: 320px; margin: 76px auto 0; padding: 50px 22px 20px; text-align: center;
+  background: #fffefb; border: 1px solid #d3cab8; border-top: 4px double var(--text); border-radius: 2px;
+  box-shadow: 0 1px 0 #d3cab8, 0 18px 40px rgba(60, 45, 15, .13);
+}
+.login-emblem {
+  position: absolute; top: -40px; left: 50%; transform: translateX(-50%);
+  width: 74px; height: 74px; border-radius: 50%; background: var(--accent); color: #fbf9f4;
+  display: flex; align-items: center; justify-content: center;
+  font-family: "STIX Two Text", "Times New Roman", serif; font-style: italic; font-weight: 700; font-size: 40px; line-height: 1; padding-right: 4px;
+  box-shadow: 0 0 0 5px #fffefb, 0 0 0 6px #d3cab8, 0 8px 18px rgba(31, 90, 69, .25);
+}
+#view-login h1 { font-size: 1.45rem; margin: 0 0 .15em; }
+.login-sub { font-size: .82rem; color: var(--text-2); letter-spacing: .06em; margin: 0 0 16px; }
+#view-login form { text-align: left; }
+#view-login label.field, #view-login .row {
+  display: grid; grid-template-columns: 4.2em 1fr; align-items: center; column-gap: 8px;
+  margin: 0; padding: 4px 2px; border-bottom: 1px dotted #c9c0ad;
+}
+#view-login .row { display: block; padding: 0; border: none; }
+#view-login label.field:focus-within { border-bottom: 1.5px solid var(--accent); }
+#view-login label.field > span { margin: 0; font-size: .88rem; font-weight: 700; color: var(--text); }
+#view-login input {
+  width: 100%; max-width: none; height: 36px; padding: 4px 4px; font-size: .98rem;
+  border: none; border-radius: 0; background: transparent;
+}
+#view-login input:focus-visible { outline: none; }
+#view-login input::placeholder { color: #b3ab9b; font-size: .88rem; letter-spacing: 0; }
+#view-login .pin-input { letter-spacing: .45em; font-size: 1.05rem; }
+#view-login .notice { margin: 12px 0 0; padding: 10px 12px; font-size: .84rem; line-height: 1.5; }
+#view-login .notice label.field { margin-top: 6px; border-bottom-color: #b9af99; }
+#view-login button.primary { width: 100%; padding: 12px; margin-top: 18px; font-size: 1rem; letter-spacing: .04em; }
+#view-login button.primary::after { content: ' →'; }
 #view-login .error { text-align: left; }
-#view-login > p.small { margin: 16px 0 0; }
+.login-foot { font-size: .76rem; color: var(--text-2); margin: 14px 0 0; line-height: 1.6; }
+.login-deco span {
+  position: fixed; z-index: 0; pointer-events: none; color: rgba(31, 90, 69, .16);
+  font-family: "STIX Two Text", "Times New Roman", serif; font-style: italic; white-space: nowrap;
+}
+.login-deco .d1 { top: 6%; left: 7%; font-size: 64px; transform: rotate(-12deg); }
+.login-deco .d2 { top: 9%; right: 8%; font-size: 34px; transform: rotate(8deg); }
+.login-deco .d3 { bottom: 16%; left: 5%; font-size: 30px; transform: rotate(6deg); }
+.login-deco .d4 { bottom: 7%; right: 7%; font-size: 36px; transform: rotate(-8deg); }
+.login-deco .d5 { top: 44%; right: 4%; font-size: 28px; transform: rotate(14deg); }
+.login-deco .d6 { top: 40%; left: 3%; font-size: 24px; transform: rotate(-6deg); }
+@media (max-width: 480px) { .login-deco .d5, .login-deco .d6 { display: none; } #view-login.card { margin-top: 64px; } }

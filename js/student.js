@@ -1,7 +1,7 @@
-import { api, isDemo } from './api.js?v=5';
+import { api, isDemo } from './api.js?v=6';
 import { problemHtml, bodyHtml } from './paper.js?v=2';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
-import { DEFAULT_THRESHOLD, SUBJECTS } from './config.js?v=7';
+import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES } from './config.js?v=8';
 
 const $ = (id) => document.getElementById(id);
 const STUDENT_KEY = 'math-quiz-student';   // 학번·이름 (다음에 자동 입력)
@@ -95,18 +95,23 @@ function authFailed(msg) {
 const isAuthError = (m) => /비밀번호|잠겼|등록되지/.test(m || '');
 
 // ---------------- 문제지 ----------------
-// 이미 제출한 문제지 (문제지별 가장 최근 응시). 실패해도 목록은 보여 줌
+// 문제지별 제출 기록 (오래된 것부터 1회, 2회, 3회). 실패해도 목록은 보여 줌
 async function doneSets() {
   const m = new Map();
   try {
     const rec = await api.getMyRecord(student.no, student.name, student.pin);
-    for (const a of rec.attempts || []) if (a.set_id && !m.has(a.set_id)) m.set(a.set_id, a);
+    for (const a of [...(rec.attempts || [])].reverse()) {
+      if (!a.set_id) continue;
+      if (!m.has(a.set_id)) m.set(a.set_id, []);
+      m.get(a.set_id).push(a);
+    }
   } catch { /* 무시 */ }
   return m;
 }
 // 과목 필터: 고른 과목은 이 기기에 기억해 두고 다음에도 그 과목부터 보여 줌
 const SUBJECT_KEY = 'math-quiz-subject';
 let setCache = { sets: [], done: new Map() };
+let doneFilter = 'all';
 async function showSets() {
   $('global-error').textContent = '';
   show('view-sets');
@@ -117,35 +122,47 @@ async function showSets() {
     renderSetList();
   } catch (e) { $('set-list').innerHTML = ''; fail(e); }
 }
+const subjOf = (s) => s.subject || '확률과 통계';
 function renderSetList() {
   const { sets, done } = setCache;
   const saved = localStorage.getItem(SUBJECT_KEY);
-  const subjects = [...new Set([...SUBJECTS, ...sets.map((s) => s.subject || '확률과 통계')])];
+  const subjects = [...new Set([...SUBJECTS, ...sets.map(subjOf)])];
   const sel = saved && subjects.includes(saved) ? saved : 'all';
-  const count = (sub) => sets.filter((s) => sub === 'all' || (s.subject || '확률과 통계') === sub).length;
-  $('subject-chips').innerHTML = ['all', ...subjects].map((sub) => `
-    <button type="button" class="chip" data-subject="${esc(sub)}" aria-pressed="${sub === sel}">${sub === 'all' ? '전체' : esc(sub)}<span class="chip-n">${count(sub)}</span></button>`).join('');
-  $('subject-hint').innerHTML = saved
-    ? `<span class="muted small">고른 과목은 다음에 들어와도 먼저 보여요.</span>`
-    : `<span class="subject-first">내 과목을 눌러 주세요. 다음부터 그 과목 문제지만 먼저 보여요.</span>`;
-  const list = sets.filter((s) => sel === 'all' || (s.subject || '확률과 통계') === sel);
-  $('set-empty').textContent = sets.length === 0 ? '지금 풀 수 있는 문제지가 없습니다.' : `‘${sel}’ 과목에 공개된 문제지가 아직 없어요. ‘전체’를 눌러 다른 과목도 볼 수 있어요.`;
+  const count = (sub) => sets.filter((s) => sub === 'all' || subjOf(s) === sub).length;
+  $('f-subject').innerHTML = ['all', ...subjects].map((sub) =>
+    `<option value="${esc(sub)}"${sub === sel ? ' selected' : ''}>${sub === 'all' ? '전체' : esc(sub)} (${count(sub)})</option>`).join('');
+  $('f-done').value = doneFilter;
+  $('subject-hint').innerHTML = saved ? ''
+    : `<span class="subject-first">‘과목’ 상자를 눌러 내 과목을 골라 주세요. 다음부터 그 과목 문제지만 먼저 보여요.</span>`;
+  const bySubject = sets.filter((s) => sel === 'all' || subjOf(s) === sel);
+  const list = bySubject.filter((s) => doneFilter === 'all' || (doneFilter === 'done') === done.has(s.id));
+  $('set-empty').textContent = sets.length === 0 ? '지금 풀 수 있는 문제지가 없습니다.'
+    : bySubject.length === 0 ? `‘${sel}’ 과목에 공개된 문제지가 아직 없어요. 과목을 ‘전체’로 바꾸면 다른 과목도 볼 수 있어요.`
+    : doneFilter === 'done' ? '아직 완료한 문제지가 없어요.' : '남은 문제지가 없어요. 모두 완료했어요!';
   $('set-empty').classList.toggle('hidden', list.length > 0);
   $('set-list').innerHTML = list.map((s) => {
-    const d = done.get(s.id);
+    const tries = done.get(s.id) || [];
+    const left = MAX_TRIES - tries.length;
+    const btn = tries.length === 0
+      ? `<button class="primary" data-set="${esc(s.id)}" data-title="${esc(s.title)}" data-mode="${esc(s.mode || 'all')}">풀기</button>`
+      : left > 0
+        ? `<button data-set="${esc(s.id)}" data-title="${esc(s.title)}" data-mode="${esc(s.mode || 'all')}">다시 풀기 <span class="left-n">${left}번 남음</span></button>`
+        : `<button disabled>다시 풀기 끝</button>`;
     return `
-      <li class="${d ? 'set-done' : ''}"><div class="grow"><strong>${esc(s.title)}</strong>
-        <div class="muted small">${sel === 'all' ? `<span class="subject-tag">${esc(s.subject || '확률과 통계')}</span> · ` : ''}${s.problem_count}문항 <span class="pill mode-pill">${MODE_LABEL[s.mode] || MODE_LABEL.all}</span>
-        ${d ? `<span class="done-mark">✓ 완료 <span class="done-score">${d.score}/${d.total}</span></span>` : ''}</div></div>
-      <button class="${d ? '' : 'primary'}" data-set="${esc(s.id)}" data-title="${esc(s.title)}" data-mode="${esc(s.mode || 'all')}">${d ? '다시 풀기' : '풀기'}</button></li>`;
+      <li class="set-row${tries.length ? ' set-done' : ''}"><div class="grow"><strong>${esc(s.title)}</strong>
+        <div class="muted small">${sel === 'all' ? `<span class="subject-tag">${esc(subjOf(s))}</span> · ` : ''}${s.problem_count}문항 <span class="pill mode-pill">${MODE_LABEL[s.mode] || MODE_LABEL.all}</span>
+        ${tries.length ? '<span class="done-mark">✓ 완료</span>' : ''}</div></div>
+        <div class="set-side">
+          ${tries.length ? `<div class="tries">${tries.map((a, k) => `<span class="try"><span class="try-n">${k + 1}회</span> ${a.score}/${a.total}</span>`).join('')}</div>` : ''}
+          ${btn}
+        </div></li>`;
   }).join('');
 }
-$('subject-chips').addEventListener('click', (ev) => {
-  const c = ev.target.closest('.chip');
-  if (!c) return;
-  localStorage.setItem(SUBJECT_KEY, c.dataset.subject);
+$('f-subject').addEventListener('change', (ev) => {
+  localStorage.setItem(SUBJECT_KEY, ev.target.value);
   renderSetList();
 });
+$('f-done').addEventListener('change', (ev) => { doneFilter = ev.target.value; renderSetList(); });
 
 $('set-list').addEventListener('click', async (ev) => {
   const b = ev.target.closest('button[data-set]');

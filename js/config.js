@@ -7,4 +7,7 @@ export const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiO
 export const DEFAULT_THRESHOLD = 60;
 
 // 과목 목록 (문제지 과목 고르기 · 학생 화면 과목 필터 순서)
-export const SUBJECTS = ['대수', '미적분Ⅰ', '확률과 통계', '미적분Ⅱ'];
+export const SUBJECTS = ['대수', '미적분Ⅰ', '미적분Ⅱ', '확률과 통계'];
+
+// 문제지 하나를 풀 수 있는 횟수 (처음 1번 + 다시 풀기 2번). SQL submit_attempt 와 같게
+export const MAX_TRIES = 3;

@@ -1,5 +1,5 @@
 // 데이터 저장소: Supabase(실제 운영) 또는 데모(브라우저 localStorage)
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES } from './config.js?v=8';
 import { answersMatch, easyPinReason } from './grade.js';
 import { makeDemoData } from './demo-data.js';
 import { blobToDataUrl } from './image.js';
@@ -162,6 +162,7 @@ const demoApi = {
     const db = load();
     const s = db.sets.find((x) => x.id === setId && x.is_open);
     if (!s) throw new Error('지금은 풀 수 없는 문제지입니다.');
+    if (db.attempts.filter((a) => a.set_id === setId && a.student_no === String(no).trim()).length >= MAX_TRIES) throw new Error('이 문제지는 3번까지만 풀 수 있어요. (처음 1번 + 다시 풀기 2번)');
     const attempt = { id: uid(), set_id: setId, student_no: String(no).trim(), student_name: String(name).trim(), created_at: new Date().toISOString() };
     const results = s.problem_ids.map((pid) => {
       const p = db.problems.find((x) => x.id === pid);

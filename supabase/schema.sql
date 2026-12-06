@@ -209,4 +209,5 @@ grant select on public.response_view to authenticated;
 --    002_problem_images.sql (문제 그림), 003_student_pin.sql (학생 비밀번호 · 내 기록), 004_pin_rules.sql (쉬운 비밀번호 금지 · 잠금 강화),
 --    005_set_modes_and_time.sql (풀이 방식 · 문항별 풀이 시간),
 --    006_labels_and_done.sql (학습지 번호 · 완료 표시),
---    007_set_subject.sql (문제지 과목)
+--    007_set_subject.sql (문제지 과목),
+--    008_attempt_limit.sql (문제지당 3번까지 제출)

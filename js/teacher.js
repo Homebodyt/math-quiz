@@ -1,7 +1,7 @@
-import { api, isDemo } from './api.js?v=5';
+import { api, isDemo } from './api.js?v=6';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
-import { DEFAULT_THRESHOLD, SUBJECTS } from './config.js?v=7';
+import { DEFAULT_THRESHOLD, SUBJECTS } from './config.js?v=8';
 
 const $ = (id) => document.getElementById(id);
 const state = { problems: [], sets: [], responses: [], tab: 'dash', last: null };

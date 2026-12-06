@@ -466,3 +466,18 @@ label.field.inline-check { display: flex; flex-direction: row; white-space: nowr
 .stu-line1 .small-btn { padding: 5px 8px; font-size: .8rem; }
 .stu-line1 > span { margin-right: 2px; }
 @media (max-width: 480px) { #tab-students .card { padding-left: 14px; padding-right: 14px; } .stu-line1 { gap: 4px; } }
+
+/* 교사 문제지 목록: 한 문제지 = 두 줄 */
+.url-line { margin: 0 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t-filters { margin-bottom: 4px; }
+.list > li.tset { display: block; padding: 10px 0; }
+.tset-1, .tset-2 { display: flex; align-items: center; gap: 8px; }
+.tset-2 { margin-top: 2px; }
+.tset-title { flex: 1; min-width: 0; font-size: .95rem; letter-spacing: -.02em; word-break: keep-all; line-height: 1.4; }
+.tset-2 .grow { flex: 1; min-width: 0; font-size: .76rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.01em; }
+.tset-1 { align-items: flex-start; }
+.tset-2 .link { padding: 2px 3px; font-size: .8rem; flex-shrink: 0; }
+.sw { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; padding: 3px 10px 3px 4px; border-radius: 999px; font-size: .78rem; border: 1px solid #bfb6a3; background: #efe9dc; color: var(--text-2); }
+.sw .sw-knob { width: 14px; height: 14px; border-radius: 50%; background: #b9b2a3; }
+.sw.on { background: var(--accent); border-color: var(--accent); color: #fbf9f4; font-weight: 700; }
+.sw.on .sw-knob { background: #fbf9f4; }

@@ -489,18 +489,21 @@ $('btn-copy-url').addEventListener('click', async () => { try { await navigator.
 function renderSets() {
   const takers = new Map();
   for (const r of state.responses) { if (!takers.has(r.set_id)) takers.set(r.set_id, new Set()); takers.get(r.set_id).add(r.student_no); }
-  $('set-list').innerHTML = state.sets.map((s) => `
-    <li class="set-li">
-      <div class="set-info"><strong>${esc(s.title)}</strong>
-        <div class="muted small">${s.problem_ids.length}문항 · 응시 ${takers.get(s.id)?.size || 0}명 · ${fmtDate(s.created_at)}</div>
-        <div class="set-tags"><span class="pill subject-pill">${esc(s.subject || '확률과 통계')}</span><span class="pill">${MODE_LABEL[s.mode] || MODE_LABEL.all}</span>
-          ${s.is_open ? '<span class="pill good">● 공개 중</span>' : '<span class="pill">비공개</span>'}</div></div>
-      <div class="set-actions">
-        <button class="${s.is_open ? '' : 'primary'}" data-toggle="${esc(s.id)}">${s.is_open ? '비공개로' : '공개하기'}</button>
-        <button data-edit="${esc(s.id)}">수정</button>
-        <button class="danger" data-del="${esc(s.id)}">삭제</button></div></li>`).join('')
-    || '<li class="muted">문제지가 없습니다.</li>';
+  const subj = (s) => s.subject || '확률과 통계';
+  const subjects = [...new Set([...SUBJECTS, ...state.sets.map(subj)])];
+  const selS = $('ts-subject').value || 'all', selO = $('ts-open').value || 'all';
+  $('ts-subject').innerHTML = ['all', ...subjects].map((x) => `<option value="${esc(x)}"${x === selS ? ' selected' : ''}>${x === 'all' ? '전체' : esc(x)} (${state.sets.filter((s) => x === 'all' || subj(s) === x).length})</option>`).join('');
+  const list = state.sets.filter((s) => (selS === 'all' || subj(s) === selS) && (selO === 'all' || (selO === 'open') === !!s.is_open));
+  $('set-list').innerHTML = list.map((s) => `
+    <li class="tset">
+      <div class="tset-1"><strong class="tset-title">${esc(s.title)}</strong>
+        <button class="sw ${s.is_open ? 'on' : ''}" data-toggle="${esc(s.id)}" aria-pressed="${!!s.is_open}" title="눌러서 공개/비공개 바꾸기"><span class="sw-knob"></span>${s.is_open ? '공개' : '비공개'}</button></div>
+      <div class="tset-2"><span class="muted small grow">${selS === 'all' ? esc(subj(s)) + ' · ' : ''}${s.problem_ids.length}문항 · 응시 ${takers.get(s.id)?.size || 0}명 · ${MODE_LABEL[s.mode] || MODE_LABEL.all}</span>
+        <button class="link small" data-edit="${esc(s.id)}">수정</button><button class="link small danger" data-del="${esc(s.id)}">삭제</button></div></li>`).join('')
+    || `<li class="muted">${state.sets.length ? '조건에 맞는 문제지가 없습니다.' : '문제지가 없습니다.'}</li>`;
 }
+$('ts-subject').addEventListener('change', renderSets);
+$('ts-open').addEventListener('change', renderSets);
 $('set-list').addEventListener('click', async (e) => {
   const b = e.target.closest('button');
   if (!b) return;

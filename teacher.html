@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>교사용 · 유형별 정답률</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=26">
+  <link rel="stylesheet" href="css/style.css?v=29">
   <link rel="manifest" href="manifest-teacher.webmanifest">
   <link rel="icon" href="icons/teacher-192.png">
   <link rel="apple-touch-icon" href="icons/teacher-192.png">
@@ -105,10 +105,13 @@
       <div class="card">
         <div class="card-head">
           <h2>문제지</h2>
-          <button id="btn-new-set" class="primary">+ 문제지 만들기</button>
+          <button id="btn-new-set" class="primary small-btn">+ 만들기</button>
         </div>
-        <p class="muted small">학생 접속 주소: <code id="student-url"></code> <button id="btn-copy-url" class="link small">복사</button><br>
-          ‘공개’된 문제지만 학생 화면에 보입니다.</p>
+        <p class="muted small url-line">학생 주소 <code id="student-url"></code> <button id="btn-copy-url" class="link small">복사</button></p>
+        <div class="set-filters t-filters">
+          <label class="sel-box"><span>과목</span><select id="ts-subject"></select></label>
+          <label class="sel-box"><span>상태</span><select id="ts-open"><option value="all">전체</option><option value="open">공개</option><option value="closed">비공개</option></select></label>
+        </div>
         <ul id="set-list" class="list"></ul>
       </div>
     </section>
@@ -240,6 +243,6 @@
   </dialog>
 
   <div id="tooltip" class="tooltip hidden" role="tooltip"></div>
-  <script type="module" src="js/teacher.js?v=13"></script>
+  <script type="module" src="js/teacher.js?v=15"></script>
 </body>
 </html>

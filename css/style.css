@@ -386,3 +386,16 @@ body:has(#view-login:not(.hidden)) .topbar { display: none; }
 .set-done strong { color: var(--text-2); }
 .sheet-row .choices { gap: 4px; flex-wrap: nowrap; }
 .sheet-row .choice { padding: 6px 0; width: 2.3em; font-size: 1.1rem; }
+
+/* ---------- 교사: 문제지 목록 (좁은 폰에서 버튼은 아래 줄로) ---------- */
+.list > li.set-li { flex-wrap: wrap; align-items: flex-start; }
+.set-info { flex: 1 1 260px; min-width: 0; }
+.set-info strong { word-break: keep-all; }
+.set-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.set-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.set-actions button { white-space: nowrap; }
+.bank-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.bank-tools select { width: auto; }
+.list > li.problem-li { flex-wrap: wrap; align-items: flex-start; }
+.problem-li .grow { flex: 1 1 260px; }
+.li-actions { display: flex; gap: 6px; }

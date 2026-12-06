@@ -287,7 +287,7 @@ function renderBank() {
       ${imgHtml(p.image_url, 'thumb')}
       ${p.kind === 'choice' ? `<div class="small muted">${(p.choices || []).map((c, i) => `${CHOICE_MARKS[i]} ${esc(c)}`).join('&nbsp;&nbsp; ')}</div>` : ''}
       <div class="small">정답: <strong>${esc(answerText(p, p.answer))}</strong></div></div>
-      <button data-edit="${esc(p.id)}">수정</button><button class="danger" data-del="${esc(p.id)}">삭제</button></li>`).join('')
+      <div class="li-actions"><button data-edit="${esc(p.id)}">수정</button><button class="danger" data-del="${esc(p.id)}">삭제</button></div></li>`).join('')
     || '<li class="muted">문제가 없습니다. ‘문제 추가’로 시작하세요.</li>';
 }
 $('bank-filter').addEventListener('change', renderBank);
@@ -415,13 +415,15 @@ function renderSets() {
   const takers = new Map();
   for (const r of state.responses) { if (!takers.has(r.set_id)) takers.set(r.set_id, new Set()); takers.get(r.set_id).add(r.student_no); }
   $('set-list').innerHTML = state.sets.map((s) => `
-    <li><div class="grow"><strong>${esc(s.title)}</strong>
-      <div class="muted small">${s.problem_ids.length}문항 · 응시 ${takers.get(s.id)?.size || 0}명 · ${fmtDate(s.created_at)}</div></div>
-      <span class="pill">${MODE_LABEL[s.mode] || MODE_LABEL.all}</span>
-      ${s.is_open ? '<span class="pill good">● 공개</span>' : '<span class="pill">비공개</span>'}
-      <button data-toggle="${esc(s.id)}">${s.is_open ? '비공개로' : '공개하기'}</button>
-      <button data-edit="${esc(s.id)}">수정</button>
-      <button class="danger" data-del="${esc(s.id)}">삭제</button></li>`).join('')
+    <li class="set-li">
+      <div class="set-info"><strong>${esc(s.title)}</strong>
+        <div class="muted small">${s.problem_ids.length}문항 · 응시 ${takers.get(s.id)?.size || 0}명 · ${fmtDate(s.created_at)}</div>
+        <div class="set-tags"><span class="pill">${MODE_LABEL[s.mode] || MODE_LABEL.all}</span>
+          ${s.is_open ? '<span class="pill good">● 공개 중</span>' : '<span class="pill">비공개</span>'}</div></div>
+      <div class="set-actions">
+        <button class="${s.is_open ? '' : 'primary'}" data-toggle="${esc(s.id)}">${s.is_open ? '비공개로' : '공개하기'}</button>
+        <button data-edit="${esc(s.id)}">수정</button>
+        <button class="danger" data-del="${esc(s.id)}">삭제</button></div></li>`).join('')
     || '<li class="muted">문제지가 없습니다.</li>';
 }
 $('set-list').addEventListener('click', async (e) => {

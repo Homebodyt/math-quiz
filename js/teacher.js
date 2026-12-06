@@ -279,12 +279,12 @@ async function renderStudents() {
   try {
     const [until, list] = await Promise.all([api.getSignup(), api.listStudents()]);
     const open = until && new Date(until) > new Date();
-    const when = (d) => new Date(d).toLocaleString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit' });
+    const when = (d) => { d = new Date(d); return `${d.getMonth() + 1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]}) ${d.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })}`; };
     $('signup-box').innerHTML = open
-      ? `<div class="signup-state on"><span class="dot"></span><div><strong>열림</strong><div class="small">${esc(when(until))}에 저절로 닫혀요</div></div></div>
-         <button id="btn-signup" data-open="0">지금 닫기</button>`
-      : `<div class="signup-state off"><span class="dot"></span><div><strong>닫힘</strong><div class="small">새 학생은 가입할 수 없어요</div></div></div>
-         <button id="btn-signup" class="primary" data-open="1">가입 받기 열기 (24시간)</button>`;
+      ? `<span class="dot on"></span><div class="grow"><strong>가입 받는 중</strong><div class="small muted">${esc(when(until))} 자동 닫힘</div></div>
+         <button id="btn-signup" class="small-btn" data-open="0">닫기</button>`
+      : `<span class="dot"></span><div class="grow"><strong>가입 닫힘</strong></div>
+         <button id="btn-signup" class="small-btn primary" data-open="1">가입 받기 열기</button>`;
     const now = Date.now();
     const isNew = (st) => st.created_at && now - new Date(st.created_at) < NEW_MS;
     const shown = $('stu-new-only').checked ? list.filter(isNew) : list;

@@ -623,3 +623,8 @@ label.field.inline-check { display: flex; flex-direction: row; white-space: nowr
 .who-list .who { padding: 6px 2px 6px 6px; letter-spacing: -.02em; }
 .who-list .who-no { font-size: .74rem; }
 .who-v { font-size: .78rem; letter-spacing: -.02em; }
+/* 학생 이름 칸 낮게 */
+.who-list { row-gap: 3px; }
+.who-list li { line-height: 1.2; min-height: 0; }
+.who-list .who { padding: 2px 2px 2px 6px; min-height: 0; line-height: 1.2; }
+.who-list .who-v { line-height: 1.2; padding-top: 1px; }

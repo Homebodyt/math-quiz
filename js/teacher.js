@@ -229,7 +229,10 @@ function openStudent(no) {
   const cats = [...s.cats].map(([name, c]) => ({ name, acc: pct(c.ok, c.n), ...c })).sort((x, y) => x.acc - y.acc);
   $('student-detail').innerHTML = `
     <h2>${esc(s.name)} <span class="muted small">${esc(s.no)}</span></h2>
-    <p>전체 정답률 <strong>${pct(s.ok, s.n)}%</strong> (${s.ok} / ${s.n})</p>
+    <div class="card-head" style="margin:0 0 8px">
+      <p style="margin:0">전체 정답률 <strong>${pct(s.ok, s.n)}%</strong> (${s.ok} / ${s.n})</p>
+      <button class="auto" data-reset-pin="${esc(s.no)}" data-name="${esc(s.name)}">🔑 비밀번호 초기화</button>
+    </div>
     <h3>유형별</h3>
     <div class="bars">${cats.map((c) => `
       <div class="bar-row"><div class="name">${esc(c.name)}</div>
@@ -242,6 +245,12 @@ function openStudent(no) {
       <div class="small muted">학생 답: ${esc(answerText(p, r.given))} · 정답: ${esc(answerText(p, p.answer))}</div></div></li>`; }).join('') || '<li class="muted">없음</li>'}</ul>`;
   $('dlg-student').showModal();
 }
+$('student-detail').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-reset-pin]');
+  if (!b) return;
+  if (!confirm(`${b.dataset.name}(${b.dataset.resetPin}) 학생의 비밀번호를 초기화할까요?\n학생이 다음에 로그인할 때 새 비밀번호를 정합니다. 풀이 기록은 그대로 남습니다.`)) return;
+  try { await api.resetStudentPin(b.dataset.resetPin); toast('비밀번호를 초기화했습니다'); } catch (err) { fail(err); }
+});
 
 // ---------------- 문제 은행 ----------------
 function categories() { return [...new Set(state.problems.map((p) => p.category))].sort((a, b) => a.localeCompare(b, 'ko')); }

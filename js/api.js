@@ -19,16 +19,28 @@ function ok({ data, error }) {
   if (error) throw new Error(error.message);
   return data;
 }
+// 학생용 함수는 실패를 {"error": "..."} 로 돌려준다
+function unwrap(res) {
+  if (res && res.error) throw new Error(res.error);
+  return res;
+}
 
 const supabaseApi = {
   // 학생
   async listOpenSets() { return ok(await (await client()).rpc('get_open_sets')); },
   async getSetProblems(setId) { return ok(await (await client()).rpc('get_set_problems', { p_set_id: setId })); },
-  async submitAttempt(setId, no, name, answers) {
-    return ok(await (await client()).rpc('submit_attempt', {
-      p_set_id: setId, p_student_no: no, p_student_name: name, p_answers: answers,
-    }));
+  async checkStudent(no, name, pin, create = false) {
+    return unwrap(ok(await (await client()).rpc('check_student', { p_no: no, p_name: name, p_pin: pin, p_create: create })));
   },
+  async submitAttempt(setId, no, name, pin, answers) {
+    return unwrap(ok(await (await client()).rpc('submit_attempt', {
+      p_set_id: setId, p_student_no: no, p_student_name: name, p_pin: pin, p_answers: answers,
+    })));
+  },
+  async getMyRecord(no, name, pin) {
+    return unwrap(ok(await (await client()).rpc('get_my_record', { p_student_no: no, p_student_name: name, p_pin: pin })));
+  },
+  async resetStudentPin(no) { ok(await (await client()).from('students').delete().eq('student_no', no)); },
   // 교사 로그인
   async getSession() { return (await (await client()).auth.getSession()).data.session; },
   async signIn(email, password) { ok(await (await client()).auth.signInWithPassword({ email, password })); },
@@ -107,11 +119,47 @@ const demoApi = {
       return { id: p.id, position: i + 1, category: p.category, kind: p.kind, body: p.body, choices: p.choices, image_url: p.image_url || null };
     }));
   },
-  async submitAttempt(setId, no, name, answers) {
+  async checkStudent(no, name, pin, create = false) {
+    const db = load();
+    db.students ||= {};
+    no = String(no).trim(); name = String(name).trim();
+    if (!no || !name) throw new Error('학번과 이름을 입력하세요.');
+    if (!/^[0-9]{4}$/.test(pin || '')) throw new Error('비밀번호는 숫자 4자리입니다.');
+    const st = db.students[no];
+    if (!st) {
+      if (!create) return delay({ status: 'new' });
+      db.students[no] = { name, pin }; save(db);
+      return delay({ status: 'ok' });
+    }
+    if (st.pin !== pin) throw new Error('비밀번호가 맞지 않습니다.');
+    st.name = name; save(db);
+    return delay({ status: 'ok' });
+  },
+  async getMyRecord(no, name, pin) {
+    if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('아직 등록되지 않은 학생입니다.');
+    const db = load();
+    no = String(no).trim();
+    const setTitle = new Map(db.sets.map((s) => [s.id, s.title]));
+    const prob = new Map(db.problems.map((p) => [p.id, p]));
+    const mine = db.attempts.filter((a) => a.student_no === no && setTitle.has(a.set_id)).sort((a, b) => b.created_at.localeCompare(a.created_at));
+    const latest = new Map();
+    for (const a of mine) if (!latest.has(a.set_id)) latest.set(a.set_id, a);
+    const items = [];
+    for (const a of latest.values()) {
+      for (const r of db.responses.filter((x) => x.attempt_id === a.id && prob.has(x.problem_id))) {
+        const p = prob.get(r.problem_id);
+        const base = { set_title: setTitle.get(a.set_id), created_at: a.created_at, category: p.category, is_correct: r.is_correct, kind: p.kind };
+        items.push(r.is_correct ? base : { ...base, body: p.body, choices: p.choices, image_url: p.image_url || null, given: r.given, answer: p.answer, explanation: p.explanation });
+      }
+    }
+    return delay({ attempts: mine.map((a) => ({ set_title: setTitle.get(a.set_id), created_at: a.created_at, score: a.score, total: a.total })), items });
+  },
+  async resetStudentPin(no) { const db = load(); if (db.students) delete db.students[no]; save(db); },
+  async submitAttempt(setId, no, name, pin, answers) {
+    if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('처음 화면에서 비밀번호를 먼저 정하세요.');
     const db = load();
     const s = db.sets.find((x) => x.id === setId && x.is_open);
     if (!s) throw new Error('지금은 풀 수 없는 문제지입니다.');
-    if (!String(no).trim() || !String(name).trim()) throw new Error('학번과 이름을 입력하세요.');
     const attempt = { id: uid(), set_id: setId, student_no: String(no).trim(), student_name: String(name).trim(), created_at: new Date().toISOString() };
     const results = s.problem_ids.map((pid) => {
       const p = db.problems.find((x) => x.id === pid);

@@ -1,21 +1,91 @@
 import { api, isDemo } from './api.js';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
+import { DEFAULT_THRESHOLD } from './config.js';
 
 const $ = (id) => document.getElementById(id);
-const STUDENT_KEY = 'math-quiz-student';
-let student = null;
+const STUDENT_KEY = 'math-quiz-student';   // 학번·이름 (다음에 자동 입력)
+const PIN_KEY = 'math-quiz-pin';           // 비밀번호는 이 창을 닫으면 사라짐 (sessionStorage)
+const VIEWS = ['view-login', 'view-sets', 'view-solve', 'view-result', 'view-record'];
+let student = null; // { no, name, pin }
 let current = null; // { set, problems, answers }
 
 function show(view) {
-  for (const v of ['view-login', 'view-sets', 'view-solve', 'view-result']) $(v).classList.toggle('hidden', v !== view);
+  for (const v of VIEWS) $(v).classList.toggle('hidden', v !== view);
   window.scrollTo(0, 0);
 }
 function setWho() {
   $('who').textContent = student ? `${student.no} ${student.name}` : '';
   $('btn-change').classList.toggle('hidden', !student);
+  $('btn-record').classList.toggle('hidden', !student);
 }
 function fail(e) { $('global-error').textContent = e?.message || String(e); }
+const pct = (ok, n) => (n ? Math.round((ok / n) * 100) : 0);
+const fmtDate = (s) => new Date(s).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
+// ---------------- 로그인 ----------------
+let pendingNew = false;
+$('form-login').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  $('login-error').textContent = '';
+  const no = $('in-no').value.trim(), name = $('in-name').value.trim(), pin = $('in-pin').value.trim();
+  if (!/^[0-9]{4}$/.test(pin)) { $('login-error').textContent = '비밀번호는 숫자 4자리입니다.'; return; }
+  $('btn-login').disabled = true;
+  try {
+    if (pendingNew) {
+      if ($('in-pin2').value.trim() !== pin) { $('login-error').textContent = '두 비밀번호가 다릅니다. 다시 입력하세요.'; return; }
+      await api.checkStudent(no, name, pin, true);
+    } else {
+      const res = await api.checkStudent(no, name, pin, false);
+      if (res.status === 'new') {
+        pendingNew = true;
+        $('pin-new-box').classList.remove('hidden');
+        $('btn-login').textContent = '비밀번호 정하고 시작하기';
+        $('in-pin2').value = '';
+        $('in-pin2').focus();
+        return;
+      }
+    }
+    student = { no, name, pin };
+    localStorage.setItem(STUDENT_KEY, JSON.stringify({ no, name }));
+    sessionStorage.setItem(PIN_KEY, pin);
+    resetNewBox();
+    setWho();
+    showSets();
+  } catch (e) {
+    $('login-error').textContent = e.message;
+  } finally {
+    $('btn-login').disabled = false;
+  }
+});
+function resetNewBox() {
+  pendingNew = false;
+  $('pin-new-box').classList.add('hidden');
+  $('btn-login').textContent = '시작하기';
+}
+// 학번·이름을 바꾸면 '처음 오셨네요' 단계를 취소
+for (const id of ['in-no', 'in-name']) $(id).addEventListener('input', () => { if (pendingNew) resetNewBox(); });
+
+function logout() {
+  sessionStorage.removeItem(PIN_KEY);
+  student = null;
+  setWho();
+  $('in-pin').value = ''; $('in-pin2').value = '';
+  resetNewBox();
+  show('view-login');
+}
+$('btn-change').addEventListener('click', () => {
+  localStorage.removeItem(STUDENT_KEY);
+  $('in-no').value = ''; $('in-name').value = '';
+  logout();
+});
+// 비밀번호가 틀렸거나 잠긴 경우: 로그인 화면으로
+function authFailed(msg) {
+  logout();
+  $('login-error').textContent = msg;
+}
+const isAuthError = (m) => /비밀번호|잠겼|등록되지/.test(m || '');
+
+// ---------------- 문제지 ----------------
 async function showSets() {
   $('global-error').textContent = '';
   show('view-sets');
@@ -91,10 +161,13 @@ $('btn-submit').addEventListener('click', async () => {
   if (left === 0 && !confirm('제출하면 수정할 수 없습니다. 제출할까요?')) return;
   $('btn-submit').disabled = true;
   try {
-    const res = await api.submitAttempt(current.set.id, student.no, student.name, current.answers);
+    const res = await api.submitAttempt(current.set.id, student.no, student.name, student.pin, current.answers);
     renderResult(res);
   } catch (e) {
-    $('solve-error').textContent = e.message;
+    // 비밀번호 문제면 답은 그대로 두고 다시 로그인하도록 안내
+    $('solve-error').textContent = isAuthError(e.message)
+      ? `${e.message} — 오른쪽 위 '로그아웃' 후 다시 로그인하세요. (다시 로그인하면 답을 새로 입력해야 합니다)`
+      : e.message;
   } finally {
     $('btn-submit').disabled = false;
   }
@@ -136,24 +209,93 @@ function renderResult(res) {
 
 $('btn-home').addEventListener('click', showSets);
 
-$('form-login').addEventListener('submit', (ev) => {
-  ev.preventDefault();
-  student = { no: $('in-no').value.trim(), name: $('in-name').value.trim() };
-  if (!student.no || !student.name) return;
-  localStorage.setItem(STUDENT_KEY, JSON.stringify(student));
+// ---------------- 내 기록 ----------------
+async function showRecord() {
+  $('global-error').textContent = '';
+  show('view-record');
+  $('rec-summary').innerHTML = '<p class="muted">불러오는 중…</p>';
+  for (const id of ['rec-bars', 'rec-weak', 'rec-wrong', 'rec-attempts']) $(id).innerHTML = '';
+  let rec;
+  try {
+    rec = await api.getMyRecord(student.no, student.name, student.pin);
+  } catch (e) {
+    if (isAuthError(e.message)) { authFailed(e.message); return; }
+    $('rec-summary').innerHTML = ''; fail(e); return;
+  }
+  const th = DEFAULT_THRESHOLD;
+  const items = rec.items || [];
+  if (!items.length) {
+    $('rec-summary').innerHTML = '<p>아직 푼 문제지가 없습니다. 문제지를 풀면 여기에 기록이 쌓입니다.</p>';
+    $('rec-weak-card').classList.add('hidden');
+    $('rec-wrong').innerHTML = '<p class="muted">없음</p>';
+    $('rec-attempts').innerHTML = '<li class="muted">없음</li>';
+    return;
+  }
+  const cats = new Map();
+  for (const it of items) {
+    const c = cats.get(it.category) || { name: it.category, ok: 0, n: 0, wrong: [] };
+    c.n++;
+    if (it.is_correct) c.ok++; else c.wrong.push(it);
+    cats.set(it.category, c);
+  }
+  const list = [...cats.values()].map((c) => ({ ...c, acc: pct(c.ok, c.n) }))
+    .sort((a, b) => a.acc - b.acc || a.name.localeCompare(b.name, 'ko'));
+  const ok = items.filter((i) => i.is_correct).length;
+  const weak = list.filter((c) => c.acc < th);
+
+  $('rec-summary').innerHTML = `
+    <div class="kpis" style="margin:8px 0 0">
+      <div class="kpi"><div class="label">전체 정답률</div><div class="value">${pct(ok, items.length)}%</div><div class="sub">${ok} / ${items.length} 문항</div></div>
+      <div class="kpi"><div class="label">푼 문제지</div><div class="value">${new Set(items.map((i) => i.set_title)).size}개</div><div class="sub">응시 ${rec.attempts.length}회</div></div>
+      <div class="kpi"><div class="label">더 공부할 유형</div><div class="value">${weak.length}개</div><div class="sub">정답률 ${th}% 미만</div></div>
+    </div>`;
+
+  $('rec-bars').innerHTML = list.map((c) => `
+    <div class="bar-row">
+      <div class="name" title="${esc(c.name)}">${esc(c.name)}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${c.acc}%"></div><div class="bar-thresh" style="left:${th}%"></div></div>
+      <div class="val">${c.acc}% <span class="muted small">(${c.ok}/${c.n})</span> ${c.acc < th ? '<span class="flag">⚠ <span class="flag-text">보충</span></span>' : ''}</div>
+    </div>`).join('') + `
+    <div class="axis"><span></span><div class="ticks"><span>0%</span><span>50%</span><span>100%</span></div><span></span></div>`;
+
+  $('rec-weak-card').classList.remove('hidden');
+  $('rec-weak').innerHTML = weak.length
+    ? `<p>아래 유형은 정답률이 ${th}% 미만이에요. 교과서 개념과 틀린 문제의 해설을 다시 보세요.</p>
+       <div>${weak.map((c) => `<span class="weak-chip">⚠ ${esc(c.name)} ${c.acc}%</span>`).join('')}</div>`
+    : `<p>모든 유형이 ${th}% 이상이에요. 👏 지금처럼 꾸준히 풀어 보세요.</p>`;
+
+  const groups = list.filter((c) => c.wrong.length);
+  $('rec-wrong').innerHTML = groups.length ? groups.map((c, gi) => `
+    <details class="wrong-group" ${gi === 0 ? 'open' : ''}>
+      <summary>${esc(c.name)} <span class="pill bad">✗ ${c.wrong.length}문항</span></summary>
+      ${c.wrong.map((r) => `
+        <div class="result-item">
+          <div class="muted small">${esc(r.set_title)}</div>
+          <div class="body" style="white-space:pre-wrap;margin-top:4px">${esc(r.body)}</div>
+          ${imgHtml(r.image_url)}
+          <div class="ans">내 답: ${fmtAnswer(r, r.given)} &nbsp;·&nbsp; 정답: <strong>${fmtAnswer(r, r.answer)}</strong></div>
+          ${r.explanation ? `<div class="exp">해설: ${esc(r.explanation)}</div>` : ''}
+        </div>`).join('')}
+    </details>`).join('') : '<p class="muted">틀린 문제가 없습니다. 👏</p>';
+
+  $('rec-attempts').innerHTML = rec.attempts.map((a) => `
+    <li><span class="grow">${esc(a.set_title)}</span><span class="muted small">${fmtDate(a.created_at)}</span><strong>${a.score}/${a.total}</strong></li>`).join('');
+}
+$('btn-record').addEventListener('click', showRecord);
+$('btn-result-record').addEventListener('click', showRecord);
+$('btn-record-back').addEventListener('click', showSets);
+
+// ---------------- 시작 ----------------
+$('demo-banner').classList.toggle('hidden', !isDemo);
+let saved = null;
+try { saved = JSON.parse(localStorage.getItem(STUDENT_KEY)); } catch { saved = null; }
+const savedPin = sessionStorage.getItem(PIN_KEY);
+if (saved?.no && saved?.name && savedPin) {
+  student = { ...saved, pin: savedPin };
   setWho();
   showSets();
-});
-$('btn-change').addEventListener('click', () => {
-  localStorage.removeItem(STUDENT_KEY);
-  student = null;
+} else {
+  if (saved) { $('in-no').value = saved.no || ''; $('in-name').value = saved.name || ''; }
   setWho();
-  $('in-no').value = ''; $('in-name').value = '';
   show('view-login');
-});
-
-// 시작
-$('demo-banner').classList.toggle('hidden', !isDemo);
-try { student = JSON.parse(localStorage.getItem(STUDENT_KEY)); } catch { student = null; }
-setWho();
-if (student) showSets(); else show('view-login');
+}

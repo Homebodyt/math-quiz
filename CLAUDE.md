@@ -14,7 +14,7 @@
 
 | 파일 | 역할 |
 |---|---|
-| `index.html`, `js/student.js` | 학생 화면 (학번·이름 입력 → 문제지 → 풀이 → 결과·해설) |
+| `index.html`, `js/student.js` | 학생 화면 (학번·이름·비밀번호 4자리 로그인 → 문제지 → 풀이 → 결과·해설, 📊 내 기록) |
 | `teacher.html`, `js/teacher.js` | 교사 화면 (대시보드 · 문제 은행 · 문제지), Supabase 이메일 로그인 |
 | `js/api.js` | 데이터 계층. Supabase 구현과 데모(localStorage) 구현이 **같은 함수 목록**을 가진다 |
 | `js/config.js` | Supabase URL·anon 키 (비우면 데모 모드), 보충 기준 정답률 |
@@ -25,14 +25,16 @@
 | `supabase/migrations/` | 기존 DB에 적용한 변경 (번호 순서대로) |
 
 ## 데이터베이스 (Supabase)
-- 테이블: `teachers`(교사 이메일 허용 목록), `problems`, `problem_sets`, `set_items`, `attempts`, `responses`
+- 테이블: `teachers`(교사 이메일 허용 목록), `students`(학번·이름·비밀번호 해시·잠금), `problems`, `problem_sets`, `set_items`, `attempts`, `responses`
 - 뷰: `response_view` (교사 분석용, security_invoker)
 - 그림: Storage 버킷 `problem-images` (공개 읽기, 교사만 업로드·수정·삭제)
-- **학생(anon)은 테이블에 직접 접근 불가.** `get_open_sets`, `get_set_problems`, `submit_attempt` 함수만 호출한다.
+- **학생(anon)은 테이블에 직접 접근 불가.** `get_open_sets`, `get_set_problems`, `check_student`, `submit_attempt`, `get_my_record` 함수만 호출한다.
+  학생용 함수는 실패를 예외 대신 `{"error": "..."}`로 돌려준다(비밀번호 실패 횟수를 저장하려고). `js/api.js`의 `unwrap()`이 이를 오류로 바꾼다.
+  비밀번호: pgcrypto bcrypt 해시, 5번 틀리면 10분 잠금, 교사가 `students` 행을 지우면 초기화.
   정답·해설은 제출 후 `submit_attempt` 결과로만 내려간다. 학생에게 정답이 새지 않게 유지할 것.
 - 교사 판별: `is_teacher()` = 로그인 이메일이 `teachers`에 있는지. RLS 정책이 모두 이것을 쓴다.
 - 새 가입은 꺼 두었다 (`disable_signup = true`). 교사 계정은 Supabase 대시보드에서 직접 만든다.
-- 적용된 마이그레이션: `schema.sql` → `002_problem_images.sql`
+- 적용된 마이그레이션: `schema.sql` → `002_problem_images.sql` → `003_student_pin.sql`
 
 ## 작업 규칙
 - **채점 규칙을 바꾸면 `js/grade.js`와 SQL `answers_match`를 같이** 고친다 (데모와 실제가 같아야 함).
@@ -50,7 +52,8 @@
 
 ## 지금까지의 결정
 - 호스팅은 GitHub Pages + Supabase (Netlify, 구글 Apps Script는 검토 후 제외)
-- 학생은 로그인 없이 학번·이름만 입력한다 (본인 확인은 안 됨 → 수업 중 사용 권장)
+- 학생은 학번·이름 + 스스로 정한 4자리 비밀번호로 로그인한다 (계정 가입 없음). 비밀번호는 sessionStorage(창 닫으면 다시 입력), 학번·이름은 localStorage
+- 학생 '내 기록'은 문제지별 최근 응시 기준, 보충 기준은 config의 DEFAULT_THRESHOLD
 - 학번 5자리(예: 10203)면 반을 자동으로 구분한다
 - 기본 보충 기준 정답률: 60%
 - 홈 화면 앱 아이콘: 교사용(파랑 막대그래프), 학생용(초록 √x)

@@ -427,3 +427,15 @@ body:has(#view-login:not(.hidden)) .topbar { display: none; }
 .left-n { font-size: .75rem; opacity: .75; margin-left: 2px; }
 .done-mark.more { margin-left: 4px; }
 .done-mark .try-n, .done-mark.more .try-n { font-weight: 400; }
+/* 문제지 목록: 과목 · 문항 수 · 풀이 방식은 한 줄, 완료 점수는 그 아래 줄 */
+.set-meta { white-space: nowrap; }
+.set-tries { margin-top: 4px; }
+.set-tries .done-mark { margin: 2px 4px 2px 0; }
+#set-list > li > button { padding: 9px 12px; white-space: nowrap; flex-shrink: 0; }
+@media (max-width: 380px) {
+  #view-sets.card { padding: 18px 14px; }
+  #set-list > li { gap: 8px; }
+  #set-list .mode-pill { padding: 2px 6px; }
+  #set-list > li > button { padding: 9px 10px; }
+  .set-meta { font-size: .8rem; }
+}

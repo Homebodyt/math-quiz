@@ -1,5 +1,5 @@
 import { api, isDemo } from './api.js?v=9';
-import { problemHtml, bodyHtml } from './paper.js?v=6';
+import { problemHtml, bodyHtml, mathText } from './paper.js?v=7';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
 import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf } from './config.js?v=9';
 
@@ -179,11 +179,13 @@ function renderSetList() {
   $('set-list').innerHTML = list.map((s) => {
     const tries = done.get(s.id) || [];
     const left = MAX_TRIES - tries.length;
+    // 처음엔 [풀기] 하나, 제출한 뒤엔 [다시 풀기]와 [해설] 두 개
     const btn = tries.length === 0
       ? `<button class="primary" data-set="${esc(s.id)}" data-title="${esc(s.title)}" data-mode="${esc(s.mode || 'all')}">풀기</button>`
-      : left > 0
-        ? `<button data-set="${esc(s.id)}" data-title="${esc(s.title)}" data-mode="${esc(s.mode || 'all')}">다시 풀기</button>`
-        : `<button disabled>다시 풀기 끝</button>`;
+      : `<div class="set-btns">${left > 0
+          ? `<button data-set="${esc(s.id)}" data-title="${esc(s.title)}" data-mode="${esc(s.mode || 'all')}">다시 풀기</button>`
+          : `<button disabled>다시 풀기 끝</button>`}
+          <button class="primary" data-review="${esc(s.id)}" data-title="${esc(s.title)}">해설</button></div>`;
     const scores = tries.map((a, k) => `<span class="try-n">${k + 1}회</span> ${a.score}/${a.total}`);
     return `
       <li class="set-row${tries.length ? ' set-done' : ''}"><strong class="set-title">${esc(s.title)}</strong><div class="grow">
@@ -200,6 +202,8 @@ $('f-done').addEventListener('change', (ev) => { doneFilter = ev.target.value; r
 $('f-kind').addEventListener('change', (ev) => { kindFilter = ev.target.value; renderSetList(); });
 
 $('set-list').addEventListener('click', async (ev) => {
+  const rv = ev.target.closest('button[data-review]');
+  if (rv) { showReview(rv.dataset.review, rv.dataset.title, rv); return; }
   const b = ev.target.closest('button[data-set]');
   if (!b) return;
   b.disabled = true;
@@ -425,9 +429,25 @@ function fmtAnswer(r, val) {
   return esc(String(val).split('|').join(' 또는 '));
 }
 
-function renderResult(res) {
+// 해설: 이미 제출한 문제지의 가장 최근 응시 (내 답 · 정답 · 해설)
+async function showReview(setId, title, btn) {
+  $('global-error').textContent = '';
+  if (btn) btn.disabled = true;
+  try {
+    const res = await api.getReview(setId, student.no, student.name, student.pin);
+    current = { set: { id: setId, title }, problems: null, done: true };
+    renderResult(res, true);
+  } catch (e) { $('global-error').textContent = e.message; }
+  finally { if (btn) btn.disabled = false; }
+}
+// 해설 글: 한 줄씩, 문자·지수·첨자는 시험지처럼
+const expHtml = (t) => String(t).split('\n').map((l) => l.trim() ? `<p>${mathText(l)}</p>` : '').join('');
+
+function renderResult(res, review = false) {
   $('result-title').textContent = current.set.title;
   $('result-score').textContent = `${res.total}문항 중 ${res.score}문항 정답`;
+  $('result-note').textContent = review ? `${fmtDate(res.created_at)}에 낸 답 기준${res.tries > 1 ? ` (${res.tries}번째 풀이)` : ''}` : '';
+  $('result-h').textContent = review ? '문항별 해설' : '문항별 채점';
   const cats = new Map();
   for (const r of res.results) {
     const c = cats.get(r.category) || { ok: 0, n: 0 };
@@ -439,13 +459,13 @@ function renderResult(res) {
     ${c.ok === c.n ? '<span class="pill good">✓ 잘했어요</span>' : c.ok / c.n < 0.5 ? '<span class="pill bad">! 복습 필요</span>' : '<span class="pill">조금 더</span>'}</li>`).join('')}</ul>`;
   $('result-list').innerHTML = res.results.map((r, i) => `
     <div class="result-item">
-      <div><span class="qno"><strong>${esc(labelOf(current?.problems?.find((p) => p.id === r.problem_id), i))}.</strong></span>
+      <div><span class="qno"><strong>${esc(r.label || labelOf(current?.problems?.find((p) => p.id === r.problem_id), i))}.</strong></span>
         ${r.is_correct ? '<span class="pill good">✓ 정답</span>' : '<span class="pill bad">✗ 오답</span>'}
         <span class="pill">${esc(r.category)}</span></div>
       <div class="paper-text" style="margin-top:6px">${paperBody(r.body)}</div>
       ${imgHtml(r.image_url)}
       <div class="ans">내 답: ${fmtAnswer(r, r.given)}${r.is_correct ? '' : ` &nbsp;·&nbsp; 정답: <strong>${fmtAnswer(r, r.answer)}</strong>`}${r.seconds != null ? ` &nbsp;·&nbsp; 풀이 시간 ${fmtSec(r.seconds)}` : ''}</div>
-      ${r.explanation ? `<div class="exp">해설: ${esc(r.explanation)}</div>` : ''}
+      ${r.explanation ? `<div class="exp"><div class="exp-h">해설</div><div class="paper-text exp-body">${expHtml(r.explanation)}</div></div>` : ''}
     </div>`).join('');
   const secs = res.results.map((r) => r.seconds).filter((v) => v != null);
   if (secs.length) $('result-score').textContent += ` · 총 ${fmtSec(secs.reduce((a, b) => a + b, 0))}`;
@@ -519,7 +539,7 @@ async function showRecord() {
           <div class="paper-text" style="margin-top:4px">${paperBody(r.body)}</div>
           ${imgHtml(r.image_url)}
           <div class="ans">내 답: ${fmtAnswer(r, r.given)} &nbsp;·&nbsp; 정답: <strong>${fmtAnswer(r, r.answer)}</strong></div>
-          ${r.explanation ? `<div class="exp">해설: ${esc(r.explanation)}</div>` : ''}
+          ${r.explanation ? `<div class="exp"><div class="exp-h">해설</div><div class="paper-text exp-body">${expHtml(r.explanation)}</div></div>` : ''}
         </div>`).join('')}
     </details>`).join('') : '<p class="muted">틀린 문제가 없습니다.</p>';
 

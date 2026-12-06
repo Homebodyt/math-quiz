@@ -680,3 +680,12 @@ label.field.inline-check { display: flex; flex-direction: row; white-space: nowr
 .set-filters .sel-box > span { font-size: .7rem; line-height: 1.1; }
 .set-filters .sel-box select { padding: 2px 4px 7px 0; font-size: .92rem; text-overflow: ellipsis; }
 .set-filters { gap: 6px; }
+
+/* 학생 목록: 제출한 문제지는 [다시 풀기] [해설] 두 버튼 */
+.set-btns { display: flex; flex-direction: column; gap: 6px; }
+.set-btns button { padding: 7px 12px; font-size: .9rem; }
+/* 해설 글 */
+.result-item .exp { white-space: normal; background: #f4efe3; border-radius: 3px; padding: 8px 12px 10px; }
+.exp-h { font-size: .78rem; font-weight: 700; color: var(--accent); letter-spacing: .08em; margin-bottom: 2px; }
+.exp-body { font-size: .95rem; line-height: 1.75; }
+.exp-body p { margin: 0; }

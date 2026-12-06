@@ -40,6 +40,10 @@ const supabaseApi = {
   async getMyRecord(no, name, pin) {
     return unwrap(ok(await (await client()).rpc('get_my_record', { p_student_no: no, p_student_name: name, p_pin: pin })));
   },
+  // 해설: 이미 제출한 문제지의 가장 최근 응시 (내 답 · 정답 · 해설)
+  async getReview(setId, no, name, pin) {
+    return unwrap(ok(await (await client()).rpc('get_review', { p_set_id: setId, p_student_no: no, p_student_name: name, p_pin: pin })));
+  },
   // 비밀번호 초기화: 학생은 남기고 비밀번호만 비움 → 가입 기간이 아니어도 본인이 새로 정함
   async resetStudentPin(no) { ok(await (await client()).from('students').update({ pin_hash: null, failed_count: 0, locked_until: null }).eq('student_no', no)); },
   async deleteStudent(no) { ok(await (await client()).from('students').delete().eq('student_no', no)); },
@@ -161,6 +165,21 @@ const demoApi = {
     }
     if (st.pin !== pin) throw new Error('비밀번호가 맞지 않습니다.');
     return delay({ status: 'ok' });  // 이름은 등록된 것 유지
+  },
+  async getReview(setId, no, name, pin) {
+    if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('처음 화면에서 비밀번호를 먼저 정하세요.');
+    const db = load();
+    no = String(no).trim();
+    const mine = db.attempts.filter((a) => a.set_id === setId && a.student_no === no).sort((x, y) => y.created_at.localeCompare(x.created_at));
+    if (!mine.length) throw new Error('먼저 문제를 풀고 제출해야 해설을 볼 수 있어요.');
+    const a = mine[0];
+    const prob = new Map(db.problems.map((p) => [p.id, p]));
+    const set = db.sets.find((x) => x.id === setId);
+    const pos = new Map((set?.problem_ids || []).map((id, i) => [id, i]));
+    const results = db.responses.filter((r) => r.attempt_id === a.id && prob.has(r.problem_id))
+      .sort((x, y) => (pos.get(x.problem_id) ?? 9999) - (pos.get(y.problem_id) ?? 9999))
+      .map((r) => { const p = prob.get(r.problem_id); return { problem_id: p.id, label: p.label || null, category: p.category, kind: p.kind, body: p.body, choices: p.choices, image_url: p.image_url || null, given: r.given, answer: p.answer, explanation: p.explanation, is_correct: r.is_correct, seconds: r.seconds ?? null }; });
+    return delay({ score: a.score, total: a.total, created_at: a.created_at, tries: mine.length, results });
   },
   async getMyRecord(no, name, pin) {
     if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('아직 등록되지 않은 학생입니다.');

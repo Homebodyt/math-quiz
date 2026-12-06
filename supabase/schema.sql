@@ -215,3 +215,4 @@ grant select on public.response_view to authenticated;
 --    010_edit_student.sql (교사가 학생 학번·이름 고치기)
 --    011_dash_summary.sql (교사 대시보드: 서버에서 합친 요약만 받기)
 --    012_set_kind.sql (문제지 종류: 학습지 · 실전 점검 · 보충 …)
+--    013_review.sql (학생: 제출한 문제지의 해설 다시 보기)

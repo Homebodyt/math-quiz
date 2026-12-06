@@ -99,13 +99,13 @@ export function problemHtml(p, no, saved, extra = '') {
   return `
     <div class="problem q" data-pid="${esc(p.id)}">
       ${extra}
+      ${source ? `<div class="q-src">${esc(source)}</div>` : ''}
       <div class="q-main">
         <div class="q-no">${no}.</div>
         <div class="q-body">
           ${html}
           ${imgHtml(p.image_url)}
           ${answer}
-          ${source ? `<div class="q-src">${esc(source)}</div>` : ''}
         </div>
       </div>
     </div>`;

@@ -285,7 +285,7 @@ window.addEventListener('beforeunload', (e) => {
 
 function paperBody(body) {
   const b = bodyHtml(body);
-  return b.html + (b.source ? `<div class="q-src">${esc(b.source)}${b.points ? ` · ${esc(b.points)}점` : ''}</div>` : '');
+  return (b.source ? `<div class="q-src">${esc(b.source)}${b.points ? ` · ${esc(b.points)}점` : ''}</div>` : '') + b.html;
 }
 function fmtAnswer(r, val) {
   if (val === '' || val == null) return '(답 없음)';

@@ -211,4 +211,5 @@ grant select on public.response_view to authenticated;
 --    006_labels_and_done.sql (학습지 번호 · 완료 표시),
 --    007_set_subject.sql (문제지 과목),
 --    008_attempt_limit.sql (문제지당 3번까지 제출),
---    009_signup_window.sql (학생 가입 기간 · 학생 목록)
+--    009_signup_window.sql (학생 가입 기간 · 학생 목록),
+--    010_edit_student.sql (교사가 학생 학번·이름 고치기)

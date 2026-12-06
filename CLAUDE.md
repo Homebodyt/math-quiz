@@ -37,7 +37,7 @@
   정답·해설은 제출 후 `submit_attempt` 결과로만 내려간다. 학생에게 정답이 새지 않게 유지할 것.
 - 교사 판별: `is_teacher()` = 로그인 이메일이 `teachers`에 있는지. RLS 정책이 모두 이것을 쓴다.
 - 새 가입은 꺼 두었다 (`disable_signup = true`). 교사 계정은 Supabase 대시보드에서 직접 만든다.
-- 적용된 마이그레이션: `schema.sql` → `002_problem_images.sql` → `003_student_pin.sql` → `004_pin_rules.sql` → `005_set_modes_and_time.sql` → `006_labels_and_done.sql` → `007_set_subject.sql` → `008_attempt_limit.sql` → `009_signup_window.sql`
+- 적용된 마이그레이션: `schema.sql` → `002_problem_images.sql` → `003_student_pin.sql` → `004_pin_rules.sql` → `005_set_modes_and_time.sql` → `006_labels_and_done.sql` → `007_set_subject.sql` → `008_attempt_limit.sql` → `009_signup_window.sql` → `010_edit_student.sql`
 
 ## 작업 규칙
 - **채점 규칙을 바꾸면 `js/grade.js`와 SQL `answers_match`를 같이** 고친다 (데모와 실제가 같아야 함).
@@ -57,7 +57,7 @@
 ## 지금까지의 결정
 - 호스팅은 GitHub Pages + Supabase (Netlify, 구글 Apps Script는 검토 후 제외)
 - 학생은 학번·이름 + 스스로 정한 4자리 비밀번호로 로그인한다 (계정 가입 없음). 비밀번호는 sessionStorage(창 닫으면 다시 입력), 학번·이름은 localStorage
-- 가입 기간: 처음 오는 학생은 교사가 '학생' 탭에서 **가입 받기**를 연 동안만 비밀번호를 정할 수 있음. 열면 24시간 뒤 저절로 닫힘(`set_signup`, `check_student`가 `signup_open()` 확인). 학생 탭에 가입한 학생 목록(`list_students`, 최근 2일 '새로 가입' 표시) · 비밀번호 초기화 · 삭제. 데모 모드는 교사가 건드리기 전까지 열림으로 봄. (명단 방식은 검토만 하고 보류)
+- 가입 기간: 처음 오는 학생은 교사가 '학생' 탭에서 **가입 받기**를 연 동안만 비밀번호를 정할 수 있음. 열면 24시간 뒤 저절로 닫힘(`set_signup`, `check_student`가 `signup_open()` 확인). 학생 탭에 가입한 학생 목록(`list_students`, 최근 2일 '새로 가입' 표시) · 수정(`update_student`: 학번·이름, 학번을 고치면 attempts도 옮김) · 비밀번호 초기화 · 삭제. 이름은 가입 때 등록된 것을 유지(로그인·제출 때 학생이 입력한 이름으로 덮지 않음). 데모 모드는 교사가 건드리기 전까지 열림으로 봄. (명단 방식은 검토만 하고 보류)
 - 학생 '내 기록'은 문제지별 최근 응시 기준, 보충 기준은 config의 DEFAULT_THRESHOLD
 - 학번 5자리(예: 10203)면 반을 자동으로 구분한다
 - 기본 보충 기준 정답률: 60%

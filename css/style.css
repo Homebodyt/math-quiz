@@ -463,3 +463,6 @@ body:has(#view-login:not(.hidden)) .topbar { display: none; }
 label.field.inline-check { display: flex; flex-direction: row; white-space: nowrap; align-items: center; gap: 6px; font-size: .85rem; margin: 0; }
 .inline-check input { width: auto; margin: 0; }
 .signup-row:has(.dot.on) + .signup-note { display: none; }
+.stu-line1 .small-btn { padding: 5px 8px; font-size: .8rem; }
+.stu-line1 > span { margin-right: 2px; }
+@media (max-width: 480px) { #tab-students .card { padding-left: 14px; padding-right: 14px; } .stu-line1 { gap: 4px; } }

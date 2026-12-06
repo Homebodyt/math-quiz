@@ -43,6 +43,7 @@ const supabaseApi = {
   // 비밀번호 초기화: 학생은 남기고 비밀번호만 비움 → 가입 기간이 아니어도 본인이 새로 정함
   async resetStudentPin(no) { ok(await (await client()).from('students').update({ pin_hash: null, failed_count: 0, locked_until: null }).eq('student_no', no)); },
   async deleteStudent(no) { ok(await (await client()).from('students').delete().eq('student_no', no)); },
+  async updateStudent(oldNo, no, name) { ok(await (await client()).rpc('update_student', { p_old_no: oldNo, p_new_no: no, p_new_name: name })); },
   async listStudents() { return ok(await (await client()).rpc('list_students')); },
   // 가입 받기: 열면 24시간 뒤 저절로 닫힘. 닫히는 시각(없으면 null)
   async getSignup() { const r = ok(await (await client()).from('app_settings').select('signup_until').eq('id', 1).maybeSingle()); return r?.signup_until || null; },
@@ -143,8 +144,7 @@ const demoApi = {
       return delay({ status: 'ok' });
     }
     if (st.pin !== pin) throw new Error('비밀번호가 맞지 않습니다.');
-    st.name = name; save(db);
-    return delay({ status: 'ok' });
+    return delay({ status: 'ok' });  // 이름은 등록된 것 유지
   },
   async getMyRecord(no, name, pin) {
     if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('아직 등록되지 않은 학생입니다.');
@@ -167,6 +167,15 @@ const demoApi = {
   },
   async resetStudentPin(no) { const db = load(); if (db.students?.[no]) db.students[no].pin = null; save(db); },
   async deleteStudent(no) { const db = load(); if (db.students) delete db.students[no]; save(db); },
+  async updateStudent(oldNo, no, name) {
+    const db = load(); no = String(no).trim(); name = String(name).trim();
+    if (!no || !name) throw new Error('학번과 이름을 입력하세요.');
+    if (!db.students?.[oldNo]) throw new Error('학생을 찾을 수 없습니다.');
+    if (no !== oldNo && db.students[no]) throw new Error(`학번 ${no}은(는) 이미 가입한 학생이 있어요.`);
+    const st = db.students[oldNo]; delete db.students[oldNo]; db.students[no] = { ...st, name };
+    for (const a of db.attempts) if (a.student_no === oldNo) { a.student_no = no; a.student_name = name; }
+    save(db); return delay();
+  },
   async listStudents() {
     const db = load();
     return delay(Object.entries(db.students || {}).sort(([a], [b]) => a.localeCompare(b, 'ko', { numeric: true }))
@@ -180,7 +189,7 @@ const demoApi = {
     const s = db.sets.find((x) => x.id === setId && x.is_open);
     if (!s) throw new Error('지금은 풀 수 없는 문제지입니다.');
     if (db.attempts.filter((a) => a.set_id === setId && a.student_no === String(no).trim()).length >= MAX_TRIES) throw new Error('이 문제지는 3번까지만 풀 수 있어요. (처음 1번 + 다시 풀기 2번)');
-    const attempt = { id: uid(), set_id: setId, student_no: String(no).trim(), student_name: String(name).trim(), created_at: new Date().toISOString() };
+    const attempt = { id: uid(), set_id: setId, student_no: String(no).trim(), student_name: db.students?.[String(no).trim()]?.name || String(name).trim(), created_at: new Date().toISOString() };
     const results = s.problem_ids.map((pid) => {
       const p = db.problems.find((x) => x.id === pid);
       const given = String(answers[pid] ?? '');

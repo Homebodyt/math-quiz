@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>교사용 · 유형별 정답률</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=24">
+  <link rel="stylesheet" href="css/style.css?v=26">
   <link rel="manifest" href="manifest-teacher.webmanifest">
   <link rel="icon" href="icons/teacher-192.png">
   <link rel="apple-touch-icon" href="icons/teacher-192.png">
@@ -223,7 +223,23 @@
     <div class="dlg-foot"><button type="button" data-close>닫기</button></div>
   </dialog>
 
+  <!-- 학생 정보 고치기 -->
+  <dialog id="dlg-stu">
+    <form id="form-stu" method="dialog">
+      <div class="dlg-body">
+        <h2>학생 정보 고치기</h2>
+        <div class="row">
+          <label class="field auto"><span>학번</span><input id="e-no" type="text" inputmode="numeric" maxlength="20" required style="width:120px"></label>
+          <label class="field"><span>이름</span><input id="e-name" type="text" maxlength="30" required></label>
+        </div>
+        <p class="muted small">학번을 고치면 이 학생의 풀이 기록도 새 학번으로 옮겨져요. 비밀번호는 그대로예요.</p>
+        <div id="e-error" class="error"></div>
+      </div>
+      <div class="dlg-foot"><button type="button" data-close>취소</button><button class="primary" type="submit">저장</button></div>
+    </form>
+  </dialog>
+
   <div id="tooltip" class="tooltip hidden" role="tooltip"></div>
-  <script type="module" src="js/teacher.js?v=12"></script>
+  <script type="module" src="js/teacher.js?v=13"></script>
 </body>
 </html>

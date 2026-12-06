@@ -1,4 +1,4 @@
-import { api, isDemo } from './api.js?v=7';
+import { api, isDemo } from './api.js?v=8';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { DEFAULT_THRESHOLD, SUBJECTS } from './config.js?v=8';
@@ -292,6 +292,7 @@ async function renderStudents() {
     $('stu-list').innerHTML = shown.map((st) => `
       <li class="stu-li">
         <div class="stu-line1"><strong>${esc(st.student_no)}</strong> <span>${esc(st.student_name)}</span>
+          <button class="small-btn" data-edit-stu="${esc(st.student_no)}" data-name="${esc(st.student_name)}">수정</button>
           ${st.has_pin ? `<button class="small-btn" data-reset="${esc(st.student_no)}" data-name="${esc(st.student_name)}">비밀번호 초기화</button>` : ''}
           <button class="small-btn danger" data-del-stu="${esc(st.student_no)}" data-name="${esc(st.student_name)}">삭제</button></div>
         <div class="stu-line2 muted small">${isNew(st) ? '<span class="pill new-pill">새로 가입</span>' : ''}${!st.has_pin ? '<span class="pill">비밀번호 초기화됨</span>' : ''}${st.locked ? '<span class="pill warn-pill">잠김</span>' : ''}
@@ -312,6 +313,13 @@ $('signup-box').addEventListener('click', async (e) => {
 });
 $('stu-new-only').addEventListener('change', renderStudents);
 $('stu-list').addEventListener('click', async (e) => {
+  const ed = e.target.closest('[data-edit-stu]');
+  if (ed) {
+    editingStu = ed.dataset.editStu;
+    $('e-no').value = ed.dataset.editStu; $('e-name').value = ed.dataset.name; $('e-error').textContent = '';
+    $('dlg-stu').showModal();
+    return;
+  }
   const r = e.target.closest('[data-reset]'), d = e.target.closest('[data-del-stu]');
   try {
     if (r) {
@@ -323,6 +331,18 @@ $('stu-list').addEventListener('click', async (e) => {
     } else return;
     renderStudents();
   } catch (err) { fail(err); }
+});
+
+let editingStu = null;
+$('form-stu').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const no = $('e-no').value.trim(), name = $('e-name').value.trim();
+  if (no !== editingStu && !confirm(`학번을 ${editingStu} → ${no}(으)로 바꿀까요?\n풀이 기록도 새 학번으로 옮겨집니다.`)) return;
+  try {
+    await api.updateStudent(editingStu, no, name);
+    $('dlg-stu').close(); toast('학생 정보를 고쳤습니다');
+    await loadAll(); renderStudents();
+  } catch (err) { $('e-error').textContent = err.message; }
 });
 
 // ---------------- 문제 은행 ----------------

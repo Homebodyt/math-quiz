@@ -66,11 +66,11 @@
       <div id="dash-body">
         <div class="kpi-strip" id="kpis"></div>
         <div class="seg" id="dash-seg" role="tablist">
-          <button role="tab" data-view="cat" aria-selected="true">유형별</button>
+          <button role="tab" data-view="item" aria-selected="true">문항별</button>
+          <button role="tab" data-view="cat" aria-selected="false">유형별</button>
           <button role="tab" data-view="stu" aria-selected="false">학생별</button>
-          <button role="tab" data-view="item" aria-selected="false">문항별</button>
         </div>
-        <div class="card dash-view" id="view-cat">
+        <div class="card dash-view hidden" id="view-cat">
           <p class="muted small view-hint">유형을 누르면 <strong>미도달 학생</strong>(그 유형 정답률이 기준 미만)이 보여요.</p>
           <div id="cat-list" class="acc-list"></div>
         </div>
@@ -82,8 +82,8 @@
           <p class="muted small view-hint">학생을 누르면 <strong>유형별 정답률</strong>이 보여요.</p>
           <div id="stu-acc" class="acc-list"></div>
         </div>
-        <div class="card dash-view hidden" id="view-item">
-          <p class="muted small view-hint">정답률 낮은 문항부터 보여요.</p>
+        <div class="card dash-view" id="view-item">
+          <p class="muted small view-hint">정답률 낮은 문항부터 보여요. 문항을 누르면 <strong>틀린 학생</strong>이 보여요.</p>
           <div id="item-list" class="acc-list"></div>
         </div>
       </div>
@@ -247,6 +247,6 @@
   </dialog>
 
   <div id="tooltip" class="tooltip hidden" role="tooltip"></div>
-  <script type="module" src="js/teacher.js?v=17"></script>
+  <script type="module" src="js/teacher.js?v=18"></script>
 </body>
 </html>

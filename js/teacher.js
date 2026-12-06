@@ -99,10 +99,10 @@ function analyze() {
     sc.n++; if (r.is_correct) sc.ok++;
     s.cats.set(r.category, sc);
 
-    const it = items.get(r.problem_id) || { id: r.problem_id, ok: 0, n: 0, wrong: new Map(), sec: 0, secN: 0 };
+    const it = items.get(r.problem_id) || { id: r.problem_id, ok: 0, n: 0, wrong: new Map(), sec: 0, secN: 0, who: [] };
     it.n++;
     if (r.seconds != null) { it.sec += r.seconds; it.secN++; }
-    if (r.is_correct) it.ok++; else it.wrong.set(r.given ?? '', (it.wrong.get(r.given ?? '') || 0) + 1);
+    if (r.is_correct) it.ok++; else { it.wrong.set(r.given ?? '', (it.wrong.get(r.given ?? '') || 0) + 1); it.who.push({ no: r.student_no, name: r.student_name, given: r.given }); }
     items.set(r.problem_id, it);
   }
   const catList = [...cats.values()].map((c) => ({ ...c, acc: pct(c.ok, c.n) })).sort((a, b) => a.acc - b.acc || a.name.localeCompare(b.name, 'ko'));
@@ -140,7 +140,7 @@ function fillFilters() {
 
 // 작은 막대 (점선 = 보충 기준)
 const mbar = (v, th) => `<span class="mbar${v < th ? ' low' : ''}"><span style="width:${v}%"></span><i style="left:${th}%"></i></span>`;
-let dashView = 'cat';
+let dashView = 'item';
 function setDashView(v) {
   dashView = v;
   document.querySelectorAll('#dash-seg button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === v)));
@@ -202,12 +202,16 @@ function renderDash() {
     <details class="acc">
       <summary>
         <div class="acc-1"><span class="acc-name item-name">${it.p.label ? `<b>${esc(it.p.label)}</b> ` : ''}${esc(short(it.p.body, 40))}</span><span class="acc-val${it.acc < th ? ' bad' : ''}">${it.acc}%</span></div>
-        <div class="acc-2">${mbar(it.acc, th)}<span class="acc-meta">${esc(it.p.category)} · ${it.n}명</span></div>
+        <div class="acc-2">${mbar(it.acc, th)}<span class="acc-meta">${it.acc < th ? '<b class="bad">미도달</b>' : '<span class="good">도달</span>'} · 틀린 학생 ${it.n - it.ok}명 / ${it.n}명</span></div>
       </summary>
       <div class="acc-body">
+        <p class="muted small" style="margin:0 0 4px">유형: ${esc(it.p.category)}</p>
         <p class="item-body">${esc(it.p.body)}</p>
         <p class="small">정답 <b>${esc(answerText(it.p, it.p.answer))}</b>${it.secN ? ` · 평균 ${fmtSec(it.sec / it.secN)}` : ''}</p>
         <p class="small">많이 쓴 오답: ${tops.length ? tops.map(([g, n]) => `${esc(answerText(it.p, g) || '(빈칸)')} <span class="muted">${n}명</span>`).join(' · ') : '<span class="muted">없음</span>'}</p>
+        ${it.who.length ? `<div class="sub-h">틀린 학생 ${it.who.length}명</div>
+        <ul class="who-list">${[...it.who].sort((x, y) => x.no.localeCompare(y.no, 'ko', { numeric: true })).map((w) => `<li><button class="link who" data-goto-stu="${esc(w.no)}">${esc(w.no)} ${esc(w.name)}</button><span class="muted small">${esc(answerText(it.p, w.given) || '빈칸')}</span></li>`).join('')}</ul>
+        <div class="acc-actions"><button class="small-btn" data-copy="${esc(it.who.map((w) => `${w.no} ${w.name}`).join('\n'))}">틀린 학생 명단 복사</button></div>` : '<p class="muted small">모든 학생이 맞혔어요.</p>'}
       </div>
     </details>`;
   }).join('');

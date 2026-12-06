@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>글꼴 시험</title>
+<link rel="stylesheet" href="fonts/fonts.css?v=2">
+<style>
+  body { font-family: sans-serif; padding: 20px; line-height: 1.6; }
+  .s { font-family: "Noto Serif KR"; font-size: 22px; border: 1px solid #ccc; padding: 10px; margin: 10px 0; }
+  #r { font-family: monospace; font-size: 14px; white-space: pre-wrap; background: #f3f3f3; padding: 10px; }
+</style></head>
+<body>
+<h3>글꼴 시험 페이지 (임시)</h3>
+<div class="s">세 문자 a, b, c 중에서 1234</div>
+<div id="r">확인 중…</div>
+<script>
+(async () => {
+  const t0 = performance.now();
+  await Promise.race([document.fonts.load('22px "Noto Serif KR"', '세 문자'), new Promise((r) => setTimeout(r, 8000))]);
+  const ok = document.fonts.check('22px "Noto Serif KR"', '세 문자');
+  const loaded = [...document.fonts].filter((f) => f.status === 'loaded').length;
+  const failed = [...document.fonts].filter((f) => f.status === 'error').length;
+  // 캔버스로 글자 폭 비교 (글꼴이 실제로 쓰이면 기본 글꼴과 폭이 달라짐)
+  const c = document.createElement('canvas').getContext('2d');
+  c.font = '40px "Noto Serif KR", monospace'; const w1 = c.measureText('세 문자 abc 1234').width;
+  c.font = '40px monospace'; const w2 = c.measureText('세 문자 abc 1234').width;
+  document.getElementById('r').textContent =
+    `글꼴 받기: ${ok ? '성공' : '실패'} (${Math.round(performance.now() - t0)}ms)\n` +
+    `받은 조각 ${loaded}개, 실패 ${failed}개\n` +
+    `폭 비교: ${Math.round(w1)} / ${Math.round(w2)} → ${Math.abs(w1 - w2) > 1 ? '다름(글꼴 적용)' : '같음(적용 안 됨)'}\n` +
+    `브라우저: ${navigator.userAgent}`;
+})();
+</script>
+</body></html>

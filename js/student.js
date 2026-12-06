@@ -146,16 +146,14 @@ function renderSetList() {
     const btn = tries.length === 0
       ? `<button class="primary" data-set="${esc(s.id)}" data-title="${esc(s.title)}" data-mode="${esc(s.mode || 'all')}">풀기</button>`
       : left > 0
-        ? `<button data-set="${esc(s.id)}" data-title="${esc(s.title)}" data-mode="${esc(s.mode || 'all')}">다시 풀기 <span class="left-n">${left}번 남음</span></button>`
+        ? `<button data-set="${esc(s.id)}" data-title="${esc(s.title)}" data-mode="${esc(s.mode || 'all')}">다시 풀기</button>`
         : `<button disabled>다시 풀기 끝</button>`;
+    const scores = tries.map((a, k) => `<span class="try-n">${k + 1}회</span> ${a.score}/${a.total}`);
     return `
-      <li class="set-row${tries.length ? ' set-done' : ''}"><div class="grow"><strong>${esc(s.title)}</strong>
+      <li class="${tries.length ? 'set-done' : ''}"><div class="grow"><strong>${esc(s.title)}</strong>
         <div class="muted small">${sel === 'all' ? `<span class="subject-tag">${esc(subjOf(s))}</span> · ` : ''}${s.problem_count}문항 <span class="pill mode-pill">${MODE_LABEL[s.mode] || MODE_LABEL.all}</span>
-        ${tries.length ? '<span class="done-mark">✓ 완료</span>' : ''}</div></div>
-        <div class="set-side">
-          ${tries.length ? `<div class="tries">${tries.map((a, k) => `<span class="try"><span class="try-n">${k + 1}회</span> ${a.score}/${a.total}</span>`).join('')}</div>` : ''}
-          ${btn}
-        </div></li>`;
+        ${tries.length ? `<span class="done-mark">✓ 완료 <span class="done-score">${scores[0]}</span></span>${scores.slice(1).map((x) => `<span class="done-mark more">${x}</span>`).join('')}` : ''}</div></div>
+      ${btn}</li>`;
   }).join('');
 }
 $('f-subject').addEventListener('change', (ev) => {

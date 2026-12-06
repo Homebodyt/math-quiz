@@ -253,7 +253,6 @@ details.wrong-group[open] > summary::before { content: '▾'; }
   font: inherit; font-weight: 400; max-width: 11em; padding: 2px 6px; border: none; border-bottom: 1.5px solid #222; border-radius: 0; background: transparent;
 }
 .q-answer .short-input:focus-visible { outline: none; border-bottom-color: var(--accent); background: var(--accent-soft); }
-@media (max-width: 340px) { .q-choices.cols-5 { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 480px) { .card.paper { padding: 20px 16px; } }
 .q .revisit-note { font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif; line-height: 1.5; }
 .paper .card-head h1 { word-break: keep-all; }
@@ -631,7 +630,7 @@ label.field.inline-check { display: flex; flex-direction: row; white-space: nowr
 .who-list .who { padding-top: 6px; padding-bottom: 6px; } /* 중간 높이 (약 30) */
 .who-list { row-gap: 4px; }
 
-/* ---------- 휴대폰: 시험지를 화면 끝까지 (실제 모의고사 한 단처럼 한 줄 약 28자) ---------- */
+/* ---------- 휴대폰: 시험지를 화면 끝까지 (실제 모의고사 한 단처럼 한 줄 약 28자, 2027 수능 확통 시험지에서 잰 값: 한 단 약 28자, 줄 간격 1.78) ---------- */
 @media (max-width: 640px) {
   body:has(#view-solve:not(.hidden)) .wrap, body:has(#view-timed:not(.hidden)) .wrap { padding-top: 0; }
   /* 푸는 동안은 격자 무늬 없이 화면 전체를 종이색으로 */
@@ -645,7 +644,8 @@ label.field.inline-check { display: flex; flex-direction: row; white-space: nowr
   .paper .card-head { padding-bottom: 10px; }
   .problem.q { padding: 14px 0 18px; }
   /* 화면 폭에 맞춰 글자 크기를 정함: 본문 칸에 한글 약 28자 (최대 16px) */
-  .q { font-size: min(16px, calc((100vw - 46px) / 28)); line-height: 1.75; }
+  .q { font-size: min(16px, calc((100vw - 34px) / 28.5)); line-height: 1.78; }
+  .q-choices { gap: .2em .2em; } .q .choice { gap: .25em; }
   .q-body { font-size: 1em; }
   .q-no { font-size: 1.05em; line-height: 1.75; }
   .q-src { font-size: .85em; }

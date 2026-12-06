@@ -97,8 +97,10 @@ export function problemHtml(p, no, saved, extra = '') {
   let answer;
   if (p.kind === 'choice') {
     const cs = p.choices || [];
-    const longest = Math.max(0, ...cs.map((c) => String(c).length));
-    const cols = longest <= 3 ? 5 : longest <= 8 ? 3 : 1;   // 짧으면 한 줄에 5개, 길면 3개, 아주 길면 한 줄에 1개
+    // 보이는 폭: 한글 1칸, 숫자·영문·기호 반 칸. 수능처럼 되도록 한 줄에 5개 (한 칸 약 4글자까지)
+    const vis = (c) => [...String(c)].reduce((w, ch) => w + (/[\u1100-\u11ff\u3130-\u318f\uac00-\ud7a3]/.test(ch) ? 1 : 0.55), 0);
+    const longest = Math.max(0, ...cs.map(vis));
+    const cols = longest <= 4 ? 5 : longest <= 8 ? 3 : 1;   // 짧으면 한 줄에 5개, 길면 3개, 아주 길면 한 줄에 1개
     answer = `<div class="q-choices cols-${cols}">${cs.map((c, k) => `
       <button type="button" class="choice" aria-pressed="${String(saved) === String(k + 1)}" data-val="${k + 1}" aria-label="${k + 1}번 ${esc(c)}">
         <span class="mark">${k + 1}</span><span class="ctext">${mathText(c)}</span></button>`).join('')}</div>`;

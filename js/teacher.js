@@ -290,13 +290,12 @@ async function renderStudents() {
     const shown = $('stu-new-only').checked ? list.filter(isNew) : list;
     $('stu-title').textContent = `가입한 학생 ${list.length}명`;
     $('stu-list').innerHTML = shown.map((st) => `
-      <li class="stu-li"><div class="grow"><strong>${esc(st.student_no)}</strong> ${esc(st.student_name)}
-        ${isNew(st) ? '<span class="pill new-pill">새로 가입</span>' : ''}
-        ${!st.has_pin ? '<span class="pill">비밀번호 초기화됨</span>' : ''}${st.locked ? '<span class="pill warn-pill">잠김</span>' : ''}
-        <div class="muted small">${st.created_at ? esc(fmtDate(st.created_at)) + ' 가입' : ''}</div></div>
-        <div class="li-actions">
+      <li class="stu-li">
+        <div class="stu-line1"><strong>${esc(st.student_no)}</strong> <span>${esc(st.student_name)}</span>
           ${st.has_pin ? `<button class="small-btn" data-reset="${esc(st.student_no)}" data-name="${esc(st.student_name)}">비밀번호 초기화</button>` : ''}
-          <button class="small-btn danger" data-del-stu="${esc(st.student_no)}" data-name="${esc(st.student_name)}">삭제</button></div></li>`).join('')
+          <button class="small-btn danger" data-del-stu="${esc(st.student_no)}" data-name="${esc(st.student_name)}">삭제</button></div>
+        <div class="stu-line2 muted small">${isNew(st) ? '<span class="pill new-pill">새로 가입</span>' : ''}${!st.has_pin ? '<span class="pill">비밀번호 초기화됨</span>' : ''}${st.locked ? '<span class="pill warn-pill">잠김</span>' : ''}
+          <span>${st.created_at ? esc(fmtDate(st.created_at)) + ' 가입' : ''}</span></div></li>`).join('')
       || `<li class="muted">${list.length ? '최근 2일 안에 가입한 학생이 없어요.' : '아직 가입한 학생이 없어요.'}</li>`;
   } catch (e) { $('signup-box').innerHTML = ''; fail(e); }
 }

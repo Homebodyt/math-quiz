@@ -452,8 +452,10 @@ body:has(#view-login:not(.hidden)) .topbar { display: none; }
 .signup-state.on .dot { background: var(--good); box-shadow: 0 0 0 4px rgba(31, 90, 69, .15); }
 .signup-state.on strong { color: var(--good); }
 .signup-state strong { font-size: 1.1rem; }
-.list > li.stu-li { flex-wrap: wrap; }
-.stu-li .pill { margin-left: 4px; }
+.list > li.stu-li { display: block; }
+.stu-line1 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.stu-line1 > span { margin-right: 6px; }
+.stu-line2 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
 .new-pill { background: #fff4cf; color: #7a5b00; }
 .warn-pill { background: var(--critical-soft); color: var(--critical); }
 .small-btn { padding: 6px 10px; font-size: .85rem; }

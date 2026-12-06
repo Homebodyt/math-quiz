@@ -204,3 +204,56 @@ details.wrong-group[open] > summary::before { content: '▾'; }
 .timed-stop { text-align: center; margin: 12px 0 0; }
 .revisit-note { background: #fff4e5; color: #8a4b00; border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; font-size: 0.9rem; }
 .timed-actions { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; }
+
+/* ---------- 시험지 모양 (모의고사처럼) ---------- */
+.card.paper { border-radius: 4px; border-color: #cdd1d6; box-shadow: 0 1px 4px rgba(0,0,0,.06); padding: 24px 22px; }
+.paper .card-head { flex-direction: column; align-items: center; text-align: center; gap: 4px; border-bottom: 3px double #222; padding-bottom: 12px; margin-bottom: 8px; }
+.paper .card-head h1 { font-family: "Noto Serif KR", "Nanum Myeongjo", "AppleMyungjo", "Batang", serif; font-weight: 700; font-size: 1.3rem; letter-spacing: -.01em; }
+.q, .paper-text {
+  font-family: "STIX Two Text", "Noto Serif KR", "Nanum Myeongjo", "AppleMyungjo", "Batang", "Times New Roman", serif;
+  color: #111; line-height: 1.8; word-break: keep-all; overflow-wrap: anywhere;
+}
+.q i, .paper-text i { font-family: "STIX Two Text", "Times New Roman", serif; font-style: italic; padding-right: .04em; }
+.q .up, .paper-text .up { font-family: "STIX Two Text", "Times New Roman", serif; }
+.q sup, .q sub, .paper-text sup, .paper-text sub { font-size: .68em; line-height: 0; }
+.problem.q { padding: 22px 0 26px; border-top: none; }
+.q-main { display: grid; grid-template-columns: auto 1fr; column-gap: .45em; }
+.q-no { font-family: "STIX Two Text", "Times New Roman", serif; font-weight: 700; font-size: 1.12rem; line-height: 1.6; }
+.q-body { min-width: 0; font-size: 1.04rem; }
+.q-text { margin: 0 0 .25em; }
+.q-gap { height: .6em; }
+.q-pt { white-space: nowrap; }
+.q-box { border: 1px solid #222; padding: .55em .9em; margin: .55em 0 .7em; }
+.q-box.bogi { padding-top: .2em; }
+.bogi-title { text-align: center; margin: -1.1em auto .2em; background: var(--surface); width: fit-content; padding: 0 .6em; letter-spacing: .3em; }
+.box-row { display: grid; grid-template-columns: auto 1fr; column-gap: .5em; }
+.paper-text .q-text { margin: 0; }
+.q-src { text-align: right; font-size: .78rem; color: #80868b; margin-top: .7em; }
+.q .prob-img { margin: 10px auto 12px; border: none; border-radius: 0; }
+
+.q-choices { display: grid; gap: .25em .3em; margin-top: 1em; }
+.q-choices:not(.cols-1) .ctext { white-space: nowrap; }
+.q-choices.cols-5 { grid-template-columns: repeat(5, 1fr); }
+.q-choices.cols-3 { grid-template-columns: repeat(3, 1fr); }
+.q-choices.cols-1 { grid-template-columns: 1fr; }
+.q .choice, .q .choice[aria-pressed=true] {
+  border: none; background: none; padding: 6px 2px; border-radius: 4px; width: auto;
+  font: inherit; color: inherit; display: flex; align-items: baseline; gap: .35em; text-align: left; font-weight: 400;
+}
+.q .choice .mark {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 1.3em; height: 1.3em; border: 1px solid #222; border-radius: 50%;
+  font-size: .8em; line-height: 1; position: relative; top: -.08em;
+}
+.q .choice:hover .mark { background: #eceef1; }
+.q .choice[aria-pressed=true] .mark { background: #111; color: #fff; border-color: #111; }
+.q .choice[aria-pressed=true] .ctext { font-weight: 700; }
+.q-answer { display: flex; align-items: baseline; gap: .6em; margin-top: 1em; font-weight: 700; }
+.q-answer .short-input {
+  font: inherit; font-weight: 400; max-width: 11em; padding: 2px 6px; border: none; border-bottom: 1.5px solid #222; border-radius: 0; background: transparent;
+}
+.q-answer .short-input:focus-visible { outline: none; border-bottom-color: var(--accent); background: var(--accent-soft); }
+@media (max-width: 340px) { .q-choices.cols-5 { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 480px) { .card.paper { padding: 20px 16px; } }
+.q .revisit-note { font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif; line-height: 1.5; }
+.paper .card-head h1 { word-break: keep-all; }

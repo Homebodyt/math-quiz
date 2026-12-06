@@ -1,4 +1,5 @@
 import { api, isDemo } from './api.js';
+import { problemHtml, bodyHtml } from './paper.js';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
 import { DEFAULT_THRESHOLD } from './config.js';
 
@@ -134,17 +135,7 @@ function renderSolve() {
     show('view-solve');
     return;
   }
-  $('problem-list').innerHTML = problems.map((p, i) => `
-    <div class="problem" data-pid="${esc(p.id)}">
-      <div><span class="qno">${i + 1}.</span><span class="pill">${p.kind === 'choice' ? '객관식' : '단답형'}</span></div>
-      <div class="body">${esc(p.body)}</div>
-      ${imgHtml(p.image_url)}
-      ${p.kind === 'choice'
-        ? `<div class="choices">${(p.choices || []).map((c, k) => `
-            <button type="button" class="choice" aria-pressed="false" data-val="${k + 1}">
-              <span class="mark">${CHOICE_MARKS[k]}</span><span>${esc(c)}</span></button>`).join('')}</div>`
-        : `<input type="text" class="short-input" inputmode="text" maxlength="50" placeholder="답 입력" aria-label="${i + 1}번 답">`}
-    </div>`).join('');
+  $('problem-list').innerHTML = problems.map((p, i) => problemHtml(p, i + 1, current.answers[p.id])).join('');
   updateProgress();
   show('view-solve');
 }
@@ -228,18 +219,8 @@ function showTimedProblem() {
   const before = current.times[p.id] || 0;   // 패스 전에 쓴 시간
   const saved = current.answers[p.id];
   $('timed-progress').textContent = `완료 ${doneCnt} / ${total}` + (waiting ? ` · 패스 ${waiting}` : '');
-  $('timed-problem').innerHTML = `
-    <div class="problem" data-pid="${esc(p.id)}" style="border-top:none">
-      ${revisit ? `<div class="revisit-note">↩ 패스했던 문제예요. 앞에서 쓴 시간 ${fmtClock(before)}에 이어서 잽니다.</div>` : ''}
-      <div><span class="qno">${i + 1}.</span><span class="pill">${p.kind === 'choice' ? '객관식' : '단답형'}</span></div>
-      <div class="body">${esc(p.body)}</div>
-      ${imgHtml(p.image_url)}
-      ${p.kind === 'choice'
-        ? `<div class="choices">${(p.choices || []).map((c, k) => `
-            <button type="button" class="choice" aria-pressed="${String(saved) === String(k + 1)}" data-val="${k + 1}">
-              <span class="mark">${CHOICE_MARKS[k]}</span><span>${esc(c)}</span></button>`).join('')}</div>`
-        : `<input type="text" class="short-input" inputmode="text" maxlength="50" placeholder="답 입력" aria-label="${i + 1}번 답" value="${esc(saved ?? '')}">`}
-    </div>`;
+  $('timed-problem').innerHTML = problemHtml(p, i + 1, saved,
+    revisit ? `<div class="revisit-note">↩ 패스했던 문제예요. 앞에서 쓴 시간 ${fmtClock(before)}에 이어서 잽니다.</div>` : '');
   const last = current.queue.length === 1;
   $('btn-timed-next').textContent = last ? '제출하기' : '다음 문제 →';
   $('btn-timed-next').disabled = false;
@@ -302,6 +283,10 @@ window.addEventListener('beforeunload', (e) => {
   if (busy) { e.preventDefault(); e.returnValue = ''; }
 });
 
+function paperBody(body) {
+  const b = bodyHtml(body);
+  return b.html + (b.source ? `<div class="q-src">${esc(b.source)}${b.points ? ` · ${esc(b.points)}점` : ''}</div>` : '');
+}
 function fmtAnswer(r, val) {
   if (val === '' || val == null) return '(답 없음)';
   if (r.kind === 'choice') {
@@ -328,7 +313,7 @@ function renderResult(res) {
       <div><span class="qno"><strong>${i + 1}.</strong></span>
         ${r.is_correct ? '<span class="pill good">✓ 정답</span>' : '<span class="pill bad">✗ 오답</span>'}
         <span class="pill">${esc(r.category)}</span></div>
-      <div class="body" style="white-space:pre-wrap;margin-top:6px">${esc(r.body)}</div>
+      <div class="paper-text" style="margin-top:6px">${paperBody(r.body)}</div>
       ${imgHtml(r.image_url)}
       <div class="ans">내 답: ${fmtAnswer(r, r.given)}${r.is_correct ? '' : ` &nbsp;·&nbsp; 정답: <strong>${fmtAnswer(r, r.answer)}</strong>`}${r.seconds != null ? ` &nbsp;·&nbsp; ⏱ ${fmtSec(r.seconds)}` : ''}</div>
       ${r.explanation ? `<div class="exp">해설: ${esc(r.explanation)}</div>` : ''}
@@ -402,7 +387,7 @@ async function showRecord() {
       ${c.wrong.map((r) => `
         <div class="result-item">
           <div class="muted small">${esc(r.set_title)}</div>
-          <div class="body" style="white-space:pre-wrap;margin-top:4px">${esc(r.body)}</div>
+          <div class="paper-text" style="margin-top:4px">${paperBody(r.body)}</div>
           ${imgHtml(r.image_url)}
           <div class="ans">내 답: ${fmtAnswer(r, r.given)} &nbsp;·&nbsp; 정답: <strong>${fmtAnswer(r, r.answer)}</strong></div>
           ${r.explanation ? `<div class="exp">해설: ${esc(r.explanation)}</div>` : ''}

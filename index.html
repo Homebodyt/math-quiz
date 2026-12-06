@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>수학 문제 풀기</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;700&family=STIX+Two+Text:ital,wght@0,400;0,700;1,400&display=swap">
   <link rel="stylesheet" href="css/style.css">
   <link rel="manifest" href="manifest-student.webmanifest">
   <link rel="icon" href="icons/student-192.png">
@@ -55,7 +58,7 @@
 
     <!-- 3. 풀이 -->
     <section id="view-solve" class="hidden">
-      <div class="card">
+      <div class="card paper" id="solve-card">
         <div class="card-head">
           <h1 id="solve-title"></h1>
           <span id="solve-progress" class="progress"></span>
@@ -72,7 +75,7 @@
 
     <!-- 3-2. 시간 재며 한 문제씩 -->
     <section id="view-timed" class="hidden">
-      <div class="card">
+      <div class="card paper">
         <div class="card-head"><h1 id="timed-title"></h1><span id="timed-progress" class="progress"></span></div>
         <div id="timed-intro">
           <p><strong>⏱ 문제마다 풀이 시간을 잽니다.</strong></p>

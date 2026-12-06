@@ -1,0 +1,112 @@
+// 모의고사 시험지처럼 문제를 보여 주는 도구
+// - 한글은 명조, 숫자·영문은 Times 계열, 문자(x, a, f …)는 기울임
+// - (가)(나) 조건은 네모 상자, ㄱ.ㄴ.ㄷ.은 <보기> 상자
+// - 맨 끝 출처 줄 "[… · 3점]"에서 배점을 뽑아 문장 끝에 [3점]
+import { esc, imgHtml } from './grade.js';
+
+const SUP = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁺': '+', '⁻': '−', 'ⁿ': 'n' };
+const SUB = { '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9', 'ₙ': 'n', 'ᵣ': 'r', 'ₖ': 'k' };
+const SUP_RE = /[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ]+/;
+const SUB_RE = /[₀₁₂₃₄₅₆₇₈₉ₙᵣₖ]+/;
+const TOKEN = /([A-Za-z]+|[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ]+|[₀₁₂₃₄₅₆₇₈₉ₙᵣₖ]+)/;
+const conv = (s, map, italic) => [...s].map((c) => {
+  const v = map[c];
+  return /[a-z]/.test(v) && italic ? `<i>${v}</i>` : esc(v);
+}).join('');
+
+// 한 줄의 글을 수식처럼 꾸민 HTML로 (입력은 날 글자, 출력은 안전한 HTML)
+export function mathText(str) {
+  const parts = String(str ?? '').split(TOKEN);
+  let out = '';
+  for (let k = 0; k < parts.length; k++) {
+    const t = parts[k];
+    if (!t) continue;
+    if (k % 2 === 0) { out += esc(t); continue; }
+    if (SUP_RE.test(t) && SUP_RE.exec(t)[0] === t) { out += `<sup>${conv(t, SUP, true)}</sup>`; continue; }
+    if (SUB_RE.test(t) && SUB_RE.exec(t)[0] === t) { out += `<sub>${conv(t, SUB, true)}</sub>`; continue; }
+    // 영문자
+    const prev = parts[k - 1] ?? '', next = parts[k + 1] ?? '';
+    const afterSub = k >= 2 && prev === '' && SUB_RE.test(parts[k - 2] || '');
+    const upright = t.length > 1                                   // log, sin, cm …
+      || (/^[CHP]$/.test(t) && afterSub)                           // ₙCᵣ, ₙHᵣ, ₙPᵣ
+      || (/^[PEV]$/.test(t) && next.startsWith('('));              // P(A), E(X), V(X)
+    out += upright ? `<span class="up">${esc(t)}</span>` : `<i>${esc(t)}</i>`;
+  }
+  return out;
+}
+
+const COND = /^\((가|나|다|라|마)\)\s*/;
+const BOGI = /^(ㄱ|ㄴ|ㄷ|ㄹ)\.\s*/;
+const SOURCE = /^\[(.+)\]$/;
+
+// 문제 본문 → 시험지 모양 HTML
+export function bodyHtml(body) {
+  const lines = String(body ?? '').replace(/\r/g, '').split('\n');
+  let source = '', points = '';
+  while (lines.length && lines[lines.length - 1].trim() === '') lines.pop();
+  const m = lines.length ? SOURCE.exec(lines[lines.length - 1].trim()) : null;
+  if (m) {
+    lines.pop();
+    const pm = /\s*·?\s*(\d+)\s*점$/.exec(m[1]);
+    if (pm) { points = pm[1]; source = m[1].slice(0, pm.index).trim(); } else source = m[1];
+  }
+  // 줄을 묶음으로: 일반 문장 / 조건 상자 / 보기 상자
+  const blocks = [];
+  for (const line of lines) {
+    const kind = COND.test(line) ? 'cond' : BOGI.test(line) ? 'bogi' : 'p';
+    const last = blocks[blocks.length - 1];
+    if (kind !== 'p' && last && last.kind === kind) last.lines.push(line);
+    else blocks.push({ kind, lines: [line] });
+  }
+  // 배점은 '?' 또는 '시오.'로 끝나는 마지막 문장 뒤에 (없으면 마지막 문장 뒤)
+  if (points) {
+    const ps = blocks.filter((b) => b.kind === 'p' && b.lines[0].trim());
+    const target = [...ps].reverse().find((b) => /(\?|시오\.)\s*$/.test(b.lines[0])) || ps[ps.length - 1];
+    if (target) target.points = points;
+  }
+  const html = blocks.map((b) => {
+    if (b.kind === 'p') {
+      if (!b.lines[0].trim()) return '<div class="q-gap"></div>';
+      return `<p class="q-text">${mathText(b.lines[0])}${b.points ? ` <span class="q-pt">[${esc(b.points)}점]</span>` : ''}</p>`;
+    }
+    const re = b.kind === 'cond' ? COND : BOGI;
+    const rows = b.lines.map((l) => {
+      const mark = re.exec(l)[0].trim();
+      return `<div class="box-row"><span class="box-mark">${esc(mark)}</span><span>${mathText(l.replace(re, ''))}</span></div>`;
+    }).join('');
+    return b.kind === 'bogi'
+      ? `<div class="q-box bogi"><div class="bogi-title">&lt;보 기&gt;</div>${rows}</div>`
+      : `<div class="q-box">${rows}</div>`;
+  }).join('');
+  return { html, source, points };
+}
+
+// 문제 하나 전체 (번호 · 본문 · 그림 · 보기/답 칸)
+export function problemHtml(p, no, saved, extra = '') {
+  const { html, source } = bodyHtml(p.body);
+  let answer;
+  if (p.kind === 'choice') {
+    const cs = p.choices || [];
+    const longest = Math.max(0, ...cs.map((c) => String(c).length));
+    const cols = longest <= 3 ? 5 : longest <= 8 ? 3 : 1;   // 짧으면 한 줄에 5개, 길면 3개, 아주 길면 한 줄에 1개
+    answer = `<div class="q-choices cols-${cols}">${cs.map((c, k) => `
+      <button type="button" class="choice" aria-pressed="${String(saved) === String(k + 1)}" data-val="${k + 1}" aria-label="${k + 1}번 ${esc(c)}">
+        <span class="mark">${k + 1}</span><span class="ctext">${mathText(c)}</span></button>`).join('')}</div>`;
+  } else {
+    answer = `<label class="q-answer"><span>답</span>
+      <input type="text" class="short-input" inputmode="text" maxlength="50" aria-label="${no}번 답" value="${esc(saved ?? '')}"></label>`;
+  }
+  return `
+    <div class="problem q" data-pid="${esc(p.id)}">
+      ${extra}
+      <div class="q-main">
+        <div class="q-no">${no}.</div>
+        <div class="q-body">
+          ${html}
+          ${imgHtml(p.image_url)}
+          ${answer}
+          ${source ? `<div class="q-src">${esc(source)}</div>` : ''}
+        </div>
+      </div>
+    </div>`;
+}

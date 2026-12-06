@@ -32,9 +32,9 @@ const supabaseApi = {
   async checkStudent(no, name, pin, create = false) {
     return unwrap(ok(await (await client()).rpc('check_student', { p_no: no, p_name: name, p_pin: pin, p_create: create })));
   },
-  async submitAttempt(setId, no, name, pin, answers) {
+  async submitAttempt(setId, no, name, pin, answers, times = null) {
     return unwrap(ok(await (await client()).rpc('submit_attempt', {
-      p_set_id: setId, p_student_no: no, p_student_name: name, p_pin: pin, p_answers: answers,
+      p_set_id: setId, p_student_no: no, p_student_name: name, p_pin: pin, p_answers: answers, p_times: times,
     })));
   },
   async getMyRecord(no, name, pin) {
@@ -69,13 +69,13 @@ const supabaseApi = {
   async listSets() {
     const rows = ok(await (await client()).from('problem_sets').select('*, set_items(problem_id, position)').order('created_at', { ascending: false }));
     return rows.map((s) => ({
-      id: s.id, title: s.title, is_open: s.is_open, created_at: s.created_at,
+      id: s.id, title: s.title, is_open: s.is_open, mode: s.mode || 'all', created_at: s.created_at,
       problem_ids: (s.set_items || []).sort((a, b) => a.position - b.position).map((i) => i.problem_id),
     }));
   },
   async saveSet(s) {
     return ok(await (await client()).rpc('save_set', {
-      p_id: s.id || null, p_title: s.title, p_is_open: s.is_open, p_problem_ids: s.problem_ids,
+      p_id: s.id || null, p_title: s.title, p_is_open: s.is_open, p_problem_ids: s.problem_ids, p_mode: s.mode || 'all',
     }));
   },
   async setOpen(id, isOpen) { ok(await (await client()).from('problem_sets').update({ is_open: isOpen }).eq('id', id)); },
@@ -108,7 +108,7 @@ const delay = (v) => new Promise((r) => setTimeout(() => r(v), 60));
 const demoApi = {
   async listOpenSets() {
     const db = load();
-    return delay(db.sets.filter((s) => s.is_open).map((s) => ({ id: s.id, title: s.title, problem_count: s.problem_ids.length })));
+    return delay(db.sets.filter((s) => s.is_open).map((s) => ({ id: s.id, title: s.title, problem_count: s.problem_ids.length, mode: s.mode || 'all' })));
   },
   async getSetProblems(setId) {
     const db = load();
@@ -157,7 +157,7 @@ const demoApi = {
     return delay({ attempts: mine.map((a) => ({ set_title: setTitle.get(a.set_id), created_at: a.created_at, score: a.score, total: a.total })), items });
   },
   async resetStudentPin(no) { const db = load(); if (db.students) delete db.students[no]; save(db); },
-  async submitAttempt(setId, no, name, pin, answers) {
+  async submitAttempt(setId, no, name, pin, answers, times = null) {
     if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('처음 화면에서 비밀번호를 먼저 정하세요.');
     const db = load();
     const s = db.sets.find((x) => x.id === setId && x.is_open);
@@ -167,8 +167,9 @@ const demoApi = {
       const p = db.problems.find((x) => x.id === pid);
       const given = String(answers[pid] ?? '');
       const is_correct = answersMatch(given, p.answer);
-      db.responses.push({ id: db.responses.length + 1, attempt_id: attempt.id, problem_id: pid, given, is_correct });
-      return { problem_id: pid, category: p.category, kind: p.kind, body: p.body, choices: p.choices, image_url: p.image_url || null, given, answer: p.answer, explanation: p.explanation, is_correct };
+      const sec = times && /^[0-9]{1,6}$/.test(String(times[pid] ?? '')) ? Math.min(Number(times[pid]), 3600) : null;
+      db.responses.push({ id: db.responses.length + 1, attempt_id: attempt.id, problem_id: pid, given, is_correct, seconds: sec });
+      return { problem_id: pid, category: p.category, kind: p.kind, body: p.body, choices: p.choices, image_url: p.image_url || null, given, answer: p.answer, explanation: p.explanation, is_correct, seconds: sec };
     });
     attempt.score = results.filter((r) => r.is_correct).length;
     attempt.total = results.length;
@@ -216,7 +217,7 @@ const demoApi = {
     const db = load();
     let row = s.id && db.sets.find((x) => x.id === s.id);
     if (!row) { row = { id: uid(), created_at: new Date().toISOString() }; db.sets.push(row); }
-    Object.assign(row, { title: s.title, is_open: s.is_open, problem_ids: [...s.problem_ids] });
+    Object.assign(row, { title: s.title, is_open: s.is_open, mode: s.mode || 'all', problem_ids: [...s.problem_ids] });
     save(db);
     return delay(row.id);
   },
@@ -235,7 +236,7 @@ const demoApi = {
     const prob = new Map(db.problems.map((p) => [p.id, p]));
     return delay(db.responses.filter((r) => att.has(r.attempt_id) && prob.has(r.problem_id)).map((r) => {
       const a = att.get(r.attempt_id);
-      return { id: r.id, attempt_id: a.id, set_id: a.set_id, student_no: a.student_no, student_name: a.student_name, created_at: a.created_at, problem_id: r.problem_id, category: prob.get(r.problem_id).category, given: r.given, is_correct: r.is_correct };
+      return { id: r.id, attempt_id: a.id, set_id: a.set_id, student_no: a.student_no, student_name: a.student_name, created_at: a.created_at, problem_id: r.problem_id, category: prob.get(r.problem_id).category, given: r.given, is_correct: r.is_correct, seconds: r.seconds ?? null };
     }));
   },
   resetDemo() { localStorage.removeItem(KEY); },

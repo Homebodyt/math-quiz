@@ -5,9 +5,10 @@ import { DEFAULT_THRESHOLD } from './config.js';
 const $ = (id) => document.getElementById(id);
 const STUDENT_KEY = 'math-quiz-student';   // 학번·이름 (다음에 자동 입력)
 const PIN_KEY = 'math-quiz-pin';           // 비밀번호는 이 창을 닫으면 사라짐 (sessionStorage)
-const VIEWS = ['view-login', 'view-sets', 'view-solve', 'view-result', 'view-record'];
+const VIEWS = ['view-login', 'view-sets', 'view-solve', 'view-timed', 'view-result', 'view-record'];
+const MODE_LABEL = { all: '📄 전체 보기', timed: '⏱ 시간 재며 풀기', sheet: '✏️ 답만 입력' };
 let student = null; // { no, name, pin }
-let current = null; // { set, problems, answers }
+let current = null; // { set, problems, answers, times, idx, done }
 
 function show(view) {
   for (const v of VIEWS) $(v).classList.toggle('hidden', v !== view);
@@ -20,6 +21,11 @@ function setWho() {
 }
 function fail(e) { $('global-error').textContent = e?.message || String(e); }
 const pct = (ok, n) => (n ? Math.round((ok / n) * 100) : 0);
+function fmtSec(sec) {
+  if (sec == null) return '';
+  const m = Math.floor(sec / 60), s2 = sec % 60;
+  return m ? `${m}분 ${s2}초` : `${s2}초`;
+}
 const fmtDate = (s) => new Date(s).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 // ---------------- 로그인 ----------------
@@ -96,8 +102,8 @@ async function showSets() {
     const sets = await api.listOpenSets();
     $('set-empty').classList.toggle('hidden', sets.length > 0);
     $('set-list').innerHTML = sets.map((s) => `
-      <li><div class="grow"><strong>${esc(s.title)}</strong><div class="muted small">${s.problem_count}문항</div></div>
-      <button class="primary" data-set="${esc(s.id)}" data-title="${esc(s.title)}">풀기</button></li>`).join('');
+      <li><div class="grow"><strong>${esc(s.title)}</strong><div class="muted small">${s.problem_count}문항 <span class="pill mode-pill">${MODE_LABEL[s.mode] || MODE_LABEL.all}</span></div></div>
+      <button class="primary" data-set="${esc(s.id)}" data-title="${esc(s.title)}" data-mode="${esc(s.mode || 'all')}">풀기</button></li>`).join('');
   } catch (e) { $('set-list').innerHTML = ''; fail(e); }
 }
 
@@ -107,8 +113,8 @@ $('set-list').addEventListener('click', async (ev) => {
   b.disabled = true;
   try {
     const problems = await api.getSetProblems(b.dataset.set);
-    current = { set: { id: b.dataset.set, title: b.dataset.title }, problems, answers: {} };
-    renderSolve();
+    current = { set: { id: b.dataset.set, title: b.dataset.title }, mode: b.dataset.mode || 'all', problems, answers: {}, times: null, done: false };
+    if (current.mode === 'timed') startTimedIntro(); else renderSolve();
   } catch (e) { fail(e); b.disabled = false; }
 });
 
@@ -116,6 +122,18 @@ function renderSolve() {
   const { set, problems } = current;
   $('solve-title').textContent = set.title;
   $('solve-error').textContent = '';
+  if (current.mode === 'sheet') {
+    $('problem-list').innerHTML = `<p class="muted small">종이 학습지를 보며 번호에 맞게 답을 입력하세요.</p>` + problems.map((p, i) => `
+      <div class="sheet-row" data-pid="${esc(p.id)}">
+        <span class="qno">${i + 1}</span>
+        ${p.kind === 'choice'
+          ? `<div class="choices">${CHOICE_MARKS.map((m, k) => `<button type="button" class="choice" aria-pressed="false" aria-label="${i + 1}번 ${k + 1}" data-val="${k + 1}">${m}</button>`).join('')}</div>`
+          : `<input type="text" class="short-input" inputmode="text" maxlength="50" placeholder="답 입력" aria-label="${i + 1}번 답">`}
+      </div>`).join('');
+    updateProgress();
+    show('view-solve');
+    return;
+  }
   $('problem-list').innerHTML = problems.map((p, i) => `
     <div class="problem" data-pid="${esc(p.id)}">
       <div><span class="qno">${i + 1}.</span><span class="pill">${p.kind === 'choice' ? '객관식' : '단답형'}</span></div>
@@ -131,19 +149,21 @@ function renderSolve() {
   show('view-solve');
 }
 
-$('problem-list').addEventListener('click', (ev) => {
-  const b = ev.target.closest('.choice');
-  if (!b) return;
-  const box = b.closest('.problem');
-  box.querySelectorAll('.choice').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-  current.answers[box.dataset.pid] = b.dataset.val;
-  updateProgress();
-});
-$('problem-list').addEventListener('input', (ev) => {
-  if (!ev.target.classList.contains('short-input')) return;
-  current.answers[ev.target.closest('.problem').dataset.pid] = ev.target.value;
-  updateProgress();
-});
+for (const id of ['problem-list', 'timed-problem']) {
+  $(id).addEventListener('click', (ev) => {
+    const b = ev.target.closest('.choice');
+    if (!b) return;
+    const box = b.closest('[data-pid]');
+    box.querySelectorAll('.choice').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    current.answers[box.dataset.pid] = b.dataset.val;
+    if (id === 'problem-list') updateProgress();
+  });
+  $(id).addEventListener('input', (ev) => {
+    if (!ev.target.classList.contains('short-input')) return;
+    current.answers[ev.target.closest('[data-pid]').dataset.pid] = ev.target.value;
+    if (id === 'problem-list') updateProgress();
+  });
+}
 
 function answeredCount() {
   return current.problems.filter((p) => String(current.answers[p.id] ?? '').trim() !== '').length;
@@ -162,17 +182,86 @@ $('btn-submit').addEventListener('click', async () => {
   if (left > 0 && !confirm(`아직 ${left}문항을 풀지 않았습니다. 그래도 제출할까요?`)) return;
   if (left === 0 && !confirm('제출하면 수정할 수 없습니다. 제출할까요?')) return;
   $('btn-submit').disabled = true;
+  try { await submitNow($('solve-error')); } finally { $('btn-submit').disabled = false; }
+});
+
+async function submitNow(errEl) {
   try {
-    const res = await api.submitAttempt(current.set.id, student.no, student.name, student.pin, current.answers);
+    const res = await api.submitAttempt(current.set.id, student.no, student.name, student.pin, current.answers, current.times);
+    current.done = true;
     renderResult(res);
   } catch (e) {
     // 비밀번호 문제면 답은 그대로 두고 다시 로그인하도록 안내
-    $('solve-error').textContent = isAuthError(e.message)
+    errEl.textContent = isAuthError(e.message)
       ? `${e.message} — 오른쪽 위 '로그아웃' 후 다시 로그인하세요. (다시 로그인하면 답을 새로 입력해야 합니다)`
       : e.message;
-  } finally {
-    $('btn-submit').disabled = false;
   }
+}
+
+// ---------------- 시간 재며 한 문제씩 ----------------
+let clockTimer = null;
+function startTimedIntro() {
+  $('timed-title').textContent = current.set.title;
+  $('timed-progress').textContent = `${current.problems.length}문항`;
+  $('timed-error').textContent = '';
+  $('timed-intro').classList.remove('hidden');
+  $('timed-box').classList.add('hidden');
+  show('view-timed');
+}
+$('btn-timed-cancel').addEventListener('click', showSets);
+$('btn-timed-start').addEventListener('click', () => {
+  current.idx = 0;
+  current.times = {};
+  $('timed-intro').classList.add('hidden');
+  $('timed-box').classList.remove('hidden');
+  showTimedProblem();
+});
+function showTimedProblem() {
+  const i = current.idx, p = current.problems[i], last = i === current.problems.length - 1;
+  $('timed-progress').textContent = `${i + 1} / ${current.problems.length}`;
+  $('timed-problem').innerHTML = `
+    <div class="problem" data-pid="${esc(p.id)}" style="border-top:none">
+      <div><span class="qno">${i + 1}.</span><span class="pill">${p.kind === 'choice' ? '객관식' : '단답형'}</span></div>
+      <div class="body">${esc(p.body)}</div>
+      ${imgHtml(p.image_url)}
+      ${p.kind === 'choice'
+        ? `<div class="choices">${(p.choices || []).map((c, k) => `
+            <button type="button" class="choice" aria-pressed="false" data-val="${k + 1}">
+              <span class="mark">${CHOICE_MARKS[k]}</span><span>${esc(c)}</span></button>`).join('')}</div>`
+        : `<input type="text" class="short-input" inputmode="text" maxlength="50" placeholder="답 입력" aria-label="${i + 1}번 답">`}
+    </div>`;
+  $('btn-timed-next').textContent = last ? '제출하기' : '다음 문제 →';
+  $('btn-timed-next').disabled = false;
+  current.startAt = performance.now();
+  clearInterval(clockTimer);
+  const tick = () => {
+    const sec = Math.floor((performance.now() - current.startAt) / 1000);
+    $('timed-clock').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  };
+  tick();
+  clockTimer = setInterval(tick, 250);
+  window.scrollTo(0, 0);
+}
+$('btn-timed-next').addEventListener('click', async () => {
+  const p = current.problems[current.idx], last = current.idx === current.problems.length - 1;
+  if (current.times[p.id] == null) {
+    const blank = String(current.answers[p.id] ?? '').trim() === '';
+    if (blank && !confirm('답을 입력하지 않았습니다. 이대로 넘어갈까요?\n(앞 문제로 다시 돌아올 수 없습니다)')) return;
+    current.times[p.id] = Math.round((performance.now() - current.startAt) / 1000);
+  }
+  if (!last) { current.idx++; showTimedProblem(); return; }
+  clearInterval(clockTimer);
+  $('btn-timed-next').disabled = true;
+  $('timed-error').textContent = '';
+  // 마지막 문제의 답은 이미 확정 → 화면을 잠가 고치지 못하게
+  $('timed-problem').querySelectorAll('button, input').forEach((el) => { el.disabled = true; });
+  await submitNow($('timed-error'));
+  $('btn-timed-next').disabled = false;
+});
+// 풀이 중에 창을 닫으려 하면 경고
+window.addEventListener('beforeunload', (e) => {
+  const busy = current && !current.done && (!$('view-solve').classList.contains('hidden') || !$('timed-box').classList.contains('hidden'));
+  if (busy) { e.preventDefault(); e.returnValue = ''; }
 });
 
 function fmtAnswer(r, val) {
@@ -203,9 +292,11 @@ function renderResult(res) {
         <span class="pill">${esc(r.category)}</span></div>
       <div class="body" style="white-space:pre-wrap;margin-top:6px">${esc(r.body)}</div>
       ${imgHtml(r.image_url)}
-      <div class="ans">내 답: ${fmtAnswer(r, r.given)}${r.is_correct ? '' : ` &nbsp;·&nbsp; 정답: <strong>${fmtAnswer(r, r.answer)}</strong>`}</div>
+      <div class="ans">내 답: ${fmtAnswer(r, r.given)}${r.is_correct ? '' : ` &nbsp;·&nbsp; 정답: <strong>${fmtAnswer(r, r.answer)}</strong>`}${r.seconds != null ? ` &nbsp;·&nbsp; ⏱ ${fmtSec(r.seconds)}` : ''}</div>
       ${r.explanation ? `<div class="exp">해설: ${esc(r.explanation)}</div>` : ''}
     </div>`).join('');
+  const secs = res.results.map((r) => r.seconds).filter((v) => v != null);
+  if (secs.length) $('result-score').textContent += ` · 총 ${fmtSec(secs.reduce((a, b) => a + b, 0))}`;
   show('view-result');
 }
 

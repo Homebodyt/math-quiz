@@ -15,6 +15,13 @@ function toast(msg) {
 }
 function fail(e) { $('global-error').textContent = e?.message || String(e); console.error(e); }
 const pct = (ok, n) => (n ? Math.round((ok / n) * 100) : 0);
+const MODE_LABEL = { all: '📄 전체 보기', timed: '⏱ 시간 재며 풀기', sheet: '✏️ 답만 입력' };
+function fmtSec(sec) {
+  if (sec == null || !Number.isFinite(sec)) return '';
+  sec = Math.round(sec);
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return m ? `${m}분 ${s}초` : `${s}초`;
+}
 const fmtDate = (s) => new Date(s).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 const short = (s, n = 42) => { s = String(s).replace(/\s+/g, ' '); return s.length > n ? s.slice(0, n) + '…' : s; };
 function classOf(no) {
@@ -78,8 +85,9 @@ function analyze() {
   const cats = new Map(), students = new Map(), items = new Map(), attempts = new Set();
   for (const r of rows) {
     attempts.add(r.attempt_id);
-    const c = cats.get(r.category) || { name: r.category, ok: 0, n: 0 };
+    const c = cats.get(r.category) || { name: r.category, ok: 0, n: 0, sec: 0, secN: 0 };
     c.n++; if (r.is_correct) c.ok++;
+    if (r.seconds != null) { c.sec += r.seconds; c.secN++; }
     cats.set(r.category, c);
 
     let s = students.get(r.student_no);
@@ -90,8 +98,9 @@ function analyze() {
     sc.n++; if (r.is_correct) sc.ok++;
     s.cats.set(r.category, sc);
 
-    const it = items.get(r.problem_id) || { id: r.problem_id, ok: 0, n: 0, wrong: new Map() };
+    const it = items.get(r.problem_id) || { id: r.problem_id, ok: 0, n: 0, wrong: new Map(), sec: 0, secN: 0 };
     it.n++;
+    if (r.seconds != null) { it.sec += r.seconds; it.secN++; }
     if (r.is_correct) it.ok++; else it.wrong.set(r.given ?? '', (it.wrong.get(r.given ?? '') || 0) + 1);
     items.set(r.problem_id, it);
   }
@@ -145,7 +154,7 @@ function renderDash() {
       <div class="bar-track">
         <div class="bar-fill" style="width:${c.acc}%"></div>
         <div class="bar-thresh" style="left:${th}%"></div>
-        <div class="bar-hit" data-tip="${esc(c.name)}\n정답률 ${c.acc}% (${c.ok} / ${c.n} 응답)"></div>
+        <div class="bar-hit" data-tip="${esc(c.name)}\n정답률 ${c.acc}% (${c.ok} / ${c.n} 응답)${c.secN ? `\n평균 풀이 시간 ${fmtSec(c.sec / c.secN)}` : ''}"></div>
       </div>
       <div class="val">${c.acc}% ${c.acc < th ? '<span class="flag">⚠ <span class="flag-text">보충 필요</span></span>' : ''}</div>
     </div>`).join('') + `
@@ -187,11 +196,13 @@ function renderDash() {
   const pmap = new Map(state.problems.map((p) => [p.id, p]));
   const itemList = [...a.items.values()].map((it) => ({ ...it, acc: pct(it.ok, it.n), p: pmap.get(it.id) }))
     .filter((it) => it.p).sort((x, y) => x.acc - y.acc);
-  $('items').innerHTML = `<thead><tr><th>문제</th><th>유형</th><th class="num">정답률</th><th class="num">응답</th><th>정답</th><th>가장 많은 오답</th></tr></thead>
+  const hasTime = itemList.some((it) => it.secN);
+  $('items').innerHTML = `<thead><tr><th>문제</th><th>유형</th><th class="num">정답률</th><th class="num">응답</th>${hasTime ? '<th class="num">평균 시간</th>' : ''}<th>정답</th><th>가장 많은 오답</th></tr></thead>
     <tbody>${itemList.map((it) => {
       const top = [...it.wrong].sort((x, y) => y[1] - x[1])[0];
       return `<tr><td title="${esc(it.p.body)}">${esc(short(it.p.body))}</td><td>${esc(it.p.category)}</td>
         <td class="num">${it.acc < th ? '<span class="flag">⚠</span> ' : ''}${it.acc}%</td><td class="num">${it.n}</td>
+        ${hasTime ? `<td class="num">${it.secN ? fmtSec(it.sec / it.secN) : '<span class="muted">-</span>'}</td>` : ''}
         <td>${esc(answerText(it.p, it.p.answer))}</td>
         <td>${top ? `${esc(answerText(it.p, top[0]))} <span class="muted">(${top[1]}명)</span>` : '<span class="muted">-</span>'}</td></tr>`;
     }).join('')}</tbody>`;
@@ -397,6 +408,7 @@ function renderSets() {
   $('set-list').innerHTML = state.sets.map((s) => `
     <li><div class="grow"><strong>${esc(s.title)}</strong>
       <div class="muted small">${s.problem_ids.length}문항 · 응시 ${takers.get(s.id)?.size || 0}명 · ${fmtDate(s.created_at)}</div></div>
+      <span class="pill">${MODE_LABEL[s.mode] || MODE_LABEL.all}</span>
       ${s.is_open ? '<span class="pill good">● 공개</span>' : '<span class="pill">비공개</span>'}
       <button data-toggle="${esc(s.id)}">${s.is_open ? '비공개로' : '공개하기'}</button>
       <button data-edit="${esc(s.id)}">수정</button>
@@ -433,6 +445,7 @@ function openSetDialog(set, suppCategory) {
   $('dlg-set-title').textContent = set ? '문제지 수정' : suppCategory ? `보충 문제지 만들기 · ${suppCategory}` : '문제지 만들기';
   $('s-title').value = set?.title || (suppCategory ? `[보충] ${suppCategory}` : '');
   $('s-open').checked = set ? set.is_open : true;
+  $('s-mode').value = set?.mode || 'all';
   picked = set ? [...set.problem_ids] : suppCategory ? state.problems.filter((p) => p.category === suppCategory).map((p) => p.id) : [];
   $('s-filter').innerHTML = '<option value="all">전체 유형 보기</option>' + categories().map((c) => `<option>${esc(c)}</option>`).join('');
   $('s-filter').value = suppCategory || 'all';
@@ -459,7 +472,7 @@ $('form-set').addEventListener('submit', async (e) => {
     ? [...editingSet.problem_ids.filter((id) => picked.includes(id)), ...picked.filter((id) => !editingSet.problem_ids.includes(id)).sort((a, b) => order.get(a) - order.get(b))]
     : [...picked].sort((a, b) => order.get(a) - order.get(b));
   try {
-    await api.saveSet({ id: editingSet?.id, title: $('s-title').value.trim(), is_open: $('s-open').checked, problem_ids: ids });
+    await api.saveSet({ id: editingSet?.id, title: $('s-title').value.trim(), is_open: $('s-open').checked, mode: $('s-mode').value, problem_ids: ids });
     await loadAll(); fillFilters();
     $('dlg-set').close();
     setTab('sets');

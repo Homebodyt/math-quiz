@@ -70,6 +70,33 @@
       <div id="solve-error" class="error"></div>
     </section>
 
+    <!-- 3-2. 시간 재며 한 문제씩 -->
+    <section id="view-timed" class="hidden">
+      <div class="card">
+        <div class="card-head"><h1 id="timed-title"></h1><span id="timed-progress" class="progress"></span></div>
+        <div id="timed-intro">
+          <p><strong>⏱ 문제마다 풀이 시간을 잽니다.</strong></p>
+          <ul class="intro-list">
+            <li>문제가 한 개씩 나옵니다.</li>
+            <li><strong>‘다음’을 누르면 앞 문제로 돌아갈 수 없습니다.</strong> 답을 확인하고 넘어가세요.</li>
+            <li>시간 제한은 없어요. 침착하게 풀고 답을 입력하세요.</li>
+            <li>풀다가 이 화면을 닫거나 새로고침하면 처음부터 다시 풀어야 합니다.</li>
+          </ul>
+          <div class="row">
+            <button id="btn-timed-cancel" class="auto" type="button">목록으로</button>
+            <span></span>
+            <button id="btn-timed-start" class="primary auto" type="button">시작하기</button>
+          </div>
+        </div>
+        <div id="timed-box" class="hidden">
+          <div class="stopwatch" aria-live="off">⏱ <span id="timed-clock">0:00</span></div>
+          <div id="timed-problem"></div>
+          <div class="row"><span></span><button id="btn-timed-next" class="primary auto" type="button">다음 문제 →</button></div>
+        </div>
+        <div id="timed-error" class="error"></div>
+      </div>
+    </section>
+
     <!-- 4. 결과 -->
     <section id="view-result" class="hidden">
       <div class="card">

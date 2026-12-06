@@ -42,8 +42,8 @@ export function makeDemoData() {
     created_at: new Date(t0 + i * 1000).toISOString(),
   }));
   const sets = [
-    { id: 'demo-s1', title: '1단원 형성평가 (다항식·나머지정리·인수분해)', is_open: true, problem_ids: problems.slice(0, 9).map((p) => p.id), created_at: new Date(t0).toISOString() },
-    { id: 'demo-s2', title: '2단원 형성평가 (복소수·이차방정식·이차함수)', is_open: true, problem_ids: problems.slice(9).map((p) => p.id), created_at: new Date(t0 + 86400000 * 7).toISOString() },
+    { id: 'demo-s1', title: '1단원 형성평가 (다항식·나머지정리·인수분해)', is_open: true, mode: 'all', problem_ids: problems.slice(0, 9).map((p) => p.id), created_at: new Date(t0).toISOString() },
+    { id: 'demo-s2', title: '2단원 형성평가 (복소수·이차방정식·이차함수)', is_open: true, mode: 'timed', problem_ids: problems.slice(9).map((p) => p.id), created_at: new Date(t0 + 86400000 * 7).toISOString() },
   ];
   const attempts = [];
   const responses = [];
@@ -61,7 +61,9 @@ export function makeDemoData() {
       else given = rand() < 0.15 ? '' : String(Number(p.answer) + (rand() < 0.5 ? -1 : 1) * (1 + Math.floor(rand() * 2)));
       const ok = answersMatch(given, p.answer);
       if (ok) score++;
-      responses.push({ id: responses.length + 1, attempt_id: a.id, problem_id: pid, given, is_correct: ok });
+      // 시간 재며 풀기 문제지만 풀이 시간(초)을 가상으로 넣음: 어려운 유형일수록 오래 걸림
+      const seconds = set.mode === 'timed' ? Math.round(30 + (1 - BASE[p.category]) * 200 + rand() * 60) : null;
+      responses.push({ id: responses.length + 1, attempt_id: a.id, problem_id: pid, given, is_correct: ok, seconds });
     }
     a.score = score; a.total = set.problem_ids.length;
     attempts.push(a);

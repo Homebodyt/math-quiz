@@ -189,3 +189,15 @@ details.wrong-group > summary::-webkit-details-marker { display: none; }
 details.wrong-group > summary::before { content: '▸'; color: var(--text-2); }
 details.wrong-group[open] > summary::before { content: '▾'; }
 .weak-chip { display: inline-block; margin: 4px 6px 4px 0; padding: 6px 10px; border-radius: 8px; background: var(--critical-soft); color: var(--critical); font-weight: 600; font-size: .92rem; }
+
+/* ---------- 풀이 방식: 답만 입력 / 시간 재기 ---------- */
+.sheet-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); }
+.sheet-row:first-of-type { border-top: none; }
+.sheet-row .qno { min-width: 2.2em; font-weight: 700; font-size: 1.05rem; }
+.sheet-row .choices { flex-direction: row; gap: 6px; flex-wrap: wrap; }
+.sheet-row .choice { width: auto; padding: 8px 12px; font-size: 1.15rem; justify-content: center; }
+.sheet-row .short-input { max-width: 200px; }
+.stopwatch { display: inline-block; font-variant-numeric: tabular-nums; font-size: 1.1rem; font-weight: 700; background: #f1f3f5; border-radius: 8px; padding: 4px 12px; margin-bottom: 8px; }
+.intro-list { padding-left: 1.2em; margin: 0 0 16px; }
+.intro-list li { margin-bottom: 4px; }
+.mode-pill { margin-left: 6px; }

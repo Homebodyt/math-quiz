@@ -1,5 +1,5 @@
 import { api, isDemo } from './api.js';
-import { problemHtml, bodyHtml } from './paper.js';
+import { problemHtml, bodyHtml } from './paper.js?v=2';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
 import { DEFAULT_THRESHOLD } from './config.js';
 

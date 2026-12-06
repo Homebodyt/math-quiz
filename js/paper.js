@@ -4,12 +4,12 @@
 // - 맨 끝 출처 줄 "[… · 3점]"에서 배점을 뽑아 문장 끝에 [3점]
 import { esc, imgHtml } from './grade.js';
 
-// 문제 그림(표·그래프)은 글자 크기에 맞춰 같이 커지고 작아지게: 원래 폭 17px = 글자 1개(1em)
+// 문제 그림(표·그래프)은 글자 크기에 맞춰 같이 커지고 작아지게: 원래 폭 20px = 1em (표 칸 여백이 넓어 본문보다 조금 작게)
 // (표 그림 속 글자가 17px로 그려져 있어 본문 글자와 크기가 같아짐. 화면보다 넓으면 max-width로 줄어듦)
 document.addEventListener('load', (e) => {
   const t = e.target;
   if (t.tagName === 'IMG' && t.classList.contains('prob-img') && t.closest('.q') && t.naturalWidth) {
-    t.style.width = (t.naturalWidth / 17).toFixed(2) + 'em';
+    t.style.width = (t.naturalWidth / 20).toFixed(2) + 'em';
   }
 }, true);
 

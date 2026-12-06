@@ -546,3 +546,17 @@ label.field.inline-check { display: flex; flex-direction: row; white-space: nowr
 .who-list li > span { white-space: nowrap; }
 @media (max-width: 380px) { .who-list { grid-template-columns: 1fr; } }
 .who-list li { min-width: 0; }
+/* 대시보드: 탭 아래 [차시/유형/학생 고르기] [반] */
+#tab-dash > .seg { margin-top: 4px; }
+.dash-picks { display: flex; gap: 6px; }
+.dash-picks .pick-main { flex: 1 1 auto; }
+.dash-picks .pick-cls { flex: 0 0 34%; }
+.dash-sub { display: flex; align-items: center; gap: 10px; margin: 4px 2px 10px; flex-wrap: wrap; }
+.dash-sub #btn-refresh { margin-left: auto; }
+.th-inline { display: flex; align-items: center; gap: 2px; font-size: .82rem; color: var(--text-2); margin: 0; }
+.th-inline input { width: 3.2em; padding: 3px 4px; margin: 0 0 0 4px; font-size: .85rem; text-align: right; }
+.acc-row { display: block; width: 100%; text-align: left; border: none; border-top: 1px dotted #bfb6a3; border-radius: 0; background: transparent; padding: 10px 0 9px; color: var(--text); }
+.acc-row:first-child { border-top: none; }
+.acc-row:hover { background: transparent; }
+.acc-row .acc-name::after { content: ' ›'; }
+.stu-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }

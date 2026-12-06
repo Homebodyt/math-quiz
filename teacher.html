@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>교사용 · 유형별 정답률</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=32">
+  <link rel="stylesheet" href="css/style.css?v=33">
   <link rel="manifest" href="manifest-teacher.webmanifest">
   <link rel="icon" href="icons/teacher-192.png">
   <link rel="apple-touch-icon" href="icons/teacher-192.png">
@@ -48,43 +48,27 @@
 
     <!-- 대시보드 -->
     <section id="tab-dash" class="hidden">
-      <div class="card dash-card">
-        <div class="dash-filters">
-          <label class="sel-box"><span>반</span><select id="f-class"></select></label>
-          <label class="sel-box th-box"><span>기준</span><input id="f-th" type="number" min="0" max="100" step="5" inputmode="numeric"><span>%</span></label>
-        </div>
-        <div class="dash-sub">
-          <select id="f-latest" class="mini-select" aria-label="재응시 처리">
-            <option value="latest">학생별 최근 응시만</option>
-            <option value="all">모든 응시 포함</option>
-          </select>
-          <button id="btn-refresh" class="link small">새로고침</button>
-        </div>
+      <div class="seg" id="dash-seg" role="tablist">
+        <button role="tab" data-view="set" aria-selected="true">차시별</button>
+        <button role="tab" data-view="cat" aria-selected="false">유형별</button>
+        <button role="tab" data-view="stu" aria-selected="false">학생별</button>
+      </div>
+      <div class="dash-picks">
+        <label class="sel-box pick-main"><span id="pick-label">차시</span><select id="f-pick"></select></label>
+        <label class="sel-box pick-cls"><span>반</span><select id="f-class"></select></label>
+      </div>
+      <div class="dash-sub">
+        <label class="th-inline">기준 <input id="f-th" type="number" min="0" max="100" step="5" inputmode="numeric">%</label>
+        <select id="f-latest" class="mini-select" aria-label="재응시 처리">
+          <option value="latest">학생별 최근 응시만</option>
+          <option value="all">모든 응시 포함</option>
+        </select>
+        <button id="btn-refresh" class="link small">새로고침</button>
       </div>
       <div id="dash-empty" class="card hidden"><p class="muted">아직 풀이 기록이 없습니다. 학생들이 문제지를 풀면 여기에 결과가 나타납니다.</p></div>
       <div id="dash-body">
         <div class="kpi-strip" id="kpis"></div>
-        <div class="seg" id="dash-seg" role="tablist">
-          <button role="tab" data-view="item" aria-selected="true">문항별</button>
-          <button role="tab" data-view="cat" aria-selected="false">유형별</button>
-          <button role="tab" data-view="stu" aria-selected="false">학생별</button>
-        </div>
-        <div class="card dash-view hidden" id="view-cat">
-          <p class="muted small view-hint">유형을 누르면 <strong>미도달 학생</strong>(그 유형 정답률이 기준 미만)이 보여요.</p>
-          <div id="cat-list" class="acc-list"></div>
-        </div>
-        <div class="card dash-view hidden" id="view-stu">
-          <div class="stu-tools">
-            <input id="stu-q" type="search" placeholder="학번이나 이름 찾기">
-            <select id="stu-sort" class="mini-select"><option value="no">학번순</option><option value="low">정답률 낮은순</option><option value="weak">미도달 많은순</option></select>
-          </div>
-          <p class="muted small view-hint">학생을 누르면 <strong>유형별 정답률</strong>이 보여요.</p>
-          <div id="stu-acc" class="acc-list"></div>
-        </div>
-        <div class="card dash-view" id="view-item">
-          <p class="muted small view-hint">정답률 낮은 문항부터 보여요. 문항을 누르면 <strong>틀린 학생</strong>이 보여요.</p>
-          <div id="item-list" class="acc-list"></div>
-        </div>
+        <div class="card dash-view" id="dash-content"></div>
       </div>
     </section>
 
@@ -246,6 +230,6 @@
   </dialog>
 
   <div id="tooltip" class="tooltip hidden" role="tooltip"></div>
-  <script type="module" src="js/teacher.js?v=19"></script>
+  <script type="module" src="js/teacher.js?v=21"></script>
 </body>
 </html>

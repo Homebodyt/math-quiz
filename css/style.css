@@ -658,3 +658,19 @@ label.field.inline-check { display: flex; flex-direction: row; white-space: nowr
 .font-tip-btns { display: flex; align-items: center; gap: 14px; }
 .font-tip-btns .btn { display: inline-block; padding: 6px 14px; text-decoration: none; }
 .font-tip a.btn.primary { width: auto; background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+
+/* 대시보드: 학습지 제외 체크 */
+.ex-box { display: inline-flex; align-items: center; gap: 4px; font-size: .85rem; color: var(--text-2); white-space: nowrap; cursor: pointer; }
+.ex-box input { margin: 0; accent-color: var(--accent); }
+@media (max-width: 480px) {
+  .dash-sub { gap: 6px; flex-wrap: nowrap; }
+  .dash-sub .mini-select { flex: none; }
+  .dash-sub .th-inline input { width: 3.2em; }
+  .dash-sub .th-inline, .dash-sub #btn-refresh { white-space: nowrap; font-size: .85rem; }
+  .ex-box { font-size: .82rem; }
+}
+#btn-refresh .rf-ic { display: none; }
+@media (max-width: 400px) { #btn-refresh .rf-tx { display: none; } #btn-refresh .rf-ic { display: inline; font-size: 1.25rem; text-decoration: none; line-height: 1; } }
+@media (max-width: 380px) { .dash-sub { gap: 3px; } .dash-sub .th-inline input { width: 2.8em; } }
+@media (max-width: 350px) { .dash-sub { flex-wrap: wrap; } }
+@media (max-width: 400px) { .dash-sub .th-inline input { padding-left: 4px; padding-right: 2px; width: 3em; } #btn-refresh { text-decoration: none; } }

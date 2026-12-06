@@ -179,7 +179,14 @@ let dashSeq = 0;
 async function renderDash() {
   const th = threshold();
   const seq = ++dashSeq;
-  const all = analyze(state.summary);
+  // 유형별·학생별: '학습지 제외'를 켜면 제목에 '차시'가 든 학습지(수업용)를 빼고 실전 점검 등만으로 계산
+  $('ex-box').classList.toggle('hidden', dashView === 'set');
+  let src = state.summary;
+  if (dashView !== 'set' && $('f-ex').checked) {
+    const lesson = new Set(state.sets.filter((x) => /차시/.test(x.title)).map((x) => x.id));
+    src = src.filter((r) => !lesson.has(r.set_id));
+  }
+  const all = analyze(src);
   fillPick(all);
   let a = all;
   if (dashView === 'set' && picks.set !== 'all') {
@@ -193,10 +200,15 @@ async function renderDash() {
   }
   state.last = all;
   for (const x of [all, a]) for (const st of x.stuList) st.weak = [...st.cats.values()].filter((c) => pct(c.ok, c.n) < th).length;
-  const empty = all.rows.length === 0;
+  const empty = state.summary.length === 0;
   $('dash-empty').classList.toggle('hidden', !empty);
   $('dash-body').classList.toggle('hidden', empty);
   if (empty) return;
+  if (!all.rows.length) {   // '학습지 제외'로 남은 기록이 없음
+    $('kpis').innerHTML = '';
+    $('dash-content').innerHTML = '<p class="muted view-hint">학습지(제목에 \'차시\'가 든 문제지)를 빼면 남는 풀이 기록이 없어요.</p>';
+    return;
+  }
 
   const total = a.rows.reduce((t, r) => t + r.n, 0), ok = a.rows.reduce((t, r) => t + r.ok, 0);
   $('kpis').innerHTML = `
@@ -339,6 +351,7 @@ function stuHtml(a, th) {
   }).join('')}</div>`;
 }
 
+$('f-ex').addEventListener('change', renderDash);
 for (const id of ['f-class', 'f-th']) $(id).addEventListener(id === 'f-th' ? 'input' : 'change', renderDash);
 $('f-latest').addEventListener('change', async () => { try { await loadSummary(); fillFilters(); renderDash(); } catch (e) { fail(e); } });
 $('f-pick').addEventListener('change', (e) => { picks[dashView] = e.target.value; renderDash(); });

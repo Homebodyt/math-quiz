@@ -399,3 +399,14 @@ body:has(#view-login:not(.hidden)) .topbar { display: none; }
 .list > li.problem-li { flex-wrap: wrap; align-items: flex-start; }
 .problem-li .grow { flex: 1 1 260px; }
 .li-actions { display: flex; gap: 6px; }
+
+/* ---------- 과목 필터 ---------- */
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; }
+.chip { border: 1px solid #bfb6a3; background: transparent; border-radius: 999px; padding: 6px 12px; font-size: .9rem; color: var(--text); }
+.chip:hover { background: #efe9dc; }
+.chip[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #fbf9f4; font-weight: 700; }
+.chip-n { font-size: .75rem; margin-left: 5px; opacity: .7; font-weight: 400; }
+.subject-hint { margin-bottom: 6px; min-height: 1.2em; }
+.subject-first { display: inline-block; font-size: .85rem; background: #fff4cf; border: 1px dashed #d9b84a; padding: 6px 10px; border-radius: 2px; }
+.subject-tag { color: var(--accent); font-weight: 600; }
+.subject-pill { border-color: var(--accent); color: var(--accent); }

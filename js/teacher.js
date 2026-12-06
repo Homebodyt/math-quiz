@@ -1,7 +1,7 @@
-import { api, isDemo } from './api.js?v=4';
+import { api, isDemo } from './api.js?v=5';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
-import { DEFAULT_THRESHOLD } from './config.js';
+import { DEFAULT_THRESHOLD, SUBJECTS } from './config.js?v=7';
 
 const $ = (id) => document.getElementById(id);
 const state = { problems: [], sets: [], responses: [], tab: 'dash', last: null };
@@ -418,7 +418,7 @@ function renderSets() {
     <li class="set-li">
       <div class="set-info"><strong>${esc(s.title)}</strong>
         <div class="muted small">${s.problem_ids.length}문항 · 응시 ${takers.get(s.id)?.size || 0}명 · ${fmtDate(s.created_at)}</div>
-        <div class="set-tags"><span class="pill">${MODE_LABEL[s.mode] || MODE_LABEL.all}</span>
+        <div class="set-tags"><span class="pill subject-pill">${esc(s.subject || '확률과 통계')}</span><span class="pill">${MODE_LABEL[s.mode] || MODE_LABEL.all}</span>
           ${s.is_open ? '<span class="pill good">● 공개 중</span>' : '<span class="pill">비공개</span>'}</div></div>
       <div class="set-actions">
         <button class="${s.is_open ? '' : 'primary'}" data-toggle="${esc(s.id)}">${s.is_open ? '비공개로' : '공개하기'}</button>
@@ -457,6 +457,10 @@ function openSetDialog(set, suppCategory) {
   $('s-title').value = set?.title || (suppCategory ? `[보충] ${suppCategory}` : '');
   $('s-open').checked = set ? set.is_open : true;
   $('s-mode').value = set?.mode || 'all';
+  // 과목: 기존 문제지는 그 과목, 새 문제지는 마지막으로 고른 과목
+  const subj = set?.subject || localStorage.getItem('math-quiz-teacher-subject') || '확률과 통계';
+  $('s-subject').innerHTML = [...new Set([...SUBJECTS, subj])].map((x) => `<option>${esc(x)}</option>`).join('');
+  $('s-subject').value = subj;
   picked = set ? [...set.problem_ids] : suppCategory ? state.problems.filter((p) => p.category === suppCategory).map((p) => p.id) : [];
   $('s-filter').innerHTML = '<option value="all">전체 유형 보기</option>' + categories().map((c) => `<option>${esc(c)}</option>`).join('');
   $('s-filter').value = suppCategory || 'all';
@@ -483,7 +487,8 @@ $('form-set').addEventListener('submit', async (e) => {
     ? [...editingSet.problem_ids.filter((id) => picked.includes(id)), ...picked.filter((id) => !editingSet.problem_ids.includes(id)).sort((a, b) => order.get(a) - order.get(b))]
     : [...picked].sort((a, b) => order.get(a) - order.get(b));
   try {
-    await api.saveSet({ id: editingSet?.id, title: $('s-title').value.trim(), is_open: $('s-open').checked, mode: $('s-mode').value, problem_ids: ids });
+    localStorage.setItem('math-quiz-teacher-subject', $('s-subject').value);
+    await api.saveSet({ id: editingSet?.id, title: $('s-title').value.trim(), is_open: $('s-open').checked, mode: $('s-mode').value, subject: $('s-subject').value, problem_ids: ids });
     await loadAll(); fillFilters();
     $('dlg-set').close();
     setTab('sets');

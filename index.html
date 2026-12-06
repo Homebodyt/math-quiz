@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>수학 문제 풀기</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=12">
+  <link rel="stylesheet" href="css/style.css?v=13">
   <link rel="manifest" href="manifest-student.webmanifest">
   <link rel="icon" href="icons/student-192.png">
   <link rel="apple-touch-icon" href="icons/student-192.png">
@@ -52,6 +52,8 @@
     <!-- 2. 문제지 선택 -->
     <section id="view-sets" class="card hidden">
       <h1>문제지 선택</h1>
+      <div id="subject-chips" class="chips" aria-label="과목"></div>
+      <div id="subject-hint" class="subject-hint"></div>
       <ul id="set-list" class="list"></ul>
       <p id="set-empty" class="muted hidden">지금 풀 수 있는 문제지가 없습니다.</p>
     </section>
@@ -152,6 +154,6 @@
     <div id="global-error" class="error"></div>
   </main>
 
-  <script type="module" src="js/student.js?v=4"></script>
+  <script type="module" src="js/student.js?v=5"></script>
 </body>
 </html>

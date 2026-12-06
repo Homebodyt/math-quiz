@@ -42,8 +42,8 @@ export function makeDemoData() {
     created_at: new Date(t0 + i * 1000).toISOString(),
   }));
   const sets = [
-    { id: 'demo-s1', title: '1단원 형성평가 (다항식·나머지정리·인수분해)', is_open: true, mode: 'all', problem_ids: problems.slice(0, 9).map((p) => p.id), created_at: new Date(t0).toISOString() },
-    { id: 'demo-s2', title: '2단원 형성평가 (복소수·이차방정식·이차함수)', is_open: true, mode: 'timed', problem_ids: problems.slice(9).map((p) => p.id), created_at: new Date(t0 + 86400000 * 7).toISOString() },
+    { id: 'demo-s1', title: '1단원 형성평가 (다항식·나머지정리·인수분해)', is_open: true, mode: 'all', subject: '대수', problem_ids: problems.slice(0, 9).map((p) => p.id), created_at: new Date(t0).toISOString() },
+    { id: 'demo-s2', title: '2단원 형성평가 (복소수·이차방정식·이차함수)', is_open: true, mode: 'timed', subject: '미적분Ⅰ', problem_ids: problems.slice(9).map((p) => p.id), created_at: new Date(t0 + 86400000 * 7).toISOString() },
   ];
   const attempts = [];
   const responses = [];

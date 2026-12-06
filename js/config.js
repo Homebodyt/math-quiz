@@ -5,3 +5,6 @@ export const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiO
 
 // 보충 필요로 표시할 기본 정답률 기준 (%)
 export const DEFAULT_THRESHOLD = 60;
+
+// 과목 목록 (문제지 과목 고르기 · 학생 화면 과목 필터 순서)
+export const SUBJECTS = ['대수', '미적분Ⅰ', '확률과 통계', '미적분Ⅱ'];

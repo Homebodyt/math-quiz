@@ -37,7 +37,7 @@
   정답·해설은 제출 후 `submit_attempt` 결과로만 내려간다. 학생에게 정답이 새지 않게 유지할 것.
 - 교사 판별: `is_teacher()` = 로그인 이메일이 `teachers`에 있는지. RLS 정책이 모두 이것을 쓴다.
 - 새 가입은 꺼 두었다 (`disable_signup = true`). 교사 계정은 Supabase 대시보드에서 직접 만든다.
-- 적용된 마이그레이션: `schema.sql` → `002_problem_images.sql` → `003_student_pin.sql` → `004_pin_rules.sql` → `005_set_modes_and_time.sql` → `006_labels_and_done.sql`
+- 적용된 마이그레이션: `schema.sql` → `002_problem_images.sql` → `003_student_pin.sql` → `004_pin_rules.sql` → `005_set_modes_and_time.sql` → `006_labels_and_done.sql` → `007_set_subject.sql`
 
 ## 작업 규칙
 - **채점 규칙을 바꾸면 `js/grade.js`와 SQL `answers_match`를 같이** 고친다 (데모와 실제가 같아야 함).
@@ -52,7 +52,7 @@
 - 화면을 바꾼 뒤에는 데모 모드 사본(`js/config.js`를 비운 복사본)으로 Playwright 테스트를 하고, 실제 DB에는 시험 데이터를 넣지 않는다.
 - 작업 환경에서는 `github.io`와 `*.supabase.co`에 직접 접속할 수 없다. 배포 확인은 GitHub Actions 실행 결과로 하고, 실제 화면 확인은 사용자에게 부탁한다.
 - 커밋 작성자는 `Homebodyt`로 한다.
-- 폰 브라우저가 옛 파일을 기억하므로, 학생 화면 css/js를 바꾸면 `index.html`의 `?v=숫자`와 `student.js`의 `paper.js?v=숫자`를 올린다.
+- 폰 브라우저가 옛 파일을 기억하므로, css/js를 바꾸면 html의 `?v=숫자`와 js 안의 import 주소(`api.js?v=`, `config.js?v=`, `paper.js?v=`)도 올린다. 안 그러면 옛 파일과 섞여 화면이 깨질 수 있다.
 
 ## 지금까지의 결정
 - 호스팅은 GitHub Pages + Supabase (Netlify, 구글 Apps Script는 검토 후 제외)
@@ -62,6 +62,7 @@
 - 기본 보충 기준 정답률: 60%
 - 시간 재며 풀기: 시간 제한 없음. '다음'을 누른 문제는 끝(돌아갈 수 없음, 빈칸이면 확인 창). '패스'하면 맨 뒤로 가서 한 바퀴 돈 뒤 다시 나오고, 시간은 앞서 쓴 시간에 이어서 누적. 남은 문제가 모두 패스한 것이면 '그만 풀고 제출' 가능. 교사 대시보드에 유형별·문항별 평균 풀이 시간 표시
 - 답만 입력: 먼저 '차시 확인' 화면(제목의 'N차시'를 크게, 첫 문제 첫머리)에서 [네, 같아요]를 눌러야 답 칸이 나옴. 각 답 칸 옆에 문제 첫머리 22자. 번호는 `problems.label`(01, 생각 2 …), 없으면 순서 번호
+- 과목: `problem_sets.subject` (기본 '확률과 통계'). 과목 목록은 `js/config.js`의 `SUBJECTS` (대수 · 미적분Ⅰ · 확률과 통계 · 미적분Ⅱ). 학생 문제지 목록 위 과목 버튼으로 거르고, 고른 과목은 기기(localStorage `math-quiz-subject`)에 기억해 다음에 먼저 보여 줌. 처음엔 '내 과목을 눌러 주세요' 안내. 교사 문제지 창에서 과목 선택(마지막 고른 과목이 기본)
 - 학생 문제지 목록: 이미 제출한 문제지는 '✓ 완료 점수' 표시 + '다시 풀기' (get_my_record의 attempts.set_id)
 - 학생 문제 화면은 모의고사 모양 (글꼴: Noto Serif KR + STIX Two Text를 `fonts/`에 직접 넣어 둠 — Google 차단에 영향받지 않게). 단, 갤럭시에서 폰 글꼴을 바꾼 경우 삼성 인터넷은 사이트 글꼴을 무시하고 폰 글꼴로 덮어씀(사용자 폰에서 확인: 글꼴 받기 성공인데 폭 비교 같음). 웹에서 막을 방법 없음. 답만 입력 모드와 교사 화면은 기존 모양
 - 디자인: **'종이와 잉크'** (사용자가 3안 중 선택). 따뜻한 종이색 바탕 #f2eee5, 진녹색 잉크 #1f5a45, 제목은 명조, 카드 그림자 없음, KPI는 위쪽 굵은 선. 색은 `css/style.css` 맨 뒤 '디자인' 구역에서 css 변수로 덮어씀. 대시보드 표 색은 `--heat-1…6` 변수. 이모지는 쓰지 않고 로고는 기울인 Σ

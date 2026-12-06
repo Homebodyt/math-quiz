@@ -69,13 +69,13 @@ const supabaseApi = {
   async listSets() {
     const rows = ok(await (await client()).from('problem_sets').select('*, set_items(problem_id, position)').order('created_at', { ascending: false }));
     return rows.map((s) => ({
-      id: s.id, title: s.title, is_open: s.is_open, mode: s.mode || 'all', created_at: s.created_at,
+      id: s.id, title: s.title, is_open: s.is_open, mode: s.mode || 'all', subject: s.subject || '확률과 통계', created_at: s.created_at,
       problem_ids: (s.set_items || []).sort((a, b) => a.position - b.position).map((i) => i.problem_id),
     }));
   },
   async saveSet(s) {
     return ok(await (await client()).rpc('save_set', {
-      p_id: s.id || null, p_title: s.title, p_is_open: s.is_open, p_problem_ids: s.problem_ids, p_mode: s.mode || 'all',
+      p_id: s.id || null, p_title: s.title, p_is_open: s.is_open, p_problem_ids: s.problem_ids, p_mode: s.mode || 'all', p_subject: s.subject || '확률과 통계',
     }));
   },
   async setOpen(id, isOpen) { ok(await (await client()).from('problem_sets').update({ is_open: isOpen }).eq('id', id)); },
@@ -108,7 +108,7 @@ const delay = (v) => new Promise((r) => setTimeout(() => r(v), 60));
 const demoApi = {
   async listOpenSets() {
     const db = load();
-    return delay(db.sets.filter((s) => s.is_open).map((s) => ({ id: s.id, title: s.title, problem_count: s.problem_ids.length, mode: s.mode || 'all' })));
+    return delay(db.sets.filter((s) => s.is_open).map((s) => ({ id: s.id, title: s.title, problem_count: s.problem_ids.length, mode: s.mode || 'all', subject: s.subject || '확률과 통계' })));
   },
   async getSetProblems(setId) {
     const db = load();
@@ -217,7 +217,7 @@ const demoApi = {
     const db = load();
     let row = s.id && db.sets.find((x) => x.id === s.id);
     if (!row) { row = { id: uid(), created_at: new Date().toISOString() }; db.sets.push(row); }
-    Object.assign(row, { title: s.title, is_open: s.is_open, mode: s.mode || 'all', problem_ids: [...s.problem_ids] });
+    Object.assign(row, { title: s.title, is_open: s.is_open, mode: s.mode || 'all', subject: s.subject || '확률과 통계', problem_ids: [...s.problem_ids] });
     save(db);
     return delay(row.id);
   },

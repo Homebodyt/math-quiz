@@ -1,7 +1,7 @@
-import { api, isDemo } from './api.js?v=4';
+import { api, isDemo } from './api.js?v=5';
 import { problemHtml, bodyHtml } from './paper.js?v=2';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
-import { DEFAULT_THRESHOLD } from './config.js';
+import { DEFAULT_THRESHOLD, SUBJECTS } from './config.js?v=7';
 
 const $ = (id) => document.getElementById(id);
 const STUDENT_KEY = 'math-quiz-student';   // 학번·이름 (다음에 자동 입력)
@@ -104,23 +104,48 @@ async function doneSets() {
   } catch { /* 무시 */ }
   return m;
 }
+// 과목 필터: 고른 과목은 이 기기에 기억해 두고 다음에도 그 과목부터 보여 줌
+const SUBJECT_KEY = 'math-quiz-subject';
+let setCache = { sets: [], done: new Map() };
 async function showSets() {
   $('global-error').textContent = '';
   show('view-sets');
   $('set-list').innerHTML = '<li class="muted">불러오는 중…</li>';
   try {
     const [sets, done] = await Promise.all([api.listOpenSets(), doneSets()]);
-    $('set-empty').classList.toggle('hidden', sets.length > 0);
-    $('set-list').innerHTML = sets.map((s) => {
-      const d = done.get(s.id);
-      return `
-      <li class="${d ? 'set-done' : ''}"><div class="grow"><strong>${esc(s.title)}</strong>
-        <div class="muted small">${s.problem_count}문항 <span class="pill mode-pill">${MODE_LABEL[s.mode] || MODE_LABEL.all}</span>
-        ${d ? `<span class="done-mark">✓ 완료 <span class="done-score">${d.score}/${d.total}</span></span>` : ''}</div></div>
-      <button class="${d ? '' : 'primary'}" data-set="${esc(s.id)}" data-title="${esc(s.title)}" data-mode="${esc(s.mode || 'all')}">${d ? '다시 풀기' : '풀기'}</button></li>`;
-    }).join('');
+    setCache = { sets, done };
+    renderSetList();
   } catch (e) { $('set-list').innerHTML = ''; fail(e); }
 }
+function renderSetList() {
+  const { sets, done } = setCache;
+  const saved = localStorage.getItem(SUBJECT_KEY);
+  const subjects = [...new Set([...SUBJECTS, ...sets.map((s) => s.subject || '확률과 통계')])];
+  const sel = saved && subjects.includes(saved) ? saved : 'all';
+  const count = (sub) => sets.filter((s) => sub === 'all' || (s.subject || '확률과 통계') === sub).length;
+  $('subject-chips').innerHTML = ['all', ...subjects].map((sub) => `
+    <button type="button" class="chip" data-subject="${esc(sub)}" aria-pressed="${sub === sel}">${sub === 'all' ? '전체' : esc(sub)}<span class="chip-n">${count(sub)}</span></button>`).join('');
+  $('subject-hint').innerHTML = saved
+    ? `<span class="muted small">고른 과목은 다음에 들어와도 먼저 보여요.</span>`
+    : `<span class="subject-first">내 과목을 눌러 주세요. 다음부터 그 과목 문제지만 먼저 보여요.</span>`;
+  const list = sets.filter((s) => sel === 'all' || (s.subject || '확률과 통계') === sel);
+  $('set-empty').textContent = sets.length === 0 ? '지금 풀 수 있는 문제지가 없습니다.' : `‘${sel}’ 과목에 공개된 문제지가 아직 없어요. ‘전체’를 눌러 다른 과목도 볼 수 있어요.`;
+  $('set-empty').classList.toggle('hidden', list.length > 0);
+  $('set-list').innerHTML = list.map((s) => {
+    const d = done.get(s.id);
+    return `
+      <li class="${d ? 'set-done' : ''}"><div class="grow"><strong>${esc(s.title)}</strong>
+        <div class="muted small">${sel === 'all' ? `<span class="subject-tag">${esc(s.subject || '확률과 통계')}</span> · ` : ''}${s.problem_count}문항 <span class="pill mode-pill">${MODE_LABEL[s.mode] || MODE_LABEL.all}</span>
+        ${d ? `<span class="done-mark">✓ 완료 <span class="done-score">${d.score}/${d.total}</span></span>` : ''}</div></div>
+      <button class="${d ? '' : 'primary'}" data-set="${esc(s.id)}" data-title="${esc(s.title)}" data-mode="${esc(s.mode || 'all')}">${d ? '다시 풀기' : '풀기'}</button></li>`;
+  }).join('');
+}
+$('subject-chips').addEventListener('click', (ev) => {
+  const c = ev.target.closest('.chip');
+  if (!c) return;
+  localStorage.setItem(SUBJECT_KEY, c.dataset.subject);
+  renderSetList();
+});
 
 $('set-list').addEventListener('click', async (ev) => {
   const b = ev.target.closest('button[data-set]');

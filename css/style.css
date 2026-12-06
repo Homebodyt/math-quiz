@@ -306,3 +306,16 @@ table.data th { background: #f4f0e6; }
   .topbar #who { font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .topbar button.link { padding: 4px 2px; font-size: .88rem; white-space: nowrap; }
 }
+
+/* ---------- 로그인 화면: 가운데 작은 상자 ---------- */
+#view-login.card { max-width: 340px; margin: 48px auto 0; padding: 28px 26px 22px; text-align: center; }
+#view-login h1 { font-size: 1.4rem; margin-bottom: .3em; }
+#view-login > p.muted:first-of-type { font-size: .88rem; margin-bottom: 1.2em; }
+#view-login .row { display: block; }
+#view-login label.field { text-align: left; margin-bottom: 12px; }
+#view-login input { width: 100%; max-width: none; }
+#view-login .pin-input { text-align: center; }
+#view-login .notice { text-align: left; }
+#view-login button.primary { width: 100%; padding: 11px; margin-top: 4px; font-size: 1rem; }
+#view-login .error { text-align: left; }
+#view-login > p.small { margin: 16px 0 0; }

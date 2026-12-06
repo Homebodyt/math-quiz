@@ -4,6 +4,15 @@
 // - 맨 끝 출처 줄 "[… · 3점]"에서 배점을 뽑아 문장 끝에 [3점]
 import { esc, imgHtml } from './grade.js';
 
+// 문제 그림(표·그래프)은 글자 크기에 맞춰 같이 커지고 작아지게: 원래 폭 17px = 글자 1개(1em)
+// (표 그림 속 글자가 17px로 그려져 있어 본문 글자와 크기가 같아짐. 화면보다 넓으면 max-width로 줄어듦)
+document.addEventListener('load', (e) => {
+  const t = e.target;
+  if (t.tagName === 'IMG' && t.classList.contains('prob-img') && t.closest('.q') && t.naturalWidth) {
+    t.style.width = (t.naturalWidth / 17).toFixed(2) + 'em';
+  }
+}, true);
+
 const SUP = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁺': '+', '⁻': '−', 'ⁿ': 'n' };
 const SUB = { '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9', 'ₙ': 'n', 'ᵣ': 'r', 'ₖ': 'k' };
 const SUP_RE = /[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ]+/;

@@ -1,10 +1,12 @@
-import { api, isDemo } from './api.js?v=8';
+import { api, isDemo } from './api.js?v=9';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { DEFAULT_THRESHOLD, SUBJECTS } from './config.js?v=8';
 
 const $ = (id) => document.getElementById(id);
-const state = { problems: [], sets: [], responses: [], tab: 'dash', last: null };
+const state = { problems: [], sets: [], summary: [], tab: 'dash', last: null };
+// 자세한 풀이 기록은 필요할 때만 받아 둠: 'set:<id>' / 'stu:<학번>' → 기록 목록
+const detail = new Map();
 
 // ---------------- 공통 ----------------
 function toast(msg) {
@@ -65,15 +67,31 @@ $('tabs').addEventListener('click', (e) => { const b = e.target.closest('button[
 
 async function loadAll() {
   $('global-error').textContent = '';
-  const [problems, sets, responses] = await Promise.all([api.listProblems(), api.listSets(), api.listResponses()]);
-  Object.assign(state, { problems, sets, responses });
+  const [problems, sets] = await Promise.all([api.listProblems(), api.listSets(), loadSummary()]);
+  Object.assign(state, { problems, sets });
+  detail.clear();
+}
+// 서버에서 합친 요약 → 기록 한 줄과 같은 모양(맞은 수 ok · 푼 수 n 이 들어 있음)
+async function loadSummary() {
+  const latest = $('f-latest').value === 'latest';
+  const raw = await api.dashSummary(latest);
+  state.items = new Map(raw.items.map(([id, ok, n]) => [id, { ok: +ok, n: +n }]));
+  state.summary = raw.rows.map(([set_id, student_no, student_name, category, ok, n, sec, secN, created_at]) =>
+    ({ set_id, student_no, student_name, category, ok: +ok, n: +n, sec: +sec, secN: +secN, created_at }));
+}
+// 자세한 기록(한 학습지 또는 한 학생): 한 줄 = 한 문항
+const w = (r) => ({ ...r, ok: r.is_correct ? 1 : 0, n: 1, sec: r.seconds ?? 0, secN: r.seconds != null ? 1 : 0 });
+async function getDetail(key, filter) {
+  if (!detail.has(key)) detail.set(key, (await api.listResponses(filter)).map(w));
+  return detail.get(key);
 }
 
 // ---------------- 분석 ----------------
-function analyze(setId = 'all') {
+// src: 요약(state.summary) 또는 자세한 기록. 둘 다 한 줄에 ok(맞은 수) · n(푼 수)가 있음
+function analyze(src, setId = 'all') {
   const cls = $('f-class').value, latestOnly = $('f-latest').value === 'latest';
-  let rows = state.responses.filter((r) => (setId === 'all' || r.set_id === setId) && (cls === 'all' || classOf(r.student_no) === cls));
-  if (latestOnly) {
+  let rows = src.filter((r) => (setId === 'all' || r.set_id === setId) && (cls === 'all' || classOf(r.student_no) === cls));
+  if (latestOnly && rows.length && rows[0].attempt_id) {   // 요약은 서버에서 이미 거름
     const latest = new Map();
     for (const r of rows) {
       const k = r.set_id + '|' + r.student_no;
@@ -85,20 +103,20 @@ function analyze(setId = 'all') {
   }
   const cats = new Map(), students = new Map(), items = new Map(), attempts = new Set();
   for (const r of rows) {
-    attempts.add(r.attempt_id);
+    if (r.attempt_id) attempts.add(r.attempt_id);
     const c = cats.get(r.category) || { name: r.category, ok: 0, n: 0, sec: 0, secN: 0 };
-    c.n++; if (r.is_correct) c.ok++;
-    if (r.seconds != null) { c.sec += r.seconds; c.secN++; }
+    c.n += r.n; c.ok += r.ok; c.sec += r.sec; c.secN += r.secN;
     cats.set(r.category, c);
 
     let s = students.get(r.student_no);
     if (!s) { s = { no: r.student_no, name: r.student_name, at: r.created_at, ok: 0, n: 0, cats: new Map() }; students.set(r.student_no, s); }
     if (r.created_at >= s.at) { s.name = r.student_name; s.at = r.created_at; }
-    s.n++; if (r.is_correct) s.ok++;
+    s.n += r.n; s.ok += r.ok;
     const sc = s.cats.get(r.category) || { ok: 0, n: 0 };
-    sc.n++; if (r.is_correct) sc.ok++;
+    sc.n += r.n; sc.ok += r.ok;
     s.cats.set(r.category, sc);
 
+    if (!r.problem_id) continue;   // 문항별은 자세한 기록에만
     const it = items.get(r.problem_id) || { id: r.problem_id, ok: 0, n: 0, wrong: new Map(), sec: 0, secN: 0, who: [] };
     it.n++;
     if (r.seconds != null) { it.sec += r.seconds; it.secN++; }
@@ -131,7 +149,7 @@ function heatColor(v) {
 
 function fillFilters() {
   const keepCls = $('f-class').value;
-  const classes = [...new Set(state.responses.map((r) => classOf(r.student_no)))].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
+  const classes = [...new Set(state.summary.map((r) => classOf(r.student_no)))].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
   $('f-class').innerHTML = '<option value="all">전체</option>' + classes.map((c) => `<option>${esc(c)}</option>`).join('');
   if ([...$('f-class').options].some((o) => o.value === keepCls)) $('f-class').value = keepCls;
 }
@@ -157,11 +175,22 @@ function fillPick(all) {
   $('f-pick').innerHTML = opts.map(([v, t]) => `<option value="${esc(v)}"${v === picks[dashView] ? ' selected' : ''}>${esc(t)}</option>`).join('');
 }
 
-function renderDash() {
+let dashSeq = 0;
+async function renderDash() {
   const th = threshold();
-  const all = analyze('all');
+  const seq = ++dashSeq;
+  const all = analyze(state.summary);
   fillPick(all);
-  const a = dashView === 'set' && picks.set !== 'all' ? analyze(picks.set) : all;
+  let a = all;
+  if (dashView === 'set' && picks.set !== 'all') {
+    const key = 'set:' + picks.set;
+    if (!detail.has(key)) {
+      $('dash-content').innerHTML = '<p class="muted view-hint">불러오는 중…</p>';
+      try { await getDetail(key, { set_id: picks.set }); } catch (e) { fail(e); return; }
+      if (seq !== dashSeq) return;   // 그사이 다른 것을 골랐음
+    }
+    a = analyze(detail.get(key), picks.set);
+  }
   state.last = all;
   for (const x of [all, a]) for (const st of x.stuList) st.weak = [...st.cats.values()].filter((c) => pct(c.ok, c.n) < th).length;
   const empty = all.rows.length === 0;
@@ -169,7 +198,7 @@ function renderDash() {
   $('dash-body').classList.toggle('hidden', empty);
   if (empty) return;
 
-  const total = a.rows.length, ok = a.rows.filter((r) => r.is_correct).length;
+  const total = a.rows.reduce((t, r) => t + r.n, 0), ok = a.rows.reduce((t, r) => t + r.ok, 0);
   $('kpis').innerHTML = `
     <div><b>${a.stuList.length}</b><span>응시 학생</span></div>
     <div class="${total && pct(ok, total) < th ? 'k-bad' : ''}"><b>${total ? pct(ok, total) + '%' : '-'}</b><span>정답률</span></div>
@@ -197,8 +226,8 @@ function setSummaryHtml(all, th) {
   const per = new Map();
   for (const r of all.rows) {
     let m = per.get(r.set_id); if (!m) { m = { ok: 0, n: 0, stu: new Map() }; per.set(r.set_id, m); }
-    m.n++; if (r.is_correct) m.ok++;
-    const sc = m.stu.get(r.student_no) || { ok: 0, n: 0 }; sc.n++; if (r.is_correct) sc.ok++; m.stu.set(r.student_no, sc);
+    m.n += r.n; m.ok += r.ok;
+    const sc = m.stu.get(r.student_no) || { ok: 0, n: 0 }; sc.n += r.n; sc.ok += r.ok; m.stu.set(r.student_no, sc);
   }
   const rows = state.sets.filter((x) => per.has(x.id)).map((x) => {
     const m = per.get(x.id), acc = pct(m.ok, m.n);
@@ -310,7 +339,8 @@ function stuHtml(a, th) {
   }).join('')}</div>`;
 }
 
-for (const id of ['f-class', 'f-latest', 'f-th']) $(id).addEventListener(id === 'f-th' ? 'input' : 'change', renderDash);
+for (const id of ['f-class', 'f-th']) $(id).addEventListener(id === 'f-th' ? 'input' : 'change', renderDash);
+$('f-latest').addEventListener('change', async () => { try { await loadSummary(); fillFilters(); renderDash(); } catch (e) { fail(e); } });
 $('f-pick').addEventListener('change', (e) => { picks[dashView] = e.target.value; renderDash(); });
 $('btn-refresh').addEventListener('click', async () => { try { await loadAll(); fillFilters(); renderDash(); toast('새로고침했습니다'); } catch (e) { fail(e); } });
 $('dash-seg').addEventListener('click', (e) => { const b = e.target.closest('[data-view]'); if (b) setDashView(b.dataset.view); });
@@ -328,8 +358,11 @@ $('dash-content').addEventListener('click', async (e) => {
   if (g) { picks.stu = g.dataset.gotoStu; setDashView('stu'); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 });
 
-function openStudent(no) {
-  const a = state.last, th = threshold();
+async function openStudent(no) {
+  const th = threshold();
+  let src;
+  try { src = await getDetail('stu:' + no, { student_no: no }); } catch (e) { fail(e); return; }
+  const a = analyze(src);
   const s = a.stuList.find((x) => x.no === no);
   if (!s) return;
   const pmap = new Map(state.problems.map((p) => [p.id, p]));
@@ -585,7 +618,7 @@ $('btn-copy-url').addEventListener('click', async () => { try { await navigator.
 
 function renderSets() {
   const takers = new Map();
-  for (const r of state.responses) { if (!takers.has(r.set_id)) takers.set(r.set_id, new Set()); takers.get(r.set_id).add(r.student_no); }
+  for (const r of state.summary) { if (!takers.has(r.set_id)) takers.set(r.set_id, new Set()); takers.get(r.set_id).add(r.student_no); }
   const subj = (s) => s.subject || '확률과 통계';
   const subjects = [...new Set([...SUBJECTS, ...state.sets.map(subj)])];
   const selS = $('ts-subject').value || 'all', selO = $('ts-open').value || 'all';
@@ -616,7 +649,7 @@ $('btn-new-set').addEventListener('click', () => openSetDialog(null));
 let editingSet = null, picked = [];
 function renderPicker() {
   const f = $('s-filter').value;
-  const items = state.last?.items;
+  const items = state.items;   // 문항마다 기존 정답률 (요약에서)
   const groups = new Map();
   for (const p of state.problems) if (f === 'all' || p.category === f) { if (!groups.has(p.category)) groups.set(p.category, []); groups.get(p.category).push(p); }
   $('s-picker').innerHTML = [...groups].map(([cat, ps]) => `<h4>${esc(cat)}</h4>${ps.map((p) => {

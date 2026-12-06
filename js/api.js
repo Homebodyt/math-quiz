@@ -87,12 +87,18 @@ const supabaseApi = {
   },
   async setOpen(id, isOpen) { ok(await (await client()).from('problem_sets').update({ is_open: isOpen }).eq('id', id)); },
   async deleteSet(id) { ok(await (await client()).from('problem_sets').delete().eq('id', id)); },
-  // 풀이 기록 (1000행씩 나눠 받기)
-  async listResponses() {
+  // 대시보드 요약 { rows: (학습지·학생·유형)마다 [set_id, student_no, 이름, 유형, 맞은 수, 푼 수, 시간 합, 시간 기록 수, 마지막 응시],
+  //                 items: 문항마다 [problem_id, 맞은 수, 푼 수] }
+  async dashSummary(latest = false) { return ok(await (await client()).rpc('dash_summary', { p_latest: latest })); },
+  // 풀이 기록 하나하나: 한 학습지({set_id}) 또는 한 학생({student_no})만 (1000행씩 나눠 받기)
+  async listResponses(filter = {}) {
     const c = await client();
     const all = [];
     for (let from = 0; ; from += 1000) {
-      const page = ok(await c.from('response_view').select('*').order('id').range(from, from + 999));
+      let q = c.from('response_view').select('*');
+      if (filter.set_id) q = q.eq('set_id', filter.set_id);
+      if (filter.student_no) q = q.eq('student_no', filter.student_no);
+      const page = ok(await q.order('id').range(from, from + 999));
       all.push(...page);
       if (page.length < 1000) break;
     }
@@ -111,6 +117,16 @@ function load() {
 function save(db) { localStorage.setItem(KEY, JSON.stringify(db)); }
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
 const delay = (v) => new Promise((r) => setTimeout(() => r(v), 60));
+
+// 데모: response_view 와 같은 모양의 풀이 기록
+function demoRows(db) {
+  const att = new Map(db.attempts.map((a) => [a.id, a]));
+  const prob = new Map(db.problems.map((p) => [p.id, p]));
+  return db.responses.filter((r) => att.has(r.attempt_id) && prob.has(r.problem_id)).map((r) => {
+    const a = att.get(r.attempt_id);
+    return { id: r.id, attempt_id: a.id, set_id: a.set_id, student_no: a.student_no, student_name: a.student_name, created_at: a.created_at, problem_id: r.problem_id, category: prob.get(r.problem_id).category, given: r.given, is_correct: r.is_correct, seconds: r.seconds ?? null };
+  });
+}
 
 const demoApi = {
   async listOpenSets() {
@@ -257,14 +273,34 @@ const demoApi = {
     db.responses = db.responses.filter((r) => !gone.has(r.attempt_id));
     save(db);
   },
-  async listResponses() {
+  async listResponses(filter = {}) {
     const db = load();
     const att = new Map(db.attempts.map((a) => [a.id, a]));
     const prob = new Map(db.problems.map((p) => [p.id, p]));
-    return delay(db.responses.filter((r) => att.has(r.attempt_id) && prob.has(r.problem_id)).map((r) => {
-      const a = att.get(r.attempt_id);
-      return { id: r.id, attempt_id: a.id, set_id: a.set_id, student_no: a.student_no, student_name: a.student_name, created_at: a.created_at, problem_id: r.problem_id, category: prob.get(r.problem_id).category, given: r.given, is_correct: r.is_correct, seconds: r.seconds ?? null };
-    }));
+    return delay(demoRows(db).filter((r) => (!filter.set_id || r.set_id === filter.set_id) && (!filter.student_no || r.student_no === filter.student_no)));
+  },
+  // SQL dash_summary 와 같은 결과를 브라우저에서 계산
+  async dashSummary(latest = false) {
+    const db = load();
+    let rows = demoRows(db);
+    if (latest) {
+      const last = new Map();
+      for (const a of db.attempts) { const k = a.set_id + '|' + a.student_no; const c = last.get(k); if (!c || a.created_at > c.created_at) last.set(k, a); }
+      const keep = new Set([...last.values()].map((a) => a.id));
+      rows = rows.filter((r) => keep.has(r.attempt_id));
+    }
+    const g = new Map(), it = new Map();
+    for (const r of rows) {
+      const t = it.get(r.problem_id) || [r.problem_id, 0, 0]; if (r.is_correct) t[1]++; t[2]++; it.set(r.problem_id, t);
+      const k = [r.set_id, r.student_no, r.category].join('|');
+      let x = g.get(k);
+      if (!x) { x = [r.set_id, r.student_no, r.student_name, r.category, 0, 0, 0, 0, r.created_at]; g.set(k, x); }
+      if (r.created_at >= x[8]) { x[2] = r.student_name; x[8] = r.created_at; }
+      if (r.is_correct) x[4]++;
+      x[5]++;
+      if (r.seconds != null) { x[6] += r.seconds; x[7]++; }
+    }
+    return delay({ rows: [...g.values()], items: [...it.values()] });
   },
   resetDemo() { localStorage.removeItem(KEY); },
 };

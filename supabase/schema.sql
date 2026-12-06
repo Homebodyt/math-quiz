@@ -213,3 +213,4 @@ grant select on public.response_view to authenticated;
 --    008_attempt_limit.sql (문제지당 3번까지 제출),
 --    009_signup_window.sql (학생 가입 기간 · 학생 목록),
 --    010_edit_student.sql (교사가 학생 학번·이름 고치기)
+--    011_dash_summary.sql (교사 대시보드: 서버에서 합친 요약만 받기)

@@ -28,6 +28,7 @@
 ## 데이터베이스 (Supabase)
 - 테이블: `teachers`(교사 이메일 허용 목록), `students`(학번·이름·비밀번호 해시·잠금), `app_settings`(한 줄, `signup_until` 가입 받기 마감 시각), `problems`, `problem_sets`, `set_items`, `attempts`, `responses`
 - 뷰: `response_view` (교사 분석용, security_invoker, 맨 끝 열 `seconds`)
+- 교사 대시보드는 전체 기록을 받지 않는다(학생 수백 명·1년치가 쌓여도 빠르게). 처음엔 `dash_summary(p_latest)`가 합친 결과만 줌: `rows` = (학습지·학생·유형)마다 [set_id, 학번, 이름, 유형, 맞은 수, 푼 수, 시간 합, 시간 개수, 마지막 응시], `items` = 문항마다 [problem_id, 맞은 수, 푼 수]. 차시 하나를 고르거나 학생 '틀린 문제 · 응시 기록'을 누를 때만 `listResponses({set_id} 또는 {student_no})`로 그것만 받아 둠(teacher.js `detail` 캐시, 새로고침하면 비움). `analyze()`는 요약 줄과 자세한 기록 줄을 같은 모양(ok·n·sec·secN)으로 셈
 - 문제지 풀이 방식 `problem_sets.mode`: `all`(전체 보기) · `timed`(시간 재며 한 문제씩, 패스 가능, 문항별 시간 `responses.seconds` 기록, 최대 3600초) · `sheet`(번호와 답 칸만)
 - 그림: Storage 버킷 `problem-images` (공개 읽기, 교사만 업로드·수정·삭제)
 - **학생(anon)은 테이블에 직접 접근 불가.** `get_open_sets`, `get_set_problems`, `check_student`, `submit_attempt`, `get_my_record` 함수만 호출한다.
@@ -37,7 +38,7 @@
   정답·해설은 제출 후 `submit_attempt` 결과로만 내려간다. 학생에게 정답이 새지 않게 유지할 것.
 - 교사 판별: `is_teacher()` = 로그인 이메일이 `teachers`에 있는지. RLS 정책이 모두 이것을 쓴다.
 - 새 가입은 꺼 두었다 (`disable_signup = true`). 교사 계정은 Supabase 대시보드에서 직접 만든다.
-- 적용된 마이그레이션: `schema.sql` → `002_problem_images.sql` → `003_student_pin.sql` → `004_pin_rules.sql` → `005_set_modes_and_time.sql` → `006_labels_and_done.sql` → `007_set_subject.sql` → `008_attempt_limit.sql` → `009_signup_window.sql` → `010_edit_student.sql`
+- 적용된 마이그레이션: `schema.sql` → `002_problem_images.sql` → `003_student_pin.sql` → `004_pin_rules.sql` → `005_set_modes_and_time.sql` → `006_labels_and_done.sql` → `007_set_subject.sql` → `008_attempt_limit.sql` → `009_signup_window.sql` → `010_edit_student.sql` → `011_dash_summary.sql`
 
 ## 작업 규칙
 - **채점 규칙을 바꾸면 `js/grade.js`와 SQL `answers_match`를 같이** 고친다 (데모와 실제가 같아야 함).

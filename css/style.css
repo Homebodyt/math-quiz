@@ -652,3 +652,9 @@ label.field.inline-check { display: flex; flex-direction: row; white-space: nowr
   .q-main { column-gap: .3em; }
   .q-box { padding: .45em .7em; }
 }
+
+/* 폰 글꼴 덮어쓰기 안내 (크롬으로 열기) */
+.font-tip p { margin: 0 0 8px; line-height: 1.5; word-break: keep-all; }
+.font-tip-btns { display: flex; align-items: center; gap: 14px; }
+.font-tip-btns .btn { display: inline-block; padding: 6px 14px; text-decoration: none; }
+.font-tip a.btn.primary { width: auto; background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }

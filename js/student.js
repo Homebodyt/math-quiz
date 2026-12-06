@@ -112,7 +112,35 @@ async function doneSets() {
 const SUBJECT_KEY = 'math-quiz-subject';
 let setCache = { sets: [], done: new Map() };
 let doneFilter = 'all';
+// 갤럭시에서 폰 글꼴을 바꾸면 삼성 인터넷 등은 사이트 글꼴(명조·STIX)을 폰 글꼴로 덮어씀 → 크롬으로 열도록 안내
+// 확인 방법: 시험지 글꼴로 잰 글자 폭이 기본 글꼴과 같으면 덮어쓰인 것
+let fontTipChecked = false;
+async function checkFontOverride() {
+  if (fontTipChecked) return; fontTipChecked = true;
+  if (!/Android/i.test(navigator.userAgent) || localStorage.getItem('math-quiz-fonttip-off')) return;
+  try {
+    const sample = 'Wwqxyz0123 가나다';
+    const faces = await document.fonts.load('40px "STIX Two Text"', 'Wwqxyz0123');
+    if (!faces.length) return;   // 글꼴을 못 받았으면 판단하지 않음
+    const c = document.createElement('canvas').getContext('2d');
+    c.font = '40px "STIX Two Text", monospace'; const w1 = c.measureText(sample).width;
+    c.font = '40px monospace'; const w2 = c.measureText(sample).width;
+    c.font = '40px sans-serif'; const w3 = c.measureText(sample).width;
+    if (Math.abs(w1 - w2) > 1 && Math.abs(w1 - w3) > 1) return;   // 시험지 글꼴이 제대로 쓰임
+  } catch { return; }
+  const ua = navigator.userAgent;
+  const inChrome = /Chrome\//.test(ua) && !/SamsungBrowser|KAKAOTALK|NAVER|Whale|EdgA|OPR|; wv\)/.test(ua);
+  const open = $('font-tip-open');
+  if (inChrome) open.classList.add('hidden');
+  else open.href = `intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end`;
+  $('font-tip').classList.remove('hidden');
+}
+$('font-tip-close').addEventListener('click', () => {
+  localStorage.setItem('math-quiz-fonttip-off', '1'); $('font-tip').classList.add('hidden');
+});
+
 async function showSets() {
+  checkFontOverride();
   $('global-error').textContent = '';
   show('view-sets');
   $('set-list').innerHTML = '<li class="muted">불러오는 중…</li>';

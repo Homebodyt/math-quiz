@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>수학 문제 풀기</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=43">
+  <link rel="stylesheet" href="css/style.css?v=44">
   <link rel="manifest" href="manifest-student.webmanifest">
   <link rel="icon" href="icons/student-192.png">
   <link rel="apple-touch-icon" href="icons/student-192.png">
@@ -52,6 +52,10 @@
     <!-- 2. 문제지 선택 -->
     <section id="view-sets" class="card hidden">
       <h1>문제지 선택</h1>
+      <div id="font-tip" class="notice font-tip hidden">
+        <p>이 폰에서는 <strong>폰에 설정한 글꼴</strong>이 시험지 글씨체를 덮어써요. <strong>크롬</strong>으로 열면 폰 설정을 바꾸지 않아도 모의고사 글씨체로 보여요.</p>
+        <div class="font-tip-btns"><a id="font-tip-open" class="btn primary" href="#">크롬으로 열기</a><button id="font-tip-close" type="button" class="link">괜찮아요</button></div>
+      </div>
       <div class="set-filters">
         <label class="sel-box"><span>과목</span><select id="f-subject" aria-label="과목"></select></label>
         <label class="sel-box"><span>상태</span><select id="f-done" aria-label="완료 여부">
@@ -158,6 +162,6 @@
     <div id="global-error" class="error"></div>
   </main>
 
-  <script type="module" src="js/student.js?v=15"></script>
+  <script type="module" src="js/student.js?v=16"></script>
 </body>
 </html>

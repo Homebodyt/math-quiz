@@ -1,5 +1,5 @@
 import { api, isDemo } from './api.js';
-import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
+import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
 import { DEFAULT_THRESHOLD } from './config.js';
 
 const $ = (id) => document.getElementById(id);
@@ -37,6 +37,8 @@ $('form-login').addEventListener('submit', async (ev) => {
     } else {
       const res = await api.checkStudent(no, name, pin, false);
       if (res.status === 'new') {
+        const why = easyPinReason(pin, no);
+        if (why) { $('login-error').textContent = `처음 오셨네요! 비밀번호를 정해야 하는데, ${why}`; $('in-pin').value = ''; $('in-pin').focus(); return; }
         pendingNew = true;
         $('pin-new-box').classList.remove('hidden');
         $('btn-login').textContent = '비밀번호 정하고 시작하기';

@@ -1,6 +1,6 @@
 // 데이터 저장소: Supabase(실제 운영) 또는 데모(브라우저 localStorage)
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { answersMatch } from './grade.js';
+import { answersMatch, easyPinReason } from './grade.js';
 import { makeDemoData } from './demo-data.js';
 import { blobToDataUrl } from './image.js';
 
@@ -128,6 +128,8 @@ const demoApi = {
     const st = db.students[no];
     if (!st) {
       if (!create) return delay({ status: 'new' });
+      const why = easyPinReason(pin, no);
+      if (why) throw new Error(why);
       db.students[no] = { name, pin }; save(db);
       return delay({ status: 'ok' });
     }

@@ -206,4 +206,4 @@ grant select on public.response_view to authenticated;
 -- insert into public.teachers (email) values ('teacher@school.example') on conflict do nothing;
 
 -- ※ 이 파일 다음에 supabase/migrations/ 의 파일을 번호 순서대로 실행하세요.
---    002_problem_images.sql (문제 그림), 003_student_pin.sql (학생 비밀번호 · 내 기록)
+--    002_problem_images.sql (문제 그림), 003_student_pin.sql (학생 비밀번호 · 내 기록), 004_pin_rules.sql (쉬운 비밀번호 금지 · 잠금 강화)

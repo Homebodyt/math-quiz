@@ -631,17 +631,24 @@ label.field.inline-check { display: flex; flex-direction: row; white-space: nowr
 .who-list .who { padding-top: 6px; padding-bottom: 6px; } /* 중간 높이 (약 30) */
 .who-list { row-gap: 4px; }
 
-/* ---------- 휴대폰: 시험지를 화면 끝까지 (모의고사처럼 한 줄에 더 많은 글자) ---------- */
+/* ---------- 휴대폰: 시험지를 화면 끝까지 (실제 모의고사 한 단처럼 한 줄 약 28자) ---------- */
 @media (max-width: 640px) {
+  body:has(#view-solve:not(.hidden)) .wrap, body:has(#view-timed:not(.hidden)) .wrap { padding-top: 0; }
+  /* 푸는 동안은 격자 무늬 없이 화면 전체를 종이색으로 */
+  html:root:has(#view-solve:not(.hidden)), html:root:has(#view-timed:not(.hidden)) { background-image: none; background-color: #fffefb; }
+  body:has(#view-solve:not(.hidden)) .bg-deco, body:has(#view-timed:not(.hidden)) .bg-deco { display: none; }
   .card.paper {
-    margin-left: -20px; margin-right: -20px; padding: 16px 12px 18px;
-    border-left: none; border-right: none; border-radius: 0; box-shadow: 0 1px 0 #d3cab8;
+    margin-left: -20px; margin-right: -20px; padding: 14px 10px 18px;
+    border: none; border-bottom: 1px solid #d3cab8; border-radius: 0; box-shadow: none;
   }
-  .paper .card-head h1 { font-size: 1.15rem; }
-  .problem.q { padding: 16px 0 20px; }
-  .q-body { font-size: .94rem; }
-  .q { line-height: 1.75; }
-  .q-no { font-size: 1rem; line-height: 1.75; }
-  .q-main { column-gap: .35em; }
+  .paper .card-head h1 { font-size: 1.1rem; }
+  .paper .card-head { padding-bottom: 10px; }
+  .problem.q { padding: 14px 0 18px; }
+  /* 화면 폭에 맞춰 글자 크기를 정함: 본문 칸에 한글 약 28자 (최대 16px) */
+  .q { font-size: min(16px, calc((100vw - 46px) / 28)); line-height: 1.75; }
+  .q-body { font-size: 1em; }
+  .q-no { font-size: 1.05em; line-height: 1.75; }
+  .q-src { font-size: .85em; }
+  .q-main { column-gap: .3em; }
   .q-box { padding: .45em .7em; }
 }

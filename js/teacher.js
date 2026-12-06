@@ -172,10 +172,12 @@ function renderDash() {
   const total = a.rows.length, ok = a.rows.filter((r) => r.is_correct).length;
   $('kpis').innerHTML = `
     <div><b>${a.stuList.length}</b><span>응시 학생</span></div>
-    <div><b>${total ? pct(ok, total) + '%' : '-'}</b><span>정답률</span></div>
-    <div><b>${a.catList.filter((c) => c.acc < th).length}</b><span>기준 미만 유형</span></div>
-    <div><b>${(dashView === 'set' && picks.set !== 'all' ? a.stuList.filter((x) => pct(x.ok, x.n) < th) : a.stuList.filter((x) => x.weak)).length}</b><span>미도달 학생</span></div>`;
+    <div class="${total && pct(ok, total) < th ? 'k-bad' : ''}"><b>${total ? pct(ok, total) + '%' : '-'}</b><span>정답률</span></div>
+    <div class="${a.catList.some((c) => c.acc < th) ? 'k-bad' : ''}"><b>${a.catList.filter((c) => c.acc < th).length}</b><span>기준 미만 유형</span></div>
+    <div class="k-bad-if"><b>${(dashView === 'set' && picks.set !== 'all' ? a.stuList.filter((x) => pct(x.ok, x.n) < th) : a.stuList.filter((x) => x.weak)).length}</b><span>미도달 학생</span></div>`;
 
+  const lastK = $('kpis').querySelector('.k-bad-if');
+  lastK.classList.toggle('k-bad', lastK.querySelector('b').textContent !== '0');
   let html;
   if (dashView === 'set') html = picks.set === 'all' ? setSummaryHtml(all, th) : setDetailHtml(a, th);
   else if (dashView === 'cat') html = catHtml(all, th);
@@ -183,7 +185,12 @@ function renderDash() {
   $('dash-content').innerHTML = html;
 }
 
-const whoList = (arr) => `<ul class="who-list">${arr.map(({ st, v, extra }) => `<li><button class="link who" data-goto-stu="${esc(st.no)}">${esc(st.no)} ${esc(st.name)}</button>${extra ?? `<span class="who-v${v < threshold() ? ' bad' : ''}">${v}%</span>`}</li>`).join('')}</ul>`;
+// 학생 이름 칸 (왼쪽 색 띠: 빨강 = 미도달/틀림, 초록 = 도달). 누르면 학생별로 이동
+const whoList = (arr, kind) => `<ul class="who-list">${arr.map(({ st, v, extra }) => {
+  const low = kind ? kind === 'low' : v < threshold();
+  return `<li class="${low ? 'low' : 'ok'}"><button class="who" data-goto-stu="${esc(st.no)}"><span class="who-no">${esc(st.no)}</span> ${esc(st.name)}</button>${extra ?? `<span class="who-v">${v}%</span>`}</li>`;
+}).join('')}</ul>`;
+const subH = (kind, label, n, note = '') => `<div class="sub-h ${kind}"><span class="sh-dot"></span>${label}<span class="sh-n">${n}명</span>${note ? `<span class="sh-note">${note}</span>` : ''}</div>`;
 
 // 차시별 (전체): 학습지마다 정답률 · 미도달(그 학습지 점수가 기준 미만) 학생 수
 function setSummaryHtml(all, th) {
@@ -208,7 +215,7 @@ function setSummaryHtml(all, th) {
 function setDetailHtml(a, th) {
   const set = state.sets.find((x) => x.id === picks.set);
   if (!a.rows.length) return '<p class="muted view-hint">이 학습지는 아직 푼 학생이 없어요.</p>';
-  const stus = a.stuList.map((st) => ({ st, v: pct(st.ok, st.n), extra: `<span class="who-v${pct(st.ok, st.n) < th ? ' bad' : ''}">${st.ok}/${st.n}</span>` }));
+  const stus = a.stuList.map((st) => ({ st, v: pct(st.ok, st.n), extra: `<span class="who-v">${st.ok}/${st.n}</span>` }));
   const low = stus.filter((x) => x.v < th).sort((x, y) => x.v - y.v || byNo(x.st, y.st));
   const pass = stus.filter((x) => x.v >= th).sort((x, y) => byNo(x.st, y.st));
   const pmap = new Map(state.problems.map((p) => [p.id, p]));
@@ -219,12 +226,12 @@ function setDetailHtml(a, th) {
     <details class="acc" open>
       <summary><div class="acc-1"><span class="acc-name">학생 점수</span><span class="acc-meta">${low.length ? `<b class="bad">미도달 ${low.length}명</b>` : '<span class="good">모두 도달</span>'} / ${stus.length}명</span></div></summary>
       <div class="acc-body">
-        ${low.length ? `<div class="sub-h">미도달 ${low.length}명 <span class="muted">(점수 ${th}% 미만)</span></div>${whoList(low)}
+        ${low.length ? `${subH('low', '미도달', low.length, `점수 ${th}% 미만`)}${whoList(low, 'low')}
           <div class="acc-actions"><button class="small-btn" data-copy="${esc(low.map(({ st }) => `${st.no} ${st.name}`).join('\n'))}">미도달 명단 복사</button></div>` : ''}
-        ${pass.length ? `<div class="sub-h" style="margin-top:8px">도달 ${pass.length}명</div>${whoList(pass)}` : ''}
+        ${pass.length ? `${subH('ok', '도달', pass.length)}${whoList(pass, 'ok')}` : ''}
       </div>
     </details>
-    <div class="sub-h" style="margin:12px 0 0">문항별 정답률</div>
+    <div class="sec-title">문항별 정답률</div>
     <div class="acc-list">${items.map((it) => itemHtml(it, th)).join('')}</div>`;
 }
 function itemHtml(it, th) {
@@ -240,8 +247,8 @@ function itemHtml(it, th) {
         <p class="item-body">${esc(it.p.body)}</p>
         <p class="small">정답 <b>${esc(answerText(it.p, it.p.answer))}</b>${it.secN ? ` · 평균 ${fmtSec(it.sec / it.secN)}` : ''}</p>
         <p class="small">많이 쓴 오답: ${tops.length ? tops.map(([g, n]) => `${esc(answerText(it.p, g) || '(빈칸)')} <span class="muted">${n}명</span>`).join(' · ') : '<span class="muted">없음</span>'}</p>
-        ${it.who.length ? `<div class="sub-h">틀린 학생 ${it.who.length}명</div>
-        ${whoList([...it.who].sort(byNo).map((w) => ({ st: w, extra: `<span class="muted small">${esc(answerText(it.p, w.given) || '빈칸')}</span>` })))}
+        ${it.who.length ? `${subH('low', '틀린 학생', it.who.length)}
+        ${whoList([...it.who].sort(byNo).map((w) => ({ st: w, extra: `<span class="who-v ans">${esc(answerText(it.p, w.given) || '빈칸')}</span>` })), 'low')}
         <div class="acc-actions"><button class="small-btn" data-copy="${esc(it.who.map((w) => `${w.no} ${w.name}`).join('\n'))}">틀린 학생 명단 복사</button></div>` : '<p class="muted small">모든 학생이 맞혔어요.</p>'}
       </div>
     </details>`;
@@ -263,9 +270,9 @@ function catHtml(a, th) {
         <div class="acc-2">${mbar(c.acc, th)}<span class="acc-meta">${low.length ? `<b class="bad">미도달 ${low.length}명</b>` : '<span class="good">모두 도달</span>'} / ${allS.length}명</span></div>
       </summary>
       <div class="acc-body">
-        ${low.length ? `<div class="sub-h">미도달 ${low.length}명 <span class="muted">(정답률 ${th}% 미만)</span></div>${whoList(low)}`
+        ${low.length ? `${subH('low', '미도달', low.length, `정답률 ${th}% 미만`)}${whoList(low, 'low')}`
         : `<p class="muted small">이 유형은 모든 학생이 기준(${th}%) 이상이에요.</p>`}
-        ${pass.length ? (one ? `<div class="sub-h" style="margin-top:8px">도달 ${pass.length}명</div>${whoList(pass)}` : `<p class="muted small pass-line">도달 ${pass.length}명: ${pass.map(({ st }) => esc(st.name)).join(', ')}</p>`) : ''}
+        ${pass.length ? (one ? `${subH('ok', '도달', pass.length)}${whoList(pass, 'ok')}` : `<p class="muted small pass-line">도달 ${pass.length}명: ${pass.map(({ st }) => esc(st.name)).join(', ')}</p>`) : ''}
         <p class="muted small">${c.ok} / ${c.n} 응답 정답${c.secN ? ` · 평균 풀이 시간 ${fmtSec(c.sec / c.secN)}` : ''}</p>
         <div class="acc-actions">
           ${low.length ? `<button class="small-btn" data-copy="${esc(low.map(({ st }) => `${st.no} ${st.name}`).join('\n'))}">미도달 명단 복사</button>` : ''}

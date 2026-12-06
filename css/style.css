@@ -560,3 +560,66 @@ label.field.inline-check { display: flex; flex-direction: row; white-space: nowr
 .acc-row:hover { background: transparent; }
 .acc-row .acc-name::after { content: ' ›'; }
 .stu-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+/* ── 대시보드 디자인 다듬기 ── */
+/* 탭: 상자 대신 종이 색인 탭 모양 */
+#tab-dash > .seg { border: none; border-bottom: 2px solid var(--text); border-radius: 0; gap: 4px; margin-bottom: 12px; overflow: visible; }
+#tab-dash > .seg button { border: 1px solid #bfb6a3; border-bottom: none; border-radius: 6px 6px 0 0; background: #e9e3d6; color: var(--text-2);
+  font-family: "Noto Serif KR", serif; font-size: 1rem; padding: 9px 4px 8px; margin-bottom: 0; position: relative; }
+#tab-dash > .seg button + button { border-left: 1px solid #bfb6a3; }
+#tab-dash > .seg button[aria-selected=true] { background: var(--surface); color: var(--text); font-weight: 700; border-color: var(--text); border-width: 2px 2px 0; margin-bottom: -2px; padding-bottom: 10px; }
+#tab-dash > .seg button[aria-selected=true]::before { content: ''; position: absolute; left: 10px; right: 10px; top: -2px; height: 3px; background: var(--accent); }
+
+/* 요약: 신문 지면처럼 */
+.kpi-strip { border-top: 3px double var(--text); border-bottom: 1px solid var(--text); background: var(--surface); }
+.kpi-strip b { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.kpi-strip .k-bad b { color: var(--critical); }
+
+/* 펼침 목록 */
+.dash-view { border-top: none; }
+.acc > summary, .acc-row { padding: 12px 2px 11px; }
+.acc-name::after, .acc-row .acc-name::after { content: none !important; }
+.acc-1 { align-items: center; }
+.acc-val { font-family: "Noto Serif KR", serif; font-size: 1.15rem; min-width: 3.2em; text-align: right; }
+.acc > summary .acc-1::after, .acc-row .acc-1::after { content: ''; width: 7px; height: 7px; border-right: 1.5px solid var(--text-2); border-bottom: 1.5px solid var(--text-2); transform: rotate(-45deg); margin-left: 2px; transition: transform .15s; flex-shrink: 0; }
+.acc[open] > summary .acc-1::after { transform: rotate(45deg); }
+.acc[open] > summary { padding-bottom: 6px; }
+.acc[open] { background: linear-gradient(to right, transparent, transparent); }
+.acc-body { border-left: 2px solid #d9d0bd; padding: 4px 0 12px 10px; margin: 0 0 6px 2px; }
+.mbar { height: 8px; background: #ebe4d5; border-radius: 0; }
+.mbar > span { border-radius: 0; }
+.mbar > i { top: -4px; bottom: -4px; border-left: 2px solid var(--text); opacity: .7; }
+.acc-meta b.bad { background: var(--critical-soft); padding: 1px 6px; border-radius: 2px; }
+
+/* 소제목: 색 점 + 인원 */
+.sub-h { display: flex; align-items: center; gap: 6px; font-size: .85rem; font-weight: 700; margin: 10px 0 6px; }
+.sub-h .sh-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-2); }
+.sub-h.low .sh-dot { background: var(--critical); }
+.sub-h.ok .sh-dot { background: var(--good); }
+.sub-h .sh-n { font-family: "Noto Serif KR", serif; }
+.sub-h.low .sh-n { color: var(--critical); }
+.sub-h.ok .sh-n { color: var(--good); }
+.sub-h .sh-note { font-weight: 400; color: var(--text-2); font-size: .78rem; }
+.sec-title { font-family: "Noto Serif KR", serif; font-weight: 700; font-size: 1rem; margin: 16px 0 2px; padding-top: 10px; border-top: 1px solid var(--text); }
+
+/* 학생 이름 칸: 왼쪽 색 띠 */
+.who-list { gap: 5px; }
+.who-list li { background: #fbf9f4; border: 1px solid #e1d9c8; border-left: 3px solid var(--text-2); padding: 0 8px 0 0; align-items: center; }
+.who-list li.low { border-left-color: var(--critical); }
+.who-list li.ok { border-left-color: var(--good); }
+.who-list .who { text-decoration: none; padding: 6px 4px 6px 8px; border: none; background: none; font-size: .86rem; color: var(--text); }
+.who-list .who-no { color: var(--text-2); font-size: .78rem; font-variant-numeric: tabular-nums; }
+.who-v { font-size: .82rem; font-variant-numeric: tabular-nums; }
+.who-list li.low .who-v { color: var(--critical); font-weight: 700; }
+.who-list li.ok .who-v { color: var(--good); }
+.who-v.ans { font-weight: 400 !important; color: var(--text-2) !important; }
+
+/* 학생의 유형별 줄 */
+.cat-rows li { padding: 6px 0; border-bottom: 1px dotted #e1d9c8; }
+.cat-rows li:last-child { border-bottom: none; }
+.small-btn.primary { color: #fbf9f4; }
+.who-list { column-gap: 5px; }
+.who-list li { padding-right: 6px; gap: 2px; }
+.who-list .who { padding: 6px 2px 6px 6px; letter-spacing: -.02em; }
+.who-list .who-no { font-size: .74rem; }
+.who-v { font-size: .78rem; letter-spacing: -.02em; }

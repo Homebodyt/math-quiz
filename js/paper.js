@@ -8,7 +8,7 @@ const SUP = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5
 const SUB = { '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9', 'ₙ': 'n', 'ᵣ': 'r', 'ₖ': 'k' };
 const SUP_RE = /[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ]+/;
 const SUB_RE = /[₀₁₂₃₄₅₆₇₈₉ₙᵣₖ]+/;
-const TOKEN = /([A-Za-z]+|[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ]+|[₀₁₂₃₄₅₆₇₈₉ₙᵣₖ]+)/;
+const TOKEN = /((?:[A-Za-z]\u0304?)+|[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ]+|[₀₁₂₃₄₅₆₇₈₉ₙᵣₖ]+)/;   // X̄ (윗줄)도 글자와 함께
 const conv = (s, map, italic) => [...s].map((c) => {
   const v = map[c];
   return /[a-z]/.test(v) && italic ? `<i>${v}</i>` : esc(v);
@@ -27,9 +27,10 @@ export function mathText(str) {
     // 영문자
     const prev = parts[k - 1] ?? '', next = parts[k + 1] ?? '';
     const afterSub = k >= 2 && prev === '' && SUB_RE.test(parts[k - 2] || '');
-    const upright = t.length > 1                                   // log, sin, cm …
-      || (/^[CHP]$/.test(t) && afterSub)                           // ₙCᵣ, ₙHᵣ, ₙPᵣ
-      || (/^[PEV]$/.test(t) && next.startsWith('('));              // P(A), E(X), V(X)
+    const letters = t.replace(/\u0304/g, '');
+    const upright = letters.length > 1                                   // log, sin, cm …
+      || (/^[CHP]$/.test(letters) && afterSub)                           // ₙCᵣ, ₙHᵣ, ₙPᵣ
+      || (/^[PEV]$/.test(letters) && next.startsWith('('));              // P(A), E(X), V(X)
     out += upright ? `<span class="up">${esc(t)}</span>` : `<i>${esc(t)}</i>`;
   }
   return out;

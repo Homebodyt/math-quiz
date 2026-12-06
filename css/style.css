@@ -628,3 +628,5 @@ label.field.inline-check { display: flex; flex-direction: row; white-space: nowr
 .who-list li { line-height: 1.2; min-height: 0; }
 .who-list .who { padding: 2px 2px 2px 6px; min-height: 0; line-height: 1.2; }
 .who-list .who-v { line-height: 1.2; padding-top: 1px; }
+.who-list .who { padding-top: 6px; padding-bottom: 6px; } /* 중간 높이 (약 30) */
+.who-list { row-gap: 4px; }

@@ -630,3 +630,18 @@ label.field.inline-check { display: flex; flex-direction: row; white-space: nowr
 .who-list .who-v { line-height: 1.2; padding-top: 1px; }
 .who-list .who { padding-top: 6px; padding-bottom: 6px; } /* 중간 높이 (약 30) */
 .who-list { row-gap: 4px; }
+
+/* ---------- 휴대폰: 시험지를 화면 끝까지 (모의고사처럼 한 줄에 더 많은 글자) ---------- */
+@media (max-width: 640px) {
+  .card.paper {
+    margin-left: -20px; margin-right: -20px; padding: 16px 12px 18px;
+    border-left: none; border-right: none; border-radius: 0; box-shadow: 0 1px 0 #d3cab8;
+  }
+  .paper .card-head h1 { font-size: 1.15rem; }
+  .problem.q { padding: 16px 0 20px; }
+  .q-body { font-size: .94rem; }
+  .q { line-height: 1.75; }
+  .q-no { font-size: 1rem; line-height: 1.75; }
+  .q-main { column-gap: .35em; }
+  .q-box { padding: .45em .7em; }
+}

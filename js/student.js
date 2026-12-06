@@ -7,7 +7,7 @@ const $ = (id) => document.getElementById(id);
 const STUDENT_KEY = 'math-quiz-student';   // 학번·이름 (다음에 자동 입력)
 const PIN_KEY = 'math-quiz-pin';           // 비밀번호는 이 창을 닫으면 사라짐 (sessionStorage)
 const VIEWS = ['view-login', 'view-sets', 'view-solve', 'view-timed', 'view-result', 'view-record'];
-const MODE_LABEL = { all: '📄 전체 보기', timed: '⏱ 시간 재며 풀기', sheet: '✏️ 답만 입력' };
+const MODE_LABEL = { all: '전체 보기', timed: '시간 재며 풀기', sheet: '답만 입력' };
 let student = null; // { no, name, pin }
 let current = null; // { set, problems, answers, times, idx, done }
 
@@ -315,7 +315,7 @@ function renderResult(res) {
         <span class="pill">${esc(r.category)}</span></div>
       <div class="paper-text" style="margin-top:6px">${paperBody(r.body)}</div>
       ${imgHtml(r.image_url)}
-      <div class="ans">내 답: ${fmtAnswer(r, r.given)}${r.is_correct ? '' : ` &nbsp;·&nbsp; 정답: <strong>${fmtAnswer(r, r.answer)}</strong>`}${r.seconds != null ? ` &nbsp;·&nbsp; ⏱ ${fmtSec(r.seconds)}` : ''}</div>
+      <div class="ans">내 답: ${fmtAnswer(r, r.given)}${r.is_correct ? '' : ` &nbsp;·&nbsp; 정답: <strong>${fmtAnswer(r, r.answer)}</strong>`}${r.seconds != null ? ` &nbsp;·&nbsp; 풀이 시간 ${fmtSec(r.seconds)}` : ''}</div>
       ${r.explanation ? `<div class="exp">해설: ${esc(r.explanation)}</div>` : ''}
     </div>`).join('');
   const secs = res.results.map((r) => r.seconds).filter((v) => v != null);
@@ -378,7 +378,7 @@ async function showRecord() {
   $('rec-weak').innerHTML = weak.length
     ? `<p>아래 유형은 정답률이 ${th}% 미만이에요. 교과서 개념과 틀린 문제의 해설을 다시 보세요.</p>
        <div>${weak.map((c) => `<span class="weak-chip">⚠ ${esc(c.name)} ${c.acc}%</span>`).join('')}</div>`
-    : `<p>모든 유형이 ${th}% 이상이에요. 👏 지금처럼 꾸준히 풀어 보세요.</p>`;
+    : `<p>모든 유형이 ${th}% 이상이에요. 지금처럼 꾸준히 풀어 보세요.</p>`;
 
   const groups = list.filter((c) => c.wrong.length);
   $('rec-wrong').innerHTML = groups.length ? groups.map((c, gi) => `
@@ -392,7 +392,7 @@ async function showRecord() {
           <div class="ans">내 답: ${fmtAnswer(r, r.given)} &nbsp;·&nbsp; 정답: <strong>${fmtAnswer(r, r.answer)}</strong></div>
           ${r.explanation ? `<div class="exp">해설: ${esc(r.explanation)}</div>` : ''}
         </div>`).join('')}
-    </details>`).join('') : '<p class="muted">틀린 문제가 없습니다. 👏</p>';
+    </details>`).join('') : '<p class="muted">틀린 문제가 없습니다.</p>';
 
   $('rec-attempts').innerHTML = rec.attempts.map((a) => `
     <li><span class="grow">${esc(a.set_title)}</span><span class="muted small">${fmtDate(a.created_at)}</span><strong>${a.score}/${a.total}</strong></li>`).join('');

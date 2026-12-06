@@ -15,7 +15,7 @@ function toast(msg) {
 }
 function fail(e) { $('global-error').textContent = e?.message || String(e); console.error(e); }
 const pct = (ok, n) => (n ? Math.round((ok / n) * 100) : 0);
-const MODE_LABEL = { all: '📄 전체 보기', timed: '⏱ 시간 재며 풀기', sheet: '✏️ 답만 입력' };
+const MODE_LABEL = { all: '전체 보기', timed: '시간 재며 풀기', sheet: '답만 입력' };
 function fmtSec(sec) {
   if (sec == null || !Number.isFinite(sec)) return '';
   sec = Math.round(sec);
@@ -115,11 +115,18 @@ function threshold() {
 }
 
 // 순차 색상 (정답률 낮음 → 밝음, 높음 → 진함)
-const RAMP = [
-  [20, '#cce3fd', '#191919'], [40, '#9dc8f7', '#191919'], [60, '#6aabf1', '#191919'],
-  [80, '#338ced', '#ffffff'], [100, '#2370cd', '#ffffff'], [101, '#1757ac', '#ffffff'],
-];
-function heatColor(v) { return RAMP.find(([max]) => v < max) || RAMP[RAMP.length - 1]; }
+// 색은 css 변수(--heat-1 … --heat-6)에서 읽어 디자인 테마를 따른다
+const RAMP_DEFAULT = ['#cce3fd', '#9dc8f7', '#6aabf1', '#338ced', '#2370cd', '#1757ac'];
+let RAMP = null;
+function heatColor(v) {
+  if (!RAMP) {
+    const cs = getComputedStyle(document.documentElement);
+    RAMP = [20, 40, 60, 80, 100, 101].map((max, k) => [max,
+      cs.getPropertyValue(`--heat-${k + 1}`).trim() || RAMP_DEFAULT[k],
+      k < 3 ? (cs.getPropertyValue('--heat-ink-light').trim() || '#191919') : (cs.getPropertyValue('--heat-ink-dark').trim() || '#ffffff')]);
+  }
+  return RAMP.find(([max]) => v < max) || RAMP[RAMP.length - 1];
+}
 
 function fillFilters() {
   const keepSet = $('f-set').value, keepCls = $('f-class').value;
@@ -167,7 +174,7 @@ function renderDash() {
     return { c, who };
   }).filter((x) => x.c.acc < th || x.who.length > 0);
   $('weak').innerHTML = weakCards.length === 0
-    ? `<p class="muted">모든 학생이 모든 유형에서 ${th}% 이상입니다. 👏</p>`
+    ? `<p class="muted">모든 학생이 모든 유형에서 ${th}% 이상입니다.</p>`
     : weakCards.map(({ c, who }) => `
       <div class="weak-card" ${c.acc >= th ? 'style="border-left-color:#c9cdd2"' : ''}>
         <div class="card-head" style="margin:0"><h3>${esc(c.name)}</h3>
@@ -189,7 +196,7 @@ function renderDash() {
       const v = pct(sc.ok, sc.n), [, bg, fg] = heatColor(v);
       return `<td class="cell" style="background:${bg};color:${fg};${v < th ? 'font-weight:700' : ''}" data-tip="${esc(s.name)} · ${esc(c.name)}\n${sc.ok} / ${sc.n} 정답 (${v}%)">${v < th ? '⚠ ' : ''}${v}%</td>`;
     }).join('')}<td class="num"><strong>${pct(s.ok, s.n)}%</strong></td></tr>`).join('')}</tbody>`;
-  $('heat-legend').innerHTML = `<span>정답률</span><span>0%</span><span class="swatches">${RAMP.map(([, bg]) => `<span style="background:${bg}"></span>`).join('')}</span><span>100%</span>
+  $('heat-legend').innerHTML = `<span>정답률</span><span>0%</span><span class="swatches">${(heatColor(0), RAMP).map(([, bg]) => `<span style="background:${bg}"></span>`).join('')}</span><span>100%</span>
     <span style="margin-left:12px">⚠ = 기준(${th}%) 미만</span>`;
 
   // 문항별
@@ -242,7 +249,7 @@ function openStudent(no) {
     <h2>${esc(s.name)} <span class="muted small">${esc(s.no)}</span></h2>
     <div class="card-head" style="margin:0 0 8px">
       <p style="margin:0">전체 정답률 <strong>${pct(s.ok, s.n)}%</strong> (${s.ok} / ${s.n})</p>
-      <button class="auto" data-reset-pin="${esc(s.no)}" data-name="${esc(s.name)}">🔑 비밀번호 초기화</button>
+      <button class="auto" data-reset-pin="${esc(s.no)}" data-name="${esc(s.name)}">비밀번호 초기화</button>
     </div>
     <h3>유형별</h3>
     <div class="bars">${cats.map((c) => `

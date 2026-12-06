@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>교사용 · 유형별 정답률</title>
-  <link rel="stylesheet" href="css/style.css?v=2">
+  <link rel="stylesheet" href="fonts/fonts.css?v=2">
+  <link rel="stylesheet" href="css/style.css?v=3">
   <link rel="manifest" href="manifest-teacher.webmanifest">
   <link rel="icon" href="icons/teacher-192.png">
   <link rel="apple-touch-icon" href="icons/teacher-192.png">
@@ -18,7 +19,7 @@
     <button id="btn-reset-demo" class="link small">데모 데이터 초기화</button>
   </div>
   <header class="topbar">
-    <span class="brand">📊 교사용</span>
+    <span class="brand"><span class="logo" aria-hidden="true">Σ</span>교사용</span>
     <nav class="tabs hidden" id="tabs" role="tablist">
       <button role="tab" data-tab="dash" aria-selected="true">대시보드</button>
       <button role="tab" data-tab="bank" aria-selected="false">문제 은행</button>
@@ -178,9 +179,9 @@
           <label class="field"><span>제목</span><input id="s-title" type="text" required></label>
           <label class="field auto"><span>풀이 방식</span>
             <select id="s-mode">
-              <option value="all">📄 전체 보기 (한 화면에 모든 문제)</option>
-              <option value="timed">⏱ 시간 재며 풀기 (한 문제씩, 앞으로만)</option>
-              <option value="sheet">✏️ 답만 입력 (종이로 푼 뒤 번호·답만)</option>
+              <option value="all">전체 보기 (한 화면에 모든 문제)</option>
+              <option value="timed">시간 재며 풀기 (한 문제씩, 패스 가능)</option>
+              <option value="sheet">답만 입력 (종이로 푼 뒤 번호·답만)</option>
             </select></label>
           <label class="field auto" style="display:flex;gap:6px;align-items:center;padding-bottom:10px"><input id="s-open" type="checkbox" checked> 학생에게 공개</label>
         </div>
@@ -203,6 +204,6 @@
   </dialog>
 
   <div id="tooltip" class="tooltip hidden" role="tooltip"></div>
-  <script type="module" src="js/teacher.js"></script>
+  <script type="module" src="js/teacher.js?v=3"></script>
 </body>
 </html>

@@ -257,3 +257,52 @@ details.wrong-group[open] > summary::before { content: '▾'; }
 @media (max-width: 480px) { .card.paper { padding: 20px 16px; } }
 .q .revisit-note { font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif; line-height: 1.5; }
 .paper .card-head h1 { word-break: keep-all; }
+
+/* ---------- 로고 · 시계 점 (테마가 덮어씀) ---------- */
+.brand { display: inline-flex; align-items: center; gap: 8px; }
+.logo { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 7px; background: var(--accent); color: #fff; font-family: "STIX Two Text", "Times New Roman", serif; font-size: 17px; font-weight: 700; line-height: 1; }
+.sw-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--critical); margin-right: 8px; vertical-align: middle; animation: sw-blink 1s steps(2) infinite; }
+@keyframes sw-blink { 50% { opacity: .25; } }
+
+/* ================= 디자인: 종이와 잉크 ================= */
+/* A. 종이와 잉크 — 따뜻한 종이색, 명조 제목, 진녹색 잉크 */
+:root {
+  --bg: #f2eee5; --surface: #fbf9f4; --border: #dcd4c3; --text: #1e1c18; --text-2: #6d6557;
+  --accent: #1f5a45; --accent-soft: #e2ebe4; --bar: #2e6b54; --track: #e7e1d3;
+  --good: #2d6a3e; --good-soft: #e3eee2; --critical: #a8321e; --critical-soft: #f6e3dc; --radius: 3px;
+  --heat-1: #e0ece3; --heat-2: #b7d4c1; --heat-3: #88b89c; --heat-4: #5a9479; --heat-5: #33705a; --heat-6: #1d4c3b;
+}
+h1, h2, h3, .brand, .kpi .value, .score-big { font-family: "Noto Serif KR", "Nanum Myeongjo", serif; letter-spacing: -.01em; }
+h1 { font-size: 1.5rem; }
+.topbar { background: var(--bg); border-bottom: 1px solid var(--text); padding: 14px 20px; }
+.topbar .brand { font-size: 1.15rem; font-weight: 700; }
+.logo { background: none; color: var(--accent); font-style: italic; font-size: 24px; width: auto; height: auto; border-radius: 0; }
+.card { box-shadow: none; border-color: var(--border); }
+button, .btn { border-radius: 3px; border-color: #bfb6a3; background: transparent; }
+button:hover, label.btn:hover { background: #efe9dc; }
+button.primary { background: var(--accent); border-color: var(--accent); }
+button.primary:hover { background: #17463a; }
+button.link { background: none; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+input[type=text], input[type=email], input[type=password], input[type=number], select, textarea { background: #fffdf8; border-color: #cfc6b3; border-radius: 3px; }
+.tabs button { border-radius: 0; padding: 6px 2px; margin-right: 14px; }
+.tabs button[aria-selected=true] { background: none; color: var(--text); box-shadow: inset 0 -2px var(--accent); }
+.pill { background: transparent; border: 1px solid currentColor; border-radius: 2px; }
+.pill.good { background: transparent; } .pill.bad { background: transparent; } .pill.blue { background: transparent; }
+.kpi { background: transparent; border: none; border-top: 2px solid var(--text); border-radius: 0; padding: 10px 2px; }
+.kpi .value { font-size: 2rem; font-weight: 700; }
+.list > li { border-top-style: dotted; border-top-color: #bfb6a3; }
+.weak-card { background: var(--surface); border-radius: 3px; }
+.notice { background: #e9e3d4; border-radius: 3px; }
+table.data th { background: #f4f0e6; }
+.stopwatch { background: transparent; border: 1px solid var(--text); border-radius: 2px; font-family: "STIX Two Text", serif; }
+.card.paper { border-color: #d3cab8; box-shadow: 0 1px 0 #d3cab8, 0 6px 18px rgba(80, 60, 20, .06); }
+.paper .bogi-title { background: #fff; }
+.card.paper, .card.paper .bogi-title { background: #fffefb; }
+.topbar a { color: var(--accent); }
+.tabs button, .topbar a { white-space: nowrap; }
+@media (max-width: 480px) {
+  .topbar:has(#who) { flex-wrap: nowrap; gap: 10px; padding: 12px 14px; }
+  .topbar .brand { font-size: 1.02rem; white-space: nowrap; }
+  .topbar #who { font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .topbar button.link { padding: 4px 2px; font-size: .88rem; white-space: nowrap; }
+}

@@ -150,7 +150,7 @@ function renderSetList() {
         : `<button disabled>다시 풀기 끝</button>`;
     const scores = tries.map((a, k) => `<span class="try-n">${k + 1}회</span> ${a.score}/${a.total}`);
     return `
-      <li class="${tries.length ? 'set-done' : ''}"><div class="grow"><strong>${esc(s.title)}</strong>
+      <li class="set-row${tries.length ? ' set-done' : ''}"><strong class="set-title">${esc(s.title)}</strong><div class="grow">
         <div class="muted small set-meta">${sel === 'all' ? `<span class="subject-tag">${esc(subjOf(s))}</span> · ` : ''}${s.problem_count}문항 <span class="pill mode-pill">${MODE_LABEL[s.mode] || MODE_LABEL.all}</span></div>
         ${tries.length ? `<div class="set-tries"><span class="done-mark">✓ 완료 <span class="done-score">${scores[0]}</span></span>${scores.slice(1).map((x) => `<span class="done-mark more">${x}</span>`).join('')}</div>` : ''}</div>
       ${btn}</li>`;

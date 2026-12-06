@@ -439,3 +439,8 @@ body:has(#view-login:not(.hidden)) .topbar { display: none; }
   #set-list > li > button { padding: 9px 10px; }
   .set-meta { font-size: .8rem; }
 }
+/* 제목은 한 줄 전체, 그 아래 왼쪽에 정보 · 오른쪽에 버튼 */
+#set-list > li.set-row { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; row-gap: 4px; align-items: center; }
+#set-list > li.set-row > .set-title { grid-column: 1 / -1; }
+#set-list > li.set-row > .set-title { font-size: .95rem; letter-spacing: -.02em; word-break: keep-all; line-height: 1.4; }
+@media (max-width: 480px) { #view-sets.card { padding-left: 14px; padding-right: 14px; } }

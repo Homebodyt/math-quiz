@@ -308,7 +308,7 @@ table.data th { background: #f4f0e6; }
 }
 
 /* ---------- 로그인 화면 (앱 첫 화면처럼) ---------- */
-body:has(#view-login:not(.hidden)) {
+html:root {
   background-color: var(--bg);
   background-image: linear-gradient(rgba(31,90,69,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(31,90,69,.07) 1px, transparent 1px);
   background-size: 22px 22px; background-position: center top; min-height: 100vh;
@@ -349,14 +349,16 @@ body:has(#view-login:not(.hidden)) .topbar { display: none; }
 #view-login button.primary::after { content: ' →'; }
 #view-login .error { text-align: left; }
 .login-foot { font-size: .76rem; color: var(--text-2); margin: 14px 0 0; line-height: 1.6; }
-.login-deco span {
-  position: fixed; z-index: 0; pointer-events: none; color: rgba(31, 90, 69, .16);
+.bg-deco span {
+  position: fixed; z-index: -1; pointer-events: none; color: rgba(31, 90, 69, .16);
   font-family: "STIX Two Text", "Times New Roman", serif; font-style: italic; white-space: nowrap;
 }
-.login-deco .d1 { top: 6%; left: 7%; font-size: 64px; transform: rotate(-12deg); }
-.login-deco .d2 { top: 9%; right: 8%; font-size: 34px; transform: rotate(8deg); }
-.login-deco .d3 { bottom: 16%; left: 5%; font-size: 30px; transform: rotate(6deg); }
-.login-deco .d4 { bottom: 7%; right: 7%; font-size: 36px; transform: rotate(-8deg); }
-.login-deco .d5 { top: 44%; right: 4%; font-size: 28px; transform: rotate(14deg); }
-.login-deco .d6 { top: 40%; left: 3%; font-size: 24px; transform: rotate(-6deg); }
-@media (max-width: 480px) { .login-deco .d5, .login-deco .d6 { display: none; } #view-login.card { margin-top: 64px; } }
+.bg-deco .d1 { top: 6%; left: 7%; font-size: 64px; transform: rotate(-12deg); }
+.bg-deco .d2 { top: 9%; right: 8%; font-size: 34px; transform: rotate(8deg); }
+.bg-deco .d3 { bottom: 16%; left: 5%; font-size: 30px; transform: rotate(6deg); }
+.bg-deco .d4 { bottom: 7%; right: 7%; font-size: 36px; transform: rotate(-8deg); }
+.bg-deco .d5 { top: 44%; right: 4%; font-size: 28px; transform: rotate(14deg); }
+.bg-deco .d6 { top: 40%; left: 3%; font-size: 24px; transform: rotate(-6deg); }
+@media (max-width: 480px) { .bg-deco .d5, .bg-deco .d6 { display: none; } #view-login.card { margin-top: 64px; } }
+/* 로그인 후 화면: 숫자 상자 뒤로 장식 수식이 비치지 않게 */
+.kpi { background: rgba(242, 238, 229, .9); }

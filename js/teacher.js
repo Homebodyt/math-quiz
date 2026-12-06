@@ -1,7 +1,7 @@
 import { api, isDemo } from './api.js?v=9';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
-import { DEFAULT_THRESHOLD, SUBJECTS } from './config.js?v=8';
+import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf } from './config.js?v=9';
 
 const $ = (id) => document.getElementById(id);
 const state = { problems: [], sets: [], summary: [], tab: 'dash', last: null };
@@ -179,11 +179,11 @@ let dashSeq = 0;
 async function renderDash() {
   const th = threshold();
   const seq = ++dashSeq;
-  // 유형별·학생별: '학습지 제외'를 켜면 제목에 '차시'가 든 학습지(수업용)를 빼고 실전 점검 등만으로 계산
+  // 유형별·학생별: '학습지 제외'를 켜면 종류가 '학습지'인 문제지(수업용)를 빼고 실전 점검 등만으로 계산
   $('ex-box').classList.toggle('hidden', dashView === 'set');
   let src = state.summary;
   if (dashView !== 'set' && $('f-ex').checked) {
-    const lesson = new Set(state.sets.filter((x) => /차시/.test(x.title)).map((x) => x.id));
+    const lesson = new Set(state.sets.filter((x) => kindOf(x) === '학습지').map((x) => x.id));
     src = src.filter((r) => !lesson.has(r.set_id));
   }
   const all = analyze(src);
@@ -206,7 +206,7 @@ async function renderDash() {
   if (empty) return;
   if (!all.rows.length) {   // '학습지 제외'로 남은 기록이 없음
     $('kpis').innerHTML = '';
-    $('dash-content').innerHTML = '<p class="muted view-hint">학습지(제목에 \'차시\'가 든 문제지)를 빼면 남는 풀이 기록이 없어요.</p>';
+    $('dash-content').innerHTML = '<p class="muted view-hint">학습지를 빼면 남는 풀이 기록이 없어요.</p>';
     return;
   }
 
@@ -641,7 +641,7 @@ function renderSets() {
     <li class="tset">
       <div class="tset-1"><strong class="tset-title">${esc(s.title)}</strong>
         <button class="sw ${s.is_open ? 'on' : ''}" data-toggle="${esc(s.id)}" aria-pressed="${!!s.is_open}" title="눌러서 공개/비공개 바꾸기"><span class="sw-knob"></span>${s.is_open ? '공개' : '비공개'}</button></div>
-      <div class="tset-2"><span class="muted small grow">${selS === 'all' ? esc(subj(s)) + ' · ' : ''}${s.problem_ids.length}문항 · 응시 ${takers.get(s.id)?.size || 0}명 · ${MODE_LABEL[s.mode] || MODE_LABEL.all}</span>
+      <div class="tset-2"><span class="muted small grow">${selS === 'all' ? esc(subj(s)) + ' · ' : ''}${esc(kindOf(s))} · ${s.problem_ids.length}문항 · 응시 ${takers.get(s.id)?.size || 0}명 · ${MODE_LABEL[s.mode] || MODE_LABEL.all}</span>
         <button class="link small" data-edit="${esc(s.id)}">수정</button><button class="link small danger" data-del="${esc(s.id)}">삭제</button></div></li>`).join('')
     || `<li class="muted">${state.sets.length ? '조건에 맞는 문제지가 없습니다.' : '문제지가 없습니다.'}</li>`;
 }
@@ -682,6 +682,9 @@ function openSetDialog(set, suppCategory) {
   const subj = set?.subject || localStorage.getItem('math-quiz-teacher-subject') || '확률과 통계';
   $('s-subject').innerHTML = [...new Set([...SUBJECTS, subj])].map((x) => `<option>${esc(x)}</option>`).join('');
   $('s-subject').value = subj;
+  // 종류: 기존 문제지는 그 종류, 보충은 '보충', 새 문제지는 마지막으로 고른 종류. 목록에 없는 종류도 직접 적을 수 있음
+  $('kind-list').innerHTML = [...new Set([...KINDS, ...state.sets.map(kindOf)])].map((x) => `<option value="${esc(x)}"></option>`).join('');
+  $('s-kind').value = set ? kindOf(set) : suppCategory ? '보충' : (localStorage.getItem('math-quiz-teacher-kind') || '학습지');
   picked = set ? [...set.problem_ids] : suppCategory ? state.problems.filter((p) => p.category === suppCategory).map((p) => p.id) : [];
   $('s-filter').innerHTML = '<option value="all">전체 유형 보기</option>' + categories().map((c) => `<option>${esc(c)}</option>`).join('');
   $('s-filter').value = suppCategory || 'all';
@@ -709,7 +712,9 @@ $('form-set').addEventListener('submit', async (e) => {
     : [...picked].sort((a, b) => order.get(a) - order.get(b));
   try {
     localStorage.setItem('math-quiz-teacher-subject', $('s-subject').value);
-    await api.saveSet({ id: editingSet?.id, title: $('s-title').value.trim(), is_open: $('s-open').checked, mode: $('s-mode').value, subject: $('s-subject').value, problem_ids: ids });
+    const kind = $('s-kind').value.trim() || '실전 점검';
+    if (!editingSet) localStorage.setItem('math-quiz-teacher-kind', kind);
+    await api.saveSet({ id: editingSet?.id, title: $('s-title').value.trim(), is_open: $('s-open').checked, mode: $('s-mode').value, subject: $('s-subject').value, kind, problem_ids: ids });
     await loadAll(); fillFilters();
     $('dlg-set').close();
     setTab('sets');

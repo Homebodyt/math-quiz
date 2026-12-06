@@ -1,7 +1,7 @@
 import { api, isDemo } from './api.js?v=9';
 import { problemHtml, bodyHtml } from './paper.js?v=6';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
-import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES } from './config.js?v=8';
+import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf } from './config.js?v=9';
 
 const $ = (id) => document.getElementById(id);
 const STUDENT_KEY = 'math-quiz-student';   // 학번·이름 (다음에 자동 입력)
@@ -151,9 +151,7 @@ async function showSets() {
   } catch (e) { $('set-list').innerHTML = ''; fail(e); }
 }
 const subjOf = (s) => s.subject || '확률과 통계';
-// 문제지 종류: 제목에 '차시' → 학습지, '보충' → 보충, 나머지 → 실전 점검
-const KINDS = ['학습지', '실전 점검', '보충'];
-const kindOf = (s) => /차시/.test(s.title) ? '학습지' : /보충/.test(s.title) ? '보충' : '실전 점검';
+// 문제지 종류 (학습지 · 실전 점검 · 보충 …, 교사가 정함). 고른 것은 기억하지 않음
 let kindFilter = 'all';
 function renderSetList() {
   const { sets, done } = setCache;
@@ -167,12 +165,11 @@ function renderSetList() {
   $('subject-hint').innerHTML = saved ? ''
     : `<span class="subject-first">‘과목’ 상자를 눌러 내 과목을 골라 주세요. 다음부터 그 과목 문제지만 먼저 보여요.</span>`;
   const bySubject = sets.filter((s) => sel === 'all' || subjOf(s) === sel);
-  // 종류 탭: 두 종류 이상 있을 때만
-  const kinds = KINDS.filter((k) => bySubject.some((s) => kindOf(s) === k));
+  // 종류 상자: 정해 둔 순서(KINDS) 먼저, 새로 생긴 종류는 그 뒤에
+  const kinds = [...new Set([...KINDS, ...bySubject.map(kindOf)])].filter((k) => bySubject.some((s) => kindOf(s) === k));
   if (!kinds.includes(kindFilter)) kindFilter = 'all';
-  $('kind-chips').classList.toggle('hidden', kinds.length < 2);
-  $('kind-chips').innerHTML = kinds.length < 2 ? '' : ['all', ...kinds].map((k) =>
-    `<button type="button" role="tab" data-kind="${esc(k)}" aria-selected="${k === kindFilter}">${k === 'all' ? '전체' : esc(k)} <span class="kc-n">${bySubject.filter((s) => k === 'all' || kindOf(s) === k).length}</span></button>`).join('');
+  $('f-kind').innerHTML = ['all', ...kinds].map((k) =>
+    `<option value="${esc(k)}"${k === kindFilter ? ' selected' : ''}>${k === 'all' ? '전체' : esc(k)} (${bySubject.filter((s) => k === 'all' || kindOf(s) === k).length})</option>`).join('');
   const byKind = bySubject.filter((s) => kindFilter === 'all' || kindOf(s) === kindFilter);
   const list = byKind.filter((s) => doneFilter === 'all' || (doneFilter === 'done') === done.has(s.id));
   $('set-empty').textContent = sets.length === 0 ? '지금 풀 수 있는 문제지가 없습니다.'
@@ -200,7 +197,7 @@ $('f-subject').addEventListener('change', (ev) => {
   renderSetList();
 });
 $('f-done').addEventListener('change', (ev) => { doneFilter = ev.target.value; renderSetList(); });
-$('kind-chips').addEventListener('click', (ev) => { const b = ev.target.closest('[data-kind]'); if (b) { kindFilter = b.dataset.kind; renderSetList(); } });
+$('f-kind').addEventListener('change', (ev) => { kindFilter = ev.target.value; renderSetList(); });
 
 $('set-list').addEventListener('click', async (ev) => {
   const b = ev.target.closest('button[data-set]');

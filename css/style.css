@@ -675,9 +675,8 @@ label.field.inline-check { display: flex; flex-direction: row; white-space: nowr
 @media (max-width: 350px) { .dash-sub { flex-wrap: wrap; } }
 @media (max-width: 400px) { .dash-sub .th-inline input { padding-left: 4px; padding-right: 2px; width: 3em; } #btn-refresh { text-decoration: none; } }
 
-/* 학생 문제지 목록: 종류 탭 (전체 · 학습지 · 실전 점검) */
-.kind-chips { display: flex; gap: 0; margin: 0 0 8px; border-bottom: 1px solid #d3cab8; }
-.kind-chips button { flex: 1; width: auto; border: none; border-radius: 0; background: none; padding: 8px 4px 7px; font-size: .92rem; color: var(--text-2); box-shadow: none; white-space: nowrap; }
-.kind-chips button:hover { background: none; color: var(--text); }
-.kind-chips button[aria-selected=true] { color: var(--accent); font-weight: 700; box-shadow: inset 0 -2.5px var(--accent); }
-.kind-chips .kc-n { font-size: .78rem; color: var(--text-2); font-weight: 400; margin-left: 2px; }
+/* 학생 문제지 목록: 상자 3개 (과목 · 상태 · 종류) — 이름은 상자 안 위쪽에 작게 */
+.set-filters .sel-box { flex-direction: column; align-items: stretch; gap: 0; padding: 5px 0 0 10px; }
+.set-filters .sel-box > span { font-size: .7rem; line-height: 1.1; }
+.set-filters .sel-box select { padding: 2px 4px 7px 0; font-size: .92rem; text-overflow: ellipsis; }
+.set-filters { gap: 6px; }

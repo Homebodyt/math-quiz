@@ -1,5 +1,5 @@
 // 데이터 저장소: Supabase(실제 운영) 또는 데모(브라우저 localStorage)
-import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES } from './config.js?v=8';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, kindOf } from './config.js?v=9';
 import { answersMatch, easyPinReason } from './grade.js';
 import { makeDemoData } from './demo-data.js';
 import { blobToDataUrl } from './image.js';
@@ -76,13 +76,13 @@ const supabaseApi = {
   async listSets() {
     const rows = ok(await (await client()).from('problem_sets').select('*, set_items(problem_id, position)').order('created_at', { ascending: false }));
     return rows.map((s) => ({
-      id: s.id, title: s.title, is_open: s.is_open, mode: s.mode || 'all', subject: s.subject || '확률과 통계', created_at: s.created_at,
+      id: s.id, title: s.title, is_open: s.is_open, mode: s.mode || 'all', subject: s.subject || '확률과 통계', kind: kindOf(s), created_at: s.created_at,
       problem_ids: (s.set_items || []).sort((a, b) => a.position - b.position).map((i) => i.problem_id),
     }));
   },
   async saveSet(s) {
     return ok(await (await client()).rpc('save_set', {
-      p_id: s.id || null, p_title: s.title, p_is_open: s.is_open, p_problem_ids: s.problem_ids, p_mode: s.mode || 'all', p_subject: s.subject || '확률과 통계',
+      p_id: s.id || null, p_title: s.title, p_is_open: s.is_open, p_problem_ids: s.problem_ids, p_mode: s.mode || 'all', p_subject: s.subject || '확률과 통계', p_kind: s.kind || '실전 점검',
     }));
   },
   async setOpen(id, isOpen) { ok(await (await client()).from('problem_sets').update({ is_open: isOpen }).eq('id', id)); },
@@ -131,7 +131,7 @@ function demoRows(db) {
 const demoApi = {
   async listOpenSets() {
     const db = load();
-    return delay(db.sets.filter((s) => s.is_open).map((s) => ({ id: s.id, title: s.title, problem_count: s.problem_ids.length, mode: s.mode || 'all', subject: s.subject || '확률과 통계' })));
+    return delay(db.sets.filter((s) => s.is_open).map((s) => ({ id: s.id, title: s.title, problem_count: s.problem_ids.length, mode: s.mode || 'all', subject: s.subject || '확률과 통계', kind: kindOf(s) })));
   },
   async getSetProblems(setId) {
     const db = load();
@@ -254,13 +254,13 @@ const demoApi = {
   async uploadImage(blob) { return blobToDataUrl(blob); }, // 데모: 브라우저에 저장
   async listSets() {
     const db = load();
-    return delay([...db.sets].sort((a, b) => b.created_at.localeCompare(a.created_at)).map((s) => ({ ...s, problem_ids: [...s.problem_ids] })));
+    return delay([...db.sets].sort((a, b) => b.created_at.localeCompare(a.created_at)).map((s) => ({ ...s, kind: kindOf(s), problem_ids: [...s.problem_ids] })));
   },
   async saveSet(s) {
     const db = load();
     let row = s.id && db.sets.find((x) => x.id === s.id);
     if (!row) { row = { id: uid(), created_at: new Date().toISOString() }; db.sets.push(row); }
-    Object.assign(row, { title: s.title, is_open: s.is_open, mode: s.mode || 'all', subject: s.subject || '확률과 통계', problem_ids: [...s.problem_ids] });
+    Object.assign(row, { title: s.title, is_open: s.is_open, mode: s.mode || 'all', subject: s.subject || '확률과 통계', kind: s.kind || '실전 점검', problem_ids: [...s.problem_ids] });
     save(db);
     return delay(row.id);
   },

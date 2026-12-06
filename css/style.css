@@ -444,3 +444,18 @@ body:has(#view-login:not(.hidden)) .topbar { display: none; }
 #set-list > li.set-row > .set-title { grid-column: 1 / -1; }
 #set-list > li.set-row > .set-title { font-size: .95rem; letter-spacing: -.02em; word-break: keep-all; line-height: 1.4; }
 @media (max-width: 480px) { #view-sets.card { padding-left: 14px; padding-right: 14px; } }
+
+/* 교사: 학생 탭 */
+.signup-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border: 1px solid #bfb6a3; background: #fbf9f4; margin-bottom: 10px; }
+.signup-state { display: flex; align-items: center; gap: 10px; }
+.signup-state .dot { width: 12px; height: 12px; border-radius: 50%; background: #b9b2a3; flex-shrink: 0; }
+.signup-state.on .dot { background: var(--good); box-shadow: 0 0 0 4px rgba(31, 90, 69, .15); }
+.signup-state.on strong { color: var(--good); }
+.signup-state strong { font-size: 1.1rem; }
+.list > li.stu-li { flex-wrap: wrap; }
+.stu-li .pill { margin-left: 4px; }
+.new-pill { background: #fff4cf; color: #7a5b00; }
+.warn-pill { background: var(--critical-soft); color: var(--critical); }
+.small-btn { padding: 6px 10px; font-size: .85rem; }
+label.field.inline-check { display: flex; flex-direction: row; white-space: nowrap; align-items: center; gap: 6px; font-size: .85rem; margin: 0; }
+.inline-check input { width: auto; margin: 0; }

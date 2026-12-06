@@ -1,4 +1,4 @@
-import { api, isDemo } from './api.js?v=6';
+import { api, isDemo } from './api.js?v=7';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { DEFAULT_THRESHOLD, SUBJECTS } from './config.js?v=8';
@@ -55,10 +55,11 @@ document.addEventListener('mousemove', (e) => {
 function setTab(tab) {
   state.tab = tab;
   document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
-  for (const t of ['dash', 'bank', 'sets']) $('tab-' + t).classList.toggle('hidden', t !== tab);
+  for (const t of ['dash', 'bank', 'sets', 'students']) $('tab-' + t).classList.toggle('hidden', t !== tab);
   if (tab === 'dash') renderDash();
   if (tab === 'bank') renderBank();
   if (tab === 'sets') renderSets();
+  if (tab === 'students') renderStudents();
 }
 $('tabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (b) setTab(b.dataset.tab); });
 
@@ -268,6 +269,61 @@ $('student-detail').addEventListener('click', async (e) => {
   if (!b) return;
   if (!confirm(`${b.dataset.name}(${b.dataset.resetPin}) 학생의 비밀번호를 초기화할까요?\n학생이 다음에 로그인할 때 새 비밀번호를 정합니다. 풀이 기록은 그대로 남습니다.`)) return;
   try { await api.resetStudentPin(b.dataset.resetPin); toast('비밀번호를 초기화했습니다'); } catch (err) { fail(err); }
+});
+
+// ---------------- 학생 (가입 받기 · 학생 목록) ----------------
+const NEW_MS = 2 * 864e5;
+async function renderStudents() {
+  $('signup-box').innerHTML = '<span class="muted">불러오는 중…</span>';
+  $('stu-list').innerHTML = '';
+  try {
+    const [until, list] = await Promise.all([api.getSignup(), api.listStudents()]);
+    const open = until && new Date(until) > new Date();
+    const when = (d) => new Date(d).toLocaleString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit' });
+    $('signup-box').innerHTML = open
+      ? `<div class="signup-state on"><span class="dot"></span><div><strong>열림</strong><div class="small">${esc(when(until))}에 저절로 닫혀요</div></div></div>
+         <button id="btn-signup" data-open="0">지금 닫기</button>`
+      : `<div class="signup-state off"><span class="dot"></span><div><strong>닫힘</strong><div class="small">새 학생은 가입할 수 없어요</div></div></div>
+         <button id="btn-signup" class="primary" data-open="1">가입 받기 열기 (24시간)</button>`;
+    const now = Date.now();
+    const isNew = (st) => st.created_at && now - new Date(st.created_at) < NEW_MS;
+    const shown = $('stu-new-only').checked ? list.filter(isNew) : list;
+    $('stu-title').textContent = `가입한 학생 ${list.length}명`;
+    $('stu-list').innerHTML = shown.map((st) => `
+      <li class="stu-li"><div class="grow"><strong>${esc(st.student_no)}</strong> ${esc(st.student_name)}
+        ${isNew(st) ? '<span class="pill new-pill">새로 가입</span>' : ''}
+        ${!st.has_pin ? '<span class="pill">비밀번호 초기화됨</span>' : ''}${st.locked ? '<span class="pill warn-pill">잠김</span>' : ''}
+        <div class="muted small">${st.created_at ? esc(fmtDate(st.created_at)) + ' 가입' : ''}</div></div>
+        <div class="li-actions">
+          ${st.has_pin ? `<button class="small-btn" data-reset="${esc(st.student_no)}" data-name="${esc(st.student_name)}">비밀번호 초기화</button>` : ''}
+          <button class="small-btn danger" data-del-stu="${esc(st.student_no)}" data-name="${esc(st.student_name)}">삭제</button></div></li>`).join('')
+      || `<li class="muted">${list.length ? '최근 2일 안에 가입한 학생이 없어요.' : '아직 가입한 학생이 없어요.'}</li>`;
+  } catch (e) { $('signup-box').innerHTML = ''; fail(e); }
+}
+$('signup-box').addEventListener('click', async (e) => {
+  const b = e.target.closest('#btn-signup');
+  if (!b) return;
+  b.disabled = true;
+  try {
+    const open = b.dataset.open === '1';
+    await api.setSignup(open);
+    toast(open ? '가입 받기를 열었어요 (24시간 뒤 저절로 닫힘)' : '가입 받기를 닫았어요');
+    renderStudents();
+  } catch (err) { fail(err); b.disabled = false; }
+});
+$('stu-new-only').addEventListener('change', renderStudents);
+$('stu-list').addEventListener('click', async (e) => {
+  const r = e.target.closest('[data-reset]'), d = e.target.closest('[data-del-stu]');
+  try {
+    if (r) {
+      if (!confirm(`${r.dataset.name}(${r.dataset.reset}) 학생의 비밀번호를 초기화할까요?\n학생이 다음에 로그인할 때 새 비밀번호를 정합니다. 풀이 기록은 그대로 남습니다.`)) return;
+      await api.resetStudentPin(r.dataset.reset); toast('비밀번호를 초기화했습니다');
+    } else if (d) {
+      if (!confirm(`${d.dataset.name}(${d.dataset.delStu}) 학생을 삭제할까요?\n이 학번으로 다시 들어오려면 가입 받기가 열려 있어야 해요. 풀이 기록은 남습니다.`)) return;
+      await api.deleteStudent(d.dataset.delStu); toast('삭제했습니다');
+    } else return;
+    renderStudents();
+  } catch (err) { fail(err); }
 });
 
 // ---------------- 문제 은행 ----------------

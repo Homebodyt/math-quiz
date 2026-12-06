@@ -40,7 +40,13 @@ const supabaseApi = {
   async getMyRecord(no, name, pin) {
     return unwrap(ok(await (await client()).rpc('get_my_record', { p_student_no: no, p_student_name: name, p_pin: pin })));
   },
-  async resetStudentPin(no) { ok(await (await client()).from('students').delete().eq('student_no', no)); },
+  // 비밀번호 초기화: 학생은 남기고 비밀번호만 비움 → 가입 기간이 아니어도 본인이 새로 정함
+  async resetStudentPin(no) { ok(await (await client()).from('students').update({ pin_hash: null, failed_count: 0, locked_until: null }).eq('student_no', no)); },
+  async deleteStudent(no) { ok(await (await client()).from('students').delete().eq('student_no', no)); },
+  async listStudents() { return ok(await (await client()).rpc('list_students')); },
+  // 가입 받기: 열면 24시간 뒤 저절로 닫힘. 닫히는 시각(없으면 null)
+  async getSignup() { const r = ok(await (await client()).from('app_settings').select('signup_until').eq('id', 1).maybeSingle()); return r?.signup_until || null; },
+  async setSignup(open) { return ok(await (await client()).rpc('set_signup', { p_open: open })); },
   // 교사 로그인
   async getSession() { return (await (await client()).auth.getSession()).data.session; },
   async signIn(email, password) { ok(await (await client()).auth.signInWithPassword({ email, password })); },
@@ -126,11 +132,14 @@ const demoApi = {
     if (!no || !name) throw new Error('학번과 이름을 입력하세요.');
     if (!/^[0-9]{4}$/.test(pin || '')) throw new Error('비밀번호는 숫자 4자리입니다.');
     const st = db.students[no];
-    if (!st) {
+    if (!st || st.pin == null) {
+      // 데모: 교사가 한 번도 정하지 않았으면(signup_until 없음) 가입 열림으로 봄
+      const open = db.signup_until === undefined || (db.signup_until && new Date(db.signup_until) > new Date());
+      if (!st && !open) throw new Error('지금은 새로 가입할 수 없어요. 처음 왔다면 선생님께 말씀하세요. (학번을 잘못 넣지 않았는지도 확인하세요)');
       if (!create) return delay({ status: 'new' });
       const why = easyPinReason(pin, no);
       if (why) throw new Error(why);
-      db.students[no] = { name, pin }; save(db);
+      db.students[no] = { name, pin, created_at: st?.created_at || new Date().toISOString() }; save(db);
       return delay({ status: 'ok' });
     }
     if (st.pin !== pin) throw new Error('비밀번호가 맞지 않습니다.');
@@ -156,7 +165,15 @@ const demoApi = {
     }
     return delay({ attempts: mine.map((a) => ({ set_id: a.set_id, set_title: setTitle.get(a.set_id), created_at: a.created_at, score: a.score, total: a.total })), items });
   },
-  async resetStudentPin(no) { const db = load(); if (db.students) delete db.students[no]; save(db); },
+  async resetStudentPin(no) { const db = load(); if (db.students?.[no]) db.students[no].pin = null; save(db); },
+  async deleteStudent(no) { const db = load(); if (db.students) delete db.students[no]; save(db); },
+  async listStudents() {
+    const db = load();
+    return delay(Object.entries(db.students || {}).sort(([a], [b]) => a.localeCompare(b, 'ko', { numeric: true }))
+      .map(([no, st]) => ({ student_no: no, student_name: st.name, created_at: st.created_at || null, has_pin: st.pin != null, locked: false })));
+  },
+  async getSignup() { const db = load(); return delay(db.signup_until === undefined ? new Date(Date.now() + 864e5).toISOString() : db.signup_until); },
+  async setSignup(open) { const db = load(); db.signup_until = open ? new Date(Date.now() + 864e5).toISOString() : null; save(db); return delay(db.signup_until); },
   async submitAttempt(setId, no, name, pin, answers, times = null) {
     if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('처음 화면에서 비밀번호를 먼저 정하세요.');
     const db = load();

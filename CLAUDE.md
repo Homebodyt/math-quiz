@@ -15,7 +15,7 @@
 | 파일 | 역할 |
 |---|---|
 | `index.html`, `js/student.js` | 학생 화면 (학번·이름·비밀번호 4자리 로그인 → 문제지 → 풀이 → 결과·해설, 📊 내 기록) |
-| `teacher.html`, `js/teacher.js` | 교사 화면 (대시보드 · 문제 은행 · 문제지), Supabase 이메일 로그인 |
+| `teacher.html`, `js/teacher.js` | 교사 화면 (대시보드 · 문제 은행 · 문제지 · 학생), Supabase 이메일 로그인 |
 | `js/api.js` | 데이터 계층. Supabase 구현과 데모(localStorage) 구현이 **같은 함수 목록**을 가진다 |
 | `js/config.js` | Supabase URL·anon 키 (비우면 데모 모드), 보충 기준 정답률 |
 | `js/grade.js` | 채점 규칙(`answersMatch`), `esc`, `imgHtml` |
@@ -26,18 +26,18 @@
 | `supabase/migrations/` | 기존 DB에 적용한 변경 (번호 순서대로) |
 
 ## 데이터베이스 (Supabase)
-- 테이블: `teachers`(교사 이메일 허용 목록), `students`(학번·이름·비밀번호 해시·잠금), `problems`, `problem_sets`, `set_items`, `attempts`, `responses`
+- 테이블: `teachers`(교사 이메일 허용 목록), `students`(학번·이름·비밀번호 해시·잠금), `app_settings`(한 줄, `signup_until` 가입 받기 마감 시각), `problems`, `problem_sets`, `set_items`, `attempts`, `responses`
 - 뷰: `response_view` (교사 분석용, security_invoker, 맨 끝 열 `seconds`)
 - 문제지 풀이 방식 `problem_sets.mode`: `all`(전체 보기) · `timed`(시간 재며 한 문제씩, 패스 가능, 문항별 시간 `responses.seconds` 기록, 최대 3600초) · `sheet`(번호와 답 칸만)
 - 그림: Storage 버킷 `problem-images` (공개 읽기, 교사만 업로드·수정·삭제)
 - **학생(anon)은 테이블에 직접 접근 불가.** `get_open_sets`, `get_set_problems`, `check_student`, `submit_attempt`, `get_my_record` 함수만 호출한다.
   학생용 함수는 실패를 예외 대신 `{"error": "..."}`로 돌려준다(비밀번호 실패 횟수를 저장하려고). `js/api.js`의 `unwrap()`이 이를 오류로 바꾼다.
-  비밀번호: pgcrypto bcrypt 해시. 틀린 횟수는 맞힐 때까지 누적, 5번째 10분·10번째부터 5번마다 1시간 잠금. 교사가 `students` 행을 지우면 초기화.
+  비밀번호: pgcrypto bcrypt 해시. 틀린 횟수는 맞힐 때까지 누적, 5번째 10분·10번째부터 5번마다 1시간 잠금. 교사 '비밀번호 초기화'는 `pin_hash`를 비움(행은 남음) → 본인이 언제든 새로 정함. 행을 지우면(삭제) 새 학생 취급.
   쉬운 비밀번호(반복·연속·ABAB/AABB·학번 포함·흔한 숫자) 금지: SQL `easy_pin_reason`과 JS `easyPinReason`(grade.js)을 **같게** 유지 (1만 개 전수 비교로 검증함).
   정답·해설은 제출 후 `submit_attempt` 결과로만 내려간다. 학생에게 정답이 새지 않게 유지할 것.
 - 교사 판별: `is_teacher()` = 로그인 이메일이 `teachers`에 있는지. RLS 정책이 모두 이것을 쓴다.
 - 새 가입은 꺼 두었다 (`disable_signup = true`). 교사 계정은 Supabase 대시보드에서 직접 만든다.
-- 적용된 마이그레이션: `schema.sql` → `002_problem_images.sql` → `003_student_pin.sql` → `004_pin_rules.sql` → `005_set_modes_and_time.sql` → `006_labels_and_done.sql` → `007_set_subject.sql` → `008_attempt_limit.sql`
+- 적용된 마이그레이션: `schema.sql` → `002_problem_images.sql` → `003_student_pin.sql` → `004_pin_rules.sql` → `005_set_modes_and_time.sql` → `006_labels_and_done.sql` → `007_set_subject.sql` → `008_attempt_limit.sql` → `009_signup_window.sql`
 
 ## 작업 규칙
 - **채점 규칙을 바꾸면 `js/grade.js`와 SQL `answers_match`를 같이** 고친다 (데모와 실제가 같아야 함).
@@ -57,6 +57,7 @@
 ## 지금까지의 결정
 - 호스팅은 GitHub Pages + Supabase (Netlify, 구글 Apps Script는 검토 후 제외)
 - 학생은 학번·이름 + 스스로 정한 4자리 비밀번호로 로그인한다 (계정 가입 없음). 비밀번호는 sessionStorage(창 닫으면 다시 입력), 학번·이름은 localStorage
+- 가입 기간: 처음 오는 학생은 교사가 '학생' 탭에서 **가입 받기**를 연 동안만 비밀번호를 정할 수 있음. 열면 24시간 뒤 저절로 닫힘(`set_signup`, `check_student`가 `signup_open()` 확인). 학생 탭에 가입한 학생 목록(`list_students`, 최근 2일 '새로 가입' 표시) · 비밀번호 초기화 · 삭제. 데모 모드는 교사가 건드리기 전까지 열림으로 봄. (명단 방식은 검토만 하고 보류)
 - 학생 '내 기록'은 문제지별 최근 응시 기준, 보충 기준은 config의 DEFAULT_THRESHOLD
 - 학번 5자리(예: 10203)면 반을 자동으로 구분한다
 - 기본 보충 기준 정답률: 60%

@@ -138,6 +138,14 @@ function fillFilters() {
   if ([...$('f-class').options].some((o) => o.value === keepCls)) $('f-class').value = keepCls;
 }
 
+// 작은 막대 (점선 = 보충 기준)
+const mbar = (v, th) => `<span class="mbar${v < th ? ' low' : ''}"><span style="width:${v}%"></span><i style="left:${th}%"></i></span>`;
+let dashView = 'cat';
+function setDashView(v) {
+  dashView = v;
+  document.querySelectorAll('#dash-seg button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === v)));
+  for (const k of ['cat', 'stu', 'item']) $('view-' + k).classList.toggle('hidden', k !== v);
+}
 function renderDash() {
   const a = analyze();
   state.last = a;
@@ -149,86 +157,106 @@ function renderDash() {
 
   const total = a.rows.length, ok = a.rows.filter((r) => r.is_correct).length;
   const weakCats = a.catList.filter((c) => c.acc < th);
+  // 학생별 미도달 유형 수
+  for (const st of a.stuList) st.weak = [...st.cats.values()].filter((c) => pct(c.ok, c.n) < th).length;
   $('kpis').innerHTML = `
-    <div class="kpi"><div class="label">응시 학생</div><div class="value">${a.stuList.length}명</div><div class="sub">응시 ${a.attempts}회</div></div>
-    <div class="kpi"><div class="label">전체 정답률</div><div class="value">${pct(ok, total)}%</div><div class="sub">${ok} / ${total} 문항</div></div>
-    <div class="kpi"><div class="label">보충 필요 유형</div><div class="value">${weakCats.length}개</div><div class="sub">정답률 ${th}% 미만</div></div>
-    <div class="kpi"><div class="label">가장 취약한 유형</div><div class="value" style="font-size:1.25rem;padding:6px 0">${esc(a.catList[0].name)}</div><div class="sub">정답률 ${a.catList[0].acc}%</div></div>`;
+    <div><b>${a.stuList.length}</b><span>응시 학생</span></div>
+    <div><b>${pct(ok, total)}%</b><span>전체 정답률</span></div>
+    <div><b>${weakCats.length}</b><span>기준 미만 유형</span></div>
+    <div><b>${a.stuList.filter((x) => x.weak).length}</b><span>미도달 학생</span></div>`;
 
-  // 유형별 막대
-  $('cat-bars').innerHTML = a.catList.map((c) => `
-    <div class="bar-row">
-      <div class="name" title="${esc(c.name)}">${esc(c.name)}</div>
-      <div class="bar-track">
-        <div class="bar-fill" style="width:${c.acc}%"></div>
-        <div class="bar-thresh" style="left:${th}%"></div>
-        <div class="bar-hit" data-tip="${esc(c.name)}\n정답률 ${c.acc}% (${c.ok} / ${c.n} 응답)${c.secN ? `\n평균 풀이 시간 ${fmtSec(c.sec / c.secN)}` : ''}"></div>
-      </div>
-      <div class="val">${c.acc}% ${c.acc < th ? '<span class="flag">⚠ <span class="flag-text">보충 필요</span></span>' : ''}</div>
-    </div>`).join('') + `
-    <div class="axis"><span></span><div class="ticks"><span>0%</span><span>50%</span><span>100%</span></div><span></span></div>`;
-
-  // 취약 유형 카드
-  const weakCards = a.catList.map((c) => {
-    const who = a.stuList.map((s) => ({ s, sc: s.cats.get(c.name) })).filter((x) => x.sc && pct(x.sc.ok, x.sc.n) < th)
-      .sort((x, y) => pct(x.sc.ok, x.sc.n) - pct(y.sc.ok, y.sc.n));
-    return { c, who };
-  }).filter((x) => x.c.acc < th || x.who.length > 0);
-  $('weak').innerHTML = weakCards.length === 0
-    ? `<p class="muted">모든 학생이 모든 유형에서 ${th}% 이상입니다.</p>`
-    : weakCards.map(({ c, who }) => `
-      <div class="weak-card" ${c.acc >= th ? 'style="border-left-color:#c9cdd2"' : ''}>
-        <div class="card-head" style="margin:0"><h3>${esc(c.name)}</h3>
-          ${c.acc < th ? '<span class="pill bad">⚠ 반 전체 보충</span>' : '<span class="pill">개별 보충</span>'}</div>
-        <div class="muted small">반 정답률 ${c.acc}% · 기준 미만 학생 ${who.length}명</div>
-        <div class="who">${who.map(({ s, sc }) => `${esc(s.name)}<span class="muted">(${pct(sc.ok, sc.n)}%)</span>`).join(', ') || '<span class="muted">-</span>'}</div>
-        <div class="row" style="gap:6px">
-          <button class="primary auto" data-supp="${esc(c.name)}">보충 문제지 만들기</button>
-          <button class="auto" data-copy="${esc(who.map(({ s }) => `${s.no} ${s.name}`).join('\n'))}">명단 복사</button>
+  // 유형별: 누르면 미도달 학생
+  $('cat-list').innerHTML = a.catList.map((c) => {
+    const all = a.stuList.map((st) => ({ st, sc: st.cats.get(c.name) })).filter((x) => x.sc).map((x) => ({ ...x, v: pct(x.sc.ok, x.sc.n) }));
+    const low = all.filter((x) => x.v < th).sort((x, y) => x.v - y.v || x.st.no.localeCompare(y.st.no, 'ko', { numeric: true }));
+    const pass = all.filter((x) => x.v >= th);
+    return `
+    <details class="acc" data-cat="${esc(c.name)}">
+      <summary>
+        <div class="acc-1"><span class="acc-name">${esc(c.name)}</span><span class="acc-val${c.acc < th ? ' bad' : ''}">${c.acc}%</span></div>
+        <div class="acc-2">${mbar(c.acc, th)}<span class="acc-meta">${low.length ? `<b class="bad">미도달 ${low.length}명</b>` : '<span class="good">모두 도달</span>'} / ${all.length}명</span></div>
+      </summary>
+      <div class="acc-body">
+        ${low.length ? `<div class="sub-h">미도달 ${low.length}명 <span class="muted">(정답률 ${th}% 미만)</span></div>
+        <ul class="who-list">${low.map(({ st, sc, v }) => `<li><button class="link who" data-goto-stu="${esc(st.no)}">${esc(st.no)} ${esc(st.name)}</button><span class="who-v bad" title="${sc.ok}/${sc.n}">${v}%</span></li>`).join('')}</ul>`
+        : `<p class="muted small">이 유형은 모든 학생이 기준(${th}%) 이상이에요.</p>`}
+        ${pass.length ? `<p class="muted small pass-line">도달 ${pass.length}명: ${pass.map(({ st }) => esc(st.name)).join(', ')}</p>` : ''}
+        <p class="muted small">${c.ok} / ${c.n} 응답 정답${c.secN ? ` · 평균 풀이 시간 ${fmtSec(c.sec / c.secN)}` : ''}</p>
+        <div class="acc-actions">
+          ${low.length ? `<button class="small-btn" data-copy="${esc(low.map(({ st }) => `${st.no} ${st.name}`).join('\n'))}">미도달 명단 복사</button>` : ''}
+          <button class="small-btn primary" data-supp="${esc(c.name)}">보충 문제지 만들기</button>
         </div>
-      </div>`).join('');
+      </div>
+    </details>`;
+  }).join('');
 
-  // 히트맵
-  const cats = a.catList;
-  $('heat').innerHTML = `<thead><tr><th>학번</th><th>이름</th>${cats.map((c) => `<th class="num">${esc(c.name)}</th>`).join('')}<th class="num">전체</th></tr></thead>
-    <tbody>${a.stuList.map((s) => `<tr class="clickable" data-student="${esc(s.no)}"><td>${esc(s.no)}</td><td>${esc(s.name)}</td>${cats.map((c) => {
-      const sc = s.cats.get(c.name);
-      if (!sc) return '<td class="cell empty">–</td>';
-      const v = pct(sc.ok, sc.n), [, bg, fg] = heatColor(v);
-      return `<td class="cell" style="background:${bg};color:${fg};${v < th ? 'font-weight:700' : ''}" data-tip="${esc(s.name)} · ${esc(c.name)}\n${sc.ok} / ${sc.n} 정답 (${v}%)">${v < th ? '⚠ ' : ''}${v}%</td>`;
-    }).join('')}<td class="num"><strong>${pct(s.ok, s.n)}%</strong></td></tr>`).join('')}</tbody>`;
-  $('heat-legend').innerHTML = `<span>정답률</span><span>0%</span><span class="swatches">${(heatColor(0), RAMP).map(([, bg]) => `<span style="background:${bg}"></span>`).join('')}</span><span>100%</span>
-    <span style="margin-left:12px">⚠ = 기준(${th}%) 미만</span>`;
+  renderStuList();
 
   // 문항별
   const pmap = new Map(state.problems.map((p) => [p.id, p]));
   const itemList = [...a.items.values()].map((it) => ({ ...it, acc: pct(it.ok, it.n), p: pmap.get(it.id) }))
     .filter((it) => it.p).sort((x, y) => x.acc - y.acc);
-  const hasTime = itemList.some((it) => it.secN);
-  $('items').innerHTML = `<thead><tr><th>문제</th><th>유형</th><th class="num">정답률</th><th class="num">응답</th>${hasTime ? '<th class="num">평균 시간</th>' : ''}<th>정답</th><th>가장 많은 오답</th></tr></thead>
-    <tbody>${itemList.map((it) => {
-      const top = [...it.wrong].sort((x, y) => y[1] - x[1])[0];
-      return `<tr><td title="${esc(it.p.body)}">${esc(short(it.p.body))}</td><td>${esc(it.p.category)}</td>
-        <td class="num">${it.acc < th ? '<span class="flag">⚠</span> ' : ''}${it.acc}%</td><td class="num">${it.n}</td>
-        ${hasTime ? `<td class="num">${it.secN ? fmtSec(it.sec / it.secN) : '<span class="muted">-</span>'}</td>` : ''}
-        <td>${esc(answerText(it.p, it.p.answer))}</td>
-        <td>${top ? `${esc(answerText(it.p, top[0]))} <span class="muted">(${top[1]}명)</span>` : '<span class="muted">-</span>'}</td></tr>`;
-    }).join('')}</tbody>`;
+  $('item-list').innerHTML = itemList.map((it) => {
+    const tops = [...it.wrong].sort((x, y) => y[1] - x[1]).slice(0, 3);
+    return `
+    <details class="acc">
+      <summary>
+        <div class="acc-1"><span class="acc-name item-name">${it.p.label ? `<b>${esc(it.p.label)}</b> ` : ''}${esc(short(it.p.body, 40))}</span><span class="acc-val${it.acc < th ? ' bad' : ''}">${it.acc}%</span></div>
+        <div class="acc-2">${mbar(it.acc, th)}<span class="acc-meta">${esc(it.p.category)} · ${it.n}명</span></div>
+      </summary>
+      <div class="acc-body">
+        <p class="item-body">${esc(it.p.body)}</p>
+        <p class="small">정답 <b>${esc(answerText(it.p, it.p.answer))}</b>${it.secN ? ` · 평균 ${fmtSec(it.sec / it.secN)}` : ''}</p>
+        <p class="small">많이 쓴 오답: ${tops.length ? tops.map(([g, n]) => `${esc(answerText(it.p, g) || '(빈칸)')} <span class="muted">${n}명</span>`).join(' · ') : '<span class="muted">없음</span>'}</p>
+      </div>
+    </details>`;
+  }).join('');
+}
+
+// 학생별: 누르면 유형별 정답률
+function renderStuList() {
+  const a = state.last, th = threshold();
+  if (!a) return;
+  const q = $('stu-q').value.trim(), sort = $('stu-sort').value;
+  let list = a.stuList.filter((st) => !q || st.no.includes(q) || st.name.includes(q));
+  if (sort === 'low') list = [...list].sort((x, y) => pct(x.ok, x.n) - pct(y.ok, y.n));
+  if (sort === 'weak') list = [...list].sort((x, y) => y.weak - x.weak || pct(x.ok, x.n) - pct(y.ok, y.n));
+  const order = new Map(a.catList.map((c, i) => [c.name, i]));
+  $('stu-acc').innerHTML = list.map((st) => {
+    const v = pct(st.ok, st.n);
+    const cats = [...st.cats].map(([name, c]) => ({ name, ...c, v: pct(c.ok, c.n) })).sort((x, y) => x.v - y.v || order.get(x.name) - order.get(y.name));
+    return `
+    <details class="acc" data-stu="${esc(st.no)}">
+      <summary>
+        <div class="acc-1"><span class="acc-name"><b>${esc(st.no)}</b> ${esc(st.name)}</span><span class="acc-val${v < th ? ' bad' : ''}">${v}%</span></div>
+        <div class="acc-2">${mbar(v, th)}<span class="acc-meta">${st.weak ? `<b class="bad">미도달 ${st.weak}개 유형</b>` : '<span class="good">모든 유형 도달</span>'}</span></div>
+      </summary>
+      <div class="acc-body">
+        <ul class="cat-rows">${cats.map((c) => `<li><span class="cr-name">${esc(c.name)}</span>${mbar(c.v, th)}<span class="cr-v${c.v < th ? ' bad' : ''}">${c.v}%</span><span class="muted small cr-n">${c.ok}/${c.n}</span></li>`).join('')}</ul>
+        <div class="acc-actions"><button class="small-btn" data-detail="${esc(st.no)}">틀린 문제 · 응시 기록</button></div>
+      </div>
+    </details>`;
+  }).join('') || '<p class="muted">찾는 학생이 없어요.</p>';
 }
 
 for (const id of ['f-set', 'f-class', 'f-latest', 'f-th']) $(id).addEventListener(id === 'f-th' ? 'input' : 'change', renderDash);
 $('btn-refresh').addEventListener('click', async () => { try { await loadAll(); fillFilters(); renderDash(); toast('새로고침했습니다'); } catch (e) { fail(e); } });
-
-$('weak').addEventListener('click', async (e) => {
+$('dash-seg').addEventListener('click', (e) => { const b = e.target.closest('[data-view]'); if (b) setDashView(b.dataset.view); });
+$('stu-q').addEventListener('input', renderStuList);
+$('stu-sort').addEventListener('change', renderStuList);
+$('dash-body').addEventListener('click', async (e) => {
   const sup = e.target.closest('[data-supp]');
-  if (sup) openSetDialog(null, sup.dataset.supp);
+  if (sup) { openSetDialog(null, sup.dataset.supp); return; }
   const cp = e.target.closest('[data-copy]');
-  if (cp) { try { await navigator.clipboard.writeText(cp.dataset.copy); toast('명단을 복사했습니다'); } catch { prompt('명단', cp.dataset.copy); } }
-});
-
-$('heat').addEventListener('click', (e) => {
-  const tr = e.target.closest('tr[data-student]');
-  if (tr) openStudent(tr.dataset.student);
+  if (cp) { try { await navigator.clipboard.writeText(cp.dataset.copy); toast('명단을 복사했습니다'); } catch { prompt('명단', cp.dataset.copy); } return; }
+  const d = e.target.closest('[data-detail]');
+  if (d) { openStudent(d.dataset.detail); return; }
+  const g = e.target.closest('[data-goto-stu]');
+  if (g) {
+    $('stu-q').value = ''; renderStuList(); setDashView('stu');
+    const el = document.querySelector(`#stu-acc details[data-stu="${CSS.escape(g.dataset.gotoStu)}"]`);
+    if (el) { el.open = true; el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  }
 });
 
 function openStudent(no) {

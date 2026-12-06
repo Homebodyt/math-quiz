@@ -201,3 +201,6 @@ details.wrong-group[open] > summary::before { content: '▾'; }
 .intro-list { padding-left: 1.2em; margin: 0 0 16px; }
 .intro-list li { margin-bottom: 4px; }
 .mode-pill { margin-left: 6px; }
+.timed-stop { text-align: center; margin: 12px 0 0; }
+.revisit-note { background: #fff4e5; color: #8a4b00; border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; font-size: 0.9rem; }
+.timed-actions { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; }

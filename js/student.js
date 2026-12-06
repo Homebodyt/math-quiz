@@ -210,54 +210,92 @@ function startTimedIntro() {
 }
 $('btn-timed-cancel').addEventListener('click', showSets);
 $('btn-timed-start').addEventListener('click', () => {
-  current.idx = 0;
-  current.times = {};
+  // queue: 앞으로 풀 문제 순서(문제 번호 0부터). 패스하면 맨 뒤로 보낸다.
+  current.queue = current.problems.map((_, i) => i);
+  current.passed = new Set();   // 한 번이라도 패스한 문제
+  current.times = {};           // 문제별 누적 시간(초)
   $('timed-intro').classList.add('hidden');
   $('timed-box').classList.remove('hidden');
   showTimedProblem();
 });
+const fmtClock = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+function timedBlank(p) { return String(current.answers[p.id] ?? '').trim() === ''; }
 function showTimedProblem() {
-  const i = current.idx, p = current.problems[i], last = i === current.problems.length - 1;
-  $('timed-progress').textContent = `${i + 1} / ${current.problems.length}`;
+  const i = current.queue[0], p = current.problems[i], total = current.problems.length;
+  const doneCnt = total - current.queue.length;
+  const waiting = current.queue.filter((k) => current.passed.has(current.problems[k].id)).length;
+  const revisit = current.passed.has(p.id);
+  const before = current.times[p.id] || 0;   // 패스 전에 쓴 시간
+  const saved = current.answers[p.id];
+  $('timed-progress').textContent = `완료 ${doneCnt} / ${total}` + (waiting ? ` · 패스 ${waiting}` : '');
   $('timed-problem').innerHTML = `
     <div class="problem" data-pid="${esc(p.id)}" style="border-top:none">
+      ${revisit ? `<div class="revisit-note">↩ 패스했던 문제예요. 앞에서 쓴 시간 ${fmtClock(before)}에 이어서 잽니다.</div>` : ''}
       <div><span class="qno">${i + 1}.</span><span class="pill">${p.kind === 'choice' ? '객관식' : '단답형'}</span></div>
       <div class="body">${esc(p.body)}</div>
       ${imgHtml(p.image_url)}
       ${p.kind === 'choice'
         ? `<div class="choices">${(p.choices || []).map((c, k) => `
-            <button type="button" class="choice" aria-pressed="false" data-val="${k + 1}">
+            <button type="button" class="choice" aria-pressed="${String(saved) === String(k + 1)}" data-val="${k + 1}">
               <span class="mark">${CHOICE_MARKS[k]}</span><span>${esc(c)}</span></button>`).join('')}</div>`
-        : `<input type="text" class="short-input" inputmode="text" maxlength="50" placeholder="답 입력" aria-label="${i + 1}번 답">`}
+        : `<input type="text" class="short-input" inputmode="text" maxlength="50" placeholder="답 입력" aria-label="${i + 1}번 답" value="${esc(saved ?? '')}">`}
     </div>`;
+  const last = current.queue.length === 1;
   $('btn-timed-next').textContent = last ? '제출하기' : '다음 문제 →';
   $('btn-timed-next').disabled = false;
+  // 남은 문제가 이것 하나면 패스할 곳이 없음
+  $('btn-timed-pass').classList.toggle('hidden', last);
+  $('btn-timed-pass').disabled = false;
+  // 남은 문제가 모두 패스했던 문제(두 바퀴째)면 '그만 풀고 제출' 보이기
+  const allPassed = current.queue.every((k) => current.passed.has(current.problems[k].id));
+  $('btn-timed-stop').classList.toggle('hidden', !(allPassed && !last));
   current.startAt = performance.now();
   clearInterval(clockTimer);
   const tick = () => {
-    const sec = Math.floor((performance.now() - current.startAt) / 1000);
-    $('timed-clock').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+    $('timed-clock').textContent = fmtClock(before + Math.floor((performance.now() - current.startAt) / 1000));
   };
   tick();
   clockTimer = setInterval(tick, 250);
   window.scrollTo(0, 0);
 }
+// 지금 문제에 쓴 시간을 누적
+function addTime(p) {
+  current.times[p.id] = (current.times[p.id] || 0) + Math.round((performance.now() - current.startAt) / 1000);
+}
+$('btn-timed-pass').addEventListener('click', () => {
+  const p = current.problems[current.queue[0]];
+  addTime(p);
+  current.passed.add(p.id);
+  current.queue.push(current.queue.shift());
+  showTimedProblem();
+});
 $('btn-timed-next').addEventListener('click', async () => {
-  const p = current.problems[current.idx], last = current.idx === current.problems.length - 1;
-  if (current.times[p.id] == null) {
-    const blank = String(current.answers[p.id] ?? '').trim() === '';
-    if (blank && !confirm('답을 입력하지 않았습니다. 이대로 넘어갈까요?\n(앞 문제로 다시 돌아올 수 없습니다)')) return;
-    current.times[p.id] = Math.round((performance.now() - current.startAt) / 1000);
-  }
-  if (!last) { current.idx++; showTimedProblem(); return; }
+  const p = current.problems[current.queue[0]], last = current.queue.length === 1;
+  if (timedBlank(p) && !confirm(last
+    ? '답을 입력하지 않았습니다. 이대로 제출할까요? (틀린 것으로 처리됩니다)'
+    : '답을 입력하지 않았습니다. 이대로 넘어갈까요?\n(틀린 것으로 처리되고 다시 돌아올 수 없습니다. 나중에 풀려면 ‘패스’를 누르세요)')) return;
+  if (last && !timedBlank(p) && !confirm('제출하면 수정할 수 없습니다. 제출할까요?')) return;
+  addTime(p);
+  current.queue.shift();
+  if (!last) { showTimedProblem(); return; }
+  await finishTimed();
+});
+$('btn-timed-stop').addEventListener('click', async () => {
+  const n = current.queue.length;
+  if (!confirm(`패스한 ${n}문항이 남았습니다. 그만 풀고 제출할까요?\n(남은 문제에 입력해 둔 답은 그대로 채점되고, 빈칸은 틀린 것으로 처리됩니다)`)) return;
+  addTime(current.problems[current.queue[0]]);
+  current.queue = [];
+  await finishTimed();
+});
+async function finishTimed() {
   clearInterval(clockTimer);
-  $('btn-timed-next').disabled = true;
+  for (const id of ['btn-timed-next', 'btn-timed-pass', 'btn-timed-stop']) $(id).disabled = true;
   $('timed-error').textContent = '';
-  // 마지막 문제의 답은 이미 확정 → 화면을 잠가 고치지 못하게
+  // 답이 확정됐으니 화면을 잠가 고치지 못하게
   $('timed-problem').querySelectorAll('button, input').forEach((el) => { el.disabled = true; });
   await submitNow($('timed-error'));
-  $('btn-timed-next').disabled = false;
-});
+  for (const id of ['btn-timed-next', 'btn-timed-pass', 'btn-timed-stop']) $(id).disabled = false;
+}
 // 풀이 중에 창을 닫으려 하면 경고
 window.addEventListener('beforeunload', (e) => {
   const busy = current && !current.done && (!$('view-solve').classList.contains('hidden') || !$('timed-box').classList.contains('hidden'));

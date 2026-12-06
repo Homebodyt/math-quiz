@@ -27,7 +27,7 @@
 ## 데이터베이스 (Supabase)
 - 테이블: `teachers`(교사 이메일 허용 목록), `students`(학번·이름·비밀번호 해시·잠금), `problems`, `problem_sets`, `set_items`, `attempts`, `responses`
 - 뷰: `response_view` (교사 분석용, security_invoker, 맨 끝 열 `seconds`)
-- 문제지 풀이 방식 `problem_sets.mode`: `all`(전체 보기) · `timed`(시간 재며 한 문제씩, 앞으로만, 문항별 시간 `responses.seconds` 기록, 최대 3600초) · `sheet`(번호와 답 칸만)
+- 문제지 풀이 방식 `problem_sets.mode`: `all`(전체 보기) · `timed`(시간 재며 한 문제씩, 패스 가능, 문항별 시간 `responses.seconds` 기록, 최대 3600초) · `sheet`(번호와 답 칸만)
 - 그림: Storage 버킷 `problem-images` (공개 읽기, 교사만 업로드·수정·삭제)
 - **학생(anon)은 테이블에 직접 접근 불가.** `get_open_sets`, `get_set_problems`, `check_student`, `submit_attempt`, `get_my_record` 함수만 호출한다.
   학생용 함수는 실패를 예외 대신 `{"error": "..."}`로 돌려준다(비밀번호 실패 횟수를 저장하려고). `js/api.js`의 `unwrap()`이 이를 오류로 바꾼다.
@@ -58,7 +58,7 @@
 - 학생 '내 기록'은 문제지별 최근 응시 기준, 보충 기준은 config의 DEFAULT_THRESHOLD
 - 학번 5자리(예: 10203)면 반을 자동으로 구분한다
 - 기본 보충 기준 정답률: 60%
-- 시간 재며 풀기: 시간 제한 없음, 이전 문제로 못 돌아감, 빈칸으로 넘기면 확인 창. 교사 대시보드에 유형별·문항별 평균 풀이 시간 표시
+- 시간 재며 풀기: 시간 제한 없음. '다음'을 누른 문제는 끝(돌아갈 수 없음, 빈칸이면 확인 창). '패스'하면 맨 뒤로 가서 한 바퀴 돈 뒤 다시 나오고, 시간은 앞서 쓴 시간에 이어서 누적. 남은 문제가 모두 패스한 것이면 '그만 풀고 제출' 가능. 교사 대시보드에 유형별·문항별 평균 풀이 시간 표시
 - 홈 화면 앱 아이콘: 교사용(파랑 막대그래프), 학생용(초록 √x)
 - 처음 넣었던 고1 예시 문제·문제지는 사용자가 지웠다. 실제 DB에는 옮긴 학습지 문제만 있다
 

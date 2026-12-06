@@ -78,7 +78,9 @@
           <p><strong>⏱ 문제마다 풀이 시간을 잽니다.</strong></p>
           <ul class="intro-list">
             <li>문제가 한 개씩 나옵니다.</li>
-            <li><strong>‘다음’을 누르면 앞 문제로 돌아갈 수 없습니다.</strong> 답을 확인하고 넘어가세요.</li>
+            <li><strong>‘다음’을 누르면 그 문제는 끝</strong>이고 다시 돌아올 수 없습니다.</li>
+            <li>어려운 문제는 <strong>‘패스’</strong>하세요. 한 바퀴를 다 돌면 패스한 문제가 다시 나옵니다.</li>
+            <li>패스했던 문제를 다시 풀면 <strong>앞에서 쓴 시간에 이어서</strong> 잽니다.</li>
             <li>시간 제한은 없어요. 침착하게 풀고 답을 입력하세요.</li>
             <li>풀다가 이 화면을 닫거나 새로고침하면 처음부터 다시 풀어야 합니다.</li>
           </ul>
@@ -91,7 +93,11 @@
         <div id="timed-box" class="hidden">
           <div class="stopwatch" aria-live="off">⏱ <span id="timed-clock">0:00</span></div>
           <div id="timed-problem"></div>
-          <div class="row"><span></span><button id="btn-timed-next" class="primary auto" type="button">다음 문제 →</button></div>
+          <div class="timed-actions">
+            <button id="btn-timed-pass" class="auto" type="button">패스 ↷</button>
+            <button id="btn-timed-next" class="primary auto" type="button">다음 문제 →</button>
+          </div>
+          <p class="timed-stop"><button id="btn-timed-stop" class="link hidden" type="button">패스한 문제는 그만 풀고 제출하기</button></p>
         </div>
         <div id="timed-error" class="error"></div>
       </div>

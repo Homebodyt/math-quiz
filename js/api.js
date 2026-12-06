@@ -2,6 +2,7 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 import { answersMatch } from './grade.js';
 import { makeDemoData } from './demo-data.js';
+import { blobToDataUrl } from './image.js';
 
 export const isDemo = !SUPABASE_URL || !SUPABASE_ANON_KEY;
 
@@ -39,12 +40,19 @@ const supabaseApi = {
   },
   async saveProblem(p) {
     const c = await client();
-    const row = { category: p.category, kind: p.kind, body: p.body, choices: p.choices, answer: p.answer, explanation: p.explanation };
+    const row = { category: p.category, kind: p.kind, body: p.body, choices: p.choices, answer: p.answer, explanation: p.explanation, image_url: p.image_url || null };
     if (p.id) return ok(await c.from('problems').update(row).eq('id', p.id).select().single());
     return ok(await c.from('problems').insert(row).select().single());
   },
   async insertProblems(rows) { return ok(await (await client()).from('problems').insert(rows).select()); },
   async deleteProblem(id) { ok(await (await client()).from('problems').delete().eq('id', id)); },
+  async uploadImage(blob) {
+    const c = await client();
+    const ext = blob.type === 'image/webp' ? 'webp' : blob.type === 'image/png' ? 'png' : 'jpg';
+    const path = `${new Date().toISOString().slice(0, 7)}/${crypto.randomUUID()}.${ext}`;
+    ok(await c.storage.from('problem-images').upload(path, blob, { contentType: blob.type, cacheControl: '31536000' }));
+    return c.storage.from('problem-images').getPublicUrl(path).data.publicUrl;
+  },
   // 문제지
   async listSets() {
     const rows = ok(await (await client()).from('problem_sets').select('*, set_items(problem_id, position)').order('created_at', { ascending: false }));
@@ -96,7 +104,7 @@ const demoApi = {
     if (!s) throw new Error('지금은 풀 수 없는 문제지입니다.');
     return delay(s.problem_ids.map((pid, i) => {
       const p = db.problems.find((x) => x.id === pid);
-      return { id: p.id, position: i + 1, category: p.category, kind: p.kind, body: p.body, choices: p.choices };
+      return { id: p.id, position: i + 1, category: p.category, kind: p.kind, body: p.body, choices: p.choices, image_url: p.image_url || null };
     }));
   },
   async submitAttempt(setId, no, name, answers) {
@@ -110,7 +118,7 @@ const demoApi = {
       const given = String(answers[pid] ?? '');
       const is_correct = answersMatch(given, p.answer);
       db.responses.push({ id: db.responses.length + 1, attempt_id: attempt.id, problem_id: pid, given, is_correct });
-      return { problem_id: pid, category: p.category, kind: p.kind, body: p.body, choices: p.choices, given, answer: p.answer, explanation: p.explanation, is_correct };
+      return { problem_id: pid, category: p.category, kind: p.kind, body: p.body, choices: p.choices, image_url: p.image_url || null, given, answer: p.answer, explanation: p.explanation, is_correct };
     });
     attempt.score = results.filter((r) => r.is_correct).length;
     attempt.total = results.length;
@@ -128,7 +136,7 @@ const demoApi = {
   },
   async saveProblem(p) {
     const db = load();
-    const row = { category: p.category, kind: p.kind, body: p.body, choices: p.choices, answer: p.answer, explanation: p.explanation };
+    const row = { category: p.category, kind: p.kind, body: p.body, choices: p.choices, answer: p.answer, explanation: p.explanation, image_url: p.image_url || null };
     let out;
     if (p.id) { out = Object.assign(db.problems.find((x) => x.id === p.id), row); } else { out = { id: uid(), created_at: new Date().toISOString(), ...row }; db.problems.push(out); }
     save(db);
@@ -149,6 +157,7 @@ const demoApi = {
     db.responses = db.responses.filter((r) => r.problem_id !== id);
     save(db);
   },
+  async uploadImage(blob) { return blobToDataUrl(blob); }, // 데모: 브라우저에 저장
   async listSets() {
     const db = load();
     return delay([...db.sets].sort((a, b) => b.created_at.localeCompare(a.created_at)).map((s) => ({ ...s, problem_ids: [...s.problem_ids] })));

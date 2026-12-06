@@ -1,5 +1,6 @@
 import { api, isDemo } from './api.js';
-import { esc, CHOICE_MARKS } from './grade.js';
+import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
+import { resizeImage } from './image.js';
 import { DEFAULT_THRESHOLD } from './config.js';
 
 const $ = (id) => document.getElementById(id);
@@ -256,6 +257,7 @@ function renderBank() {
     <li class="problem-li"><div class="grow">
       <div class="meta"><span class="pill blue">${esc(p.category)}</span><span class="pill">${p.kind === 'choice' ? '객관식' : '단답형'}</span></div>
       <div class="body">${esc(p.body)}</div>
+      ${imgHtml(p.image_url, 'thumb')}
       ${p.kind === 'choice' ? `<div class="small muted">${(p.choices || []).map((c, i) => `${CHOICE_MARKS[i]} ${esc(c)}`).join('&nbsp;&nbsp; ')}</div>` : ''}
       <div class="small">정답: <strong>${esc(answerText(p, p.answer))}</strong></div></div>
       <button data-edit="${esc(p.id)}">수정</button><button class="danger" data-del="${esc(p.id)}">삭제</button></li>`).join('')
@@ -291,6 +293,9 @@ function openProblemDialog(p) {
   $('p-answer-short').value = p?.kind === 'short' ? p.answer : '';
   $('p-exp').value = p?.explanation || '';
   $('p-error').textContent = '';
+  imgState = { url: p?.image_url || null, blob: null };
+  $('p-img-file').value = '';
+  showImgPreview();
   syncKind();
   $('dlg-problem').showModal();
 }
@@ -307,8 +312,35 @@ $('form-problem').addEventListener('submit', async (e) => {
   };
   if (kind === 'choice' && choices.some((c) => !c)) { $('p-error').textContent = '보기 5개를 모두 입력하세요.'; return; }
   if (!p.answer) { $('p-error').textContent = '정답을 입력하세요.'; return; }
-  try { await api.saveProblem(p); await loadAll(); $('dlg-problem').close(); renderBank(); toast('저장했습니다'); } catch (err) { $('p-error').textContent = err.message; }
+  const btn = e.submitter || $('form-problem').querySelector('button[type=submit]');
+  btn.disabled = true;
+  try {
+    if (imgState.blob) { $('p-error').textContent = '그림 올리는 중…'; p.image_url = await api.uploadImage(imgState.blob); } else p.image_url = imgState.url;
+    $('p-error').textContent = '';
+    await api.saveProblem(p); await loadAll(); $('dlg-problem').close(); renderBank(); toast('저장했습니다'); } catch (err) { $('p-error').textContent = err.message; } finally { btn.disabled = false; }
 });
+
+// 문제 그림 선택 / 미리보기 / 빼기
+let imgState = { url: null, blob: null };
+let previewUrl = null;
+function showImgPreview() {
+  if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = null; }
+  const src = imgState.blob ? (previewUrl = URL.createObjectURL(imgState.blob)) : imgState.url;
+  $('p-img-preview').classList.toggle('hidden', !src);
+  if (src) $('p-img-preview').src = src; else $('p-img-preview').removeAttribute('src');
+  $('p-img-remove').classList.toggle('hidden', !src);
+}
+$('p-img-file').addEventListener('change', async () => {
+  const f = $('p-img-file').files[0];
+  if (!f) return;
+  try {
+    $('p-error').textContent = '그림 준비 중…';
+    imgState = { url: null, blob: await resizeImage(f) };
+    $('p-error').textContent = '';
+    showImgPreview();
+  } catch { $('p-error').textContent = '그림을 읽을 수 없습니다. 다른 사진으로 시도해 주세요.'; }
+});
+$('p-img-remove').addEventListener('click', () => { imgState = { url: null, blob: null }; $('p-img-file').value = ''; showImgPreview(); });
 
 // 여러 문제 붙여넣기
 let bulkRows = [];
@@ -321,13 +353,14 @@ function parseBulk(text) {
     const kindRaw = c[1] || '';
     const kind = /객관|choice/i.test(kindRaw) ? 'choice' : /단답|주관|short/i.test(kindRaw) ? 'short' : null;
     const choices = c.slice(3, 8);
-    const row = { category: c[0], kind, body: c[2], choices: kind === 'choice' ? choices : null, answer: c[8] || '', explanation: c[9] || null };
+    const row = { category: c[0], kind, body: c[2], choices: kind === 'choice' ? choices : null, answer: c[8] || '', explanation: c[9] || null, image_url: c[10] || null };
     let err = '';
     if (!row.category || !row.body) err = '유형/문제가 비어 있음';
     else if (!kind) err = '형식은 객관식 또는 단답형';
     else if (!row.answer) err = '정답이 비어 있음';
     else if (kind === 'choice' && choices.filter(Boolean).length !== 5) err = '객관식 보기 5개 필요';
     else if (kind === 'choice' && !/^[1-5]$/.test(row.answer)) err = '객관식 정답은 1~5';
+    else if (row.image_url && !/^https?:\/\//i.test(row.image_url)) err = '그림 주소는 http(s):// 로 시작해야 함';
     if (err) errors.push(`${idx + 1}번째 줄: ${err}`); else rows.push(row);
   });
   return { rows, errors };

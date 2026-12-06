@@ -1,5 +1,5 @@
 import { api, isDemo } from './api.js';
-import { esc, CHOICE_MARKS } from './grade.js';
+import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 
 const $ = (id) => document.getElementById(id);
 const STUDENT_KEY = 'math-quiz-student';
@@ -48,6 +48,7 @@ function renderSolve() {
     <div class="problem" data-pid="${esc(p.id)}">
       <div><span class="qno">${i + 1}.</span><span class="pill">${p.kind === 'choice' ? '객관식' : '단답형'}</span></div>
       <div class="body">${esc(p.body)}</div>
+      ${imgHtml(p.image_url)}
       ${p.kind === 'choice'
         ? `<div class="choices">${(p.choices || []).map((c, k) => `
             <button type="button" class="choice" aria-pressed="false" data-val="${k + 1}">
@@ -126,6 +127,7 @@ function renderResult(res) {
         ${r.is_correct ? '<span class="pill good">✓ 정답</span>' : '<span class="pill bad">✗ 오답</span>'}
         <span class="pill">${esc(r.category)}</span></div>
       <div class="body" style="white-space:pre-wrap;margin-top:6px">${esc(r.body)}</div>
+      ${imgHtml(r.image_url)}
       <div class="ans">내 답: ${fmtAnswer(r, r.given)}${r.is_correct ? '' : ` &nbsp;·&nbsp; 정답: <strong>${fmtAnswer(r, r.answer)}</strong>`}</div>
       ${r.explanation ? `<div class="exp">해설: ${esc(r.explanation)}</div>` : ''}
     </div>`).join('');

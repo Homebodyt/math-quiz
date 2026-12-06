@@ -204,3 +204,5 @@ grant select on public.response_view to authenticated;
 
 -- ---------- 교사 이메일 등록 (본인 이메일로 바꾸세요) ----------
 -- insert into public.teachers (email) values ('teacher@school.example') on conflict do nothing;
+
+-- ※ 이 파일 다음에 supabase/migrations/002_problem_images.sql 도 실행하세요 (문제 그림 기능).

@@ -122,6 +122,17 @@
         </div>
         <datalist id="cat-options"></datalist>
         <label class="field"><span>문제</span><textarea id="p-body" required rows="4" placeholder="x² − 5x + 6 = 0 의 두 근의 합은?"></textarea></label>
+        <div class="field">
+          <span class="muted small">그림 (선택 · 그래프, 도형 등)</span>
+          <div class="img-edit">
+            <img id="p-img-preview" class="prob-img hidden" alt="문제 그림 미리보기">
+            <div class="row" style="gap:6px">
+              <label class="btn auto" for="p-img-file">📷 그림 선택</label>
+              <input id="p-img-file" type="file" accept="image/*" class="visually-hidden">
+              <button type="button" id="p-img-remove" class="danger auto hidden">그림 빼기</button>
+            </div>
+          </div>
+        </div>
         <div id="p-choice-box">
           <span class="muted small">보기</span>
           <div class="choice-inputs" id="p-choices"></div>
@@ -146,7 +157,7 @@
       <div class="dlg-body">
         <h2>여러 문제 붙여넣기</h2>
         <p class="small muted">엑셀/구글 시트에서 아래 순서의 열을 복사해 붙여넣으세요 (첫 줄 제목은 있어도 됩니다).<br>
-          <strong>유형 · 형식(객관식/단답형) · 문제 · 보기1 · 보기2 · 보기3 · 보기4 · 보기5 · 정답 · 해설</strong><br>
+          <strong>유형 · 형식(객관식/단답형) · 문제 · 보기1 · 보기2 · 보기3 · 보기4 · 보기5 · 정답 · 해설 · 그림 주소(선택)</strong><br>
           단답형은 보기 칸을 비워 두세요. 객관식 정답은 1~5 번호로 적습니다.</p>
         <textarea id="bulk-text" rows="10" placeholder="이차방정식	단답형	x² − 4x + 3 = 0 의 두 근의 합은?						4	근과 계수의 관계"></textarea>
         <div id="bulk-preview" class="small muted" style="margin-top:8px"></div>

@@ -16,6 +16,12 @@ export function answersMatch(given, correct) {
     return isNum(g) && isNum(c) && Number(g) === Number(c);
   });
 }
+// 문제 그림: http(s) 주소나 데모용 data:image 만 허용
+export function imgHtml(url, cls = 'prob-img') {
+  if (!url || !/^(https?:\/\/|data:image\/)/i.test(url)) return '';
+  const u = esc(url);
+  return `<a class="img-link" href="${u}" target="_blank" rel="noopener"><img class="${cls}" src="${u}" alt="문제 그림" loading="lazy"></a>`;
+}
 export const CHOICE_MARKS = ['①', '②', '③', '④', '⑤'];
 export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));

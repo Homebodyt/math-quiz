@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>수학 문제 풀기</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=45">
+  <link rel="stylesheet" href="css/style.css?v=46">
   <link rel="manifest" href="manifest-student.webmanifest">
   <link rel="icon" href="icons/student-192.png">
   <link rel="apple-touch-icon" href="icons/student-192.png">
@@ -61,6 +61,7 @@
         <label class="sel-box"><span>상태</span><select id="f-done" aria-label="완료 여부">
           <option value="all">전체</option><option value="todo">미완료</option><option value="done">완료</option></select></label>
       </div>
+      <div id="kind-chips" class="kind-chips hidden" role="tablist" aria-label="문제지 종류"></div>
       <div id="subject-hint" class="subject-hint"></div>
       <ul id="set-list" class="list"></ul>
       <p id="set-empty" class="muted hidden">지금 풀 수 있는 문제지가 없습니다.</p>
@@ -162,6 +163,6 @@
     <div id="global-error" class="error"></div>
   </main>
 
-  <script type="module" src="js/student.js?v=17"></script>
+  <script type="module" src="js/student.js?v=18"></script>
 </body>
 </html>

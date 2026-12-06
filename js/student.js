@@ -151,6 +151,10 @@ async function showSets() {
   } catch (e) { $('set-list').innerHTML = ''; fail(e); }
 }
 const subjOf = (s) => s.subject || '확률과 통계';
+// 문제지 종류: 제목에 '차시' → 학습지, '보충' → 보충, 나머지 → 실전 점검
+const KINDS = ['학습지', '실전 점검', '보충'];
+const kindOf = (s) => /차시/.test(s.title) ? '학습지' : /보충/.test(s.title) ? '보충' : '실전 점검';
+let kindFilter = 'all';
 function renderSetList() {
   const { sets, done } = setCache;
   const saved = localStorage.getItem(SUBJECT_KEY);
@@ -163,7 +167,14 @@ function renderSetList() {
   $('subject-hint').innerHTML = saved ? ''
     : `<span class="subject-first">‘과목’ 상자를 눌러 내 과목을 골라 주세요. 다음부터 그 과목 문제지만 먼저 보여요.</span>`;
   const bySubject = sets.filter((s) => sel === 'all' || subjOf(s) === sel);
-  const list = bySubject.filter((s) => doneFilter === 'all' || (doneFilter === 'done') === done.has(s.id));
+  // 종류 탭: 두 종류 이상 있을 때만
+  const kinds = KINDS.filter((k) => bySubject.some((s) => kindOf(s) === k));
+  if (!kinds.includes(kindFilter)) kindFilter = 'all';
+  $('kind-chips').classList.toggle('hidden', kinds.length < 2);
+  $('kind-chips').innerHTML = kinds.length < 2 ? '' : ['all', ...kinds].map((k) =>
+    `<button type="button" role="tab" data-kind="${esc(k)}" aria-selected="${k === kindFilter}">${k === 'all' ? '전체' : esc(k)} <span class="kc-n">${bySubject.filter((s) => k === 'all' || kindOf(s) === k).length}</span></button>`).join('');
+  const byKind = bySubject.filter((s) => kindFilter === 'all' || kindOf(s) === kindFilter);
+  const list = byKind.filter((s) => doneFilter === 'all' || (doneFilter === 'done') === done.has(s.id));
   $('set-empty').textContent = sets.length === 0 ? '지금 풀 수 있는 문제지가 없습니다.'
     : bySubject.length === 0 ? `‘${sel}’ 과목에 공개된 문제지가 아직 없어요. 과목을 ‘전체’로 바꾸면 다른 과목도 볼 수 있어요.`
     : doneFilter === 'done' ? '아직 완료한 문제지가 없어요.' : '남은 문제지가 없어요. 모두 완료했어요!';
@@ -189,6 +200,7 @@ $('f-subject').addEventListener('change', (ev) => {
   renderSetList();
 });
 $('f-done').addEventListener('change', (ev) => { doneFilter = ev.target.value; renderSetList(); });
+$('kind-chips').addEventListener('click', (ev) => { const b = ev.target.closest('[data-kind]'); if (b) { kindFilter = b.dataset.kind; renderSetList(); } });
 
 $('set-list').addEventListener('click', async (ev) => {
   const b = ev.target.closest('button[data-set]');

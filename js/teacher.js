@@ -71,7 +71,7 @@ async function loadAll() {
 
 // ---------------- 분석 ----------------
 function analyze() {
-  const setId = $('f-set').value, cls = $('f-class').value, latestOnly = $('f-latest').value === 'latest';
+  const setId = 'all', cls = $('f-class').value, latestOnly = $('f-latest').value === 'latest';
   let rows = state.responses.filter((r) => (setId === 'all' || r.set_id === setId) && (cls === 'all' || classOf(r.student_no) === cls));
   if (latestOnly) {
     const latest = new Map();
@@ -130,11 +130,9 @@ function heatColor(v) {
 }
 
 function fillFilters() {
-  const keepSet = $('f-set').value, keepCls = $('f-class').value;
-  $('f-set').innerHTML = '<option value="all">전체 문제지</option>' + state.sets.map((s) => `<option value="${esc(s.id)}">${esc(s.title)}</option>`).join('');
+  const keepCls = $('f-class').value;
   const classes = [...new Set(state.responses.map((r) => classOf(r.student_no)))].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
   $('f-class').innerHTML = '<option value="all">전체</option>' + classes.map((c) => `<option>${esc(c)}</option>`).join('');
-  if ([...$('f-set').options].some((o) => o.value === keepSet)) $('f-set').value = keepSet;
   if ([...$('f-class').options].some((o) => o.value === keepCls)) $('f-class').value = keepCls;
 }
 
@@ -243,7 +241,7 @@ function renderStuList() {
   }).join('') || '<p class="muted">찾는 학생이 없어요.</p>';
 }
 
-for (const id of ['f-set', 'f-class', 'f-latest', 'f-th']) $(id).addEventListener(id === 'f-th' ? 'input' : 'change', renderDash);
+for (const id of ['f-class', 'f-latest', 'f-th']) $(id).addEventListener(id === 'f-th' ? 'input' : 'change', renderDash);
 $('btn-refresh').addEventListener('click', async () => { try { await loadAll(); fillFilters(); renderDash(); toast('새로고침했습니다'); } catch (e) { fail(e); } });
 $('dash-seg').addEventListener('click', (e) => { const b = e.target.closest('[data-view]'); if (b) setDashView(b.dataset.view); });
 $('stu-q').addEventListener('input', renderStuList);

@@ -1,0 +1,15 @@
+{
+  "id": "./teacher.html",
+  "name": "수학 정답률 (교사용)",
+  "short_name": "정답률 교사",
+  "start_url": "./teacher.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f7f9",
+  "theme_color": "#2370cd",
+  "lang": "ko",
+  "icons": [
+    { "src": "icons/teacher-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/teacher-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

@@ -1,0 +1,460 @@
+import { api, isDemo } from './api.js';
+import { esc, CHOICE_MARKS } from './grade.js';
+import { DEFAULT_THRESHOLD } from './config.js';
+
+const $ = (id) => document.getElementById(id);
+const state = { problems: [], sets: [], responses: [], tab: 'dash', last: null };
+
+// ---------------- 공통 ----------------
+function toast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2200);
+}
+function fail(e) { $('global-error').textContent = e?.message || String(e); console.error(e); }
+const pct = (ok, n) => (n ? Math.round((ok / n) * 100) : 0);
+const fmtDate = (s) => new Date(s).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const short = (s, n = 42) => { s = String(s).replace(/\s+/g, ' '); return s.length > n ? s.slice(0, n) + '…' : s; };
+function classOf(no) {
+  return /^\d{5}$/.test(no) ? `${no[0]}학년 ${Number(no.slice(1, 3))}반` : '기타';
+}
+function answerText(p, val) {
+  if (val === '' || val == null) return '무응답';
+  if (p?.kind === 'choice') return `${CHOICE_MARKS[Number(val) - 1] ?? val}`;
+  return String(val).split('|').join(' 또는 ');
+}
+document.querySelectorAll('dialog [data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
+
+// 툴팁 (data-tip 속성)
+const tip = $('tooltip');
+document.addEventListener('mouseover', (e) => {
+  const el = e.target.closest('[data-tip]');
+  if (!el) { tip.classList.add('hidden'); return; }
+  tip.textContent = el.dataset.tip;
+  tip.classList.remove('hidden');
+});
+document.addEventListener('mousemove', (e) => {
+  if (tip.classList.contains('hidden')) return;
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = e.clientX + 14, y = e.clientY + 14;
+  if (x + w > innerWidth - 8) x = e.clientX - w - 14;
+  if (y + h > innerHeight - 8) y = e.clientY - h - 14;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+});
+
+// ---------------- 탭 ----------------
+function setTab(tab) {
+  state.tab = tab;
+  document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+  for (const t of ['dash', 'bank', 'sets']) $('tab-' + t).classList.toggle('hidden', t !== tab);
+  if (tab === 'dash') renderDash();
+  if (tab === 'bank') renderBank();
+  if (tab === 'sets') renderSets();
+}
+$('tabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (b) setTab(b.dataset.tab); });
+
+async function loadAll() {
+  $('global-error').textContent = '';
+  const [problems, sets, responses] = await Promise.all([api.listProblems(), api.listSets(), api.listResponses()]);
+  Object.assign(state, { problems, sets, responses });
+}
+
+// ---------------- 분석 ----------------
+function analyze() {
+  const setId = $('f-set').value, cls = $('f-class').value, latestOnly = $('f-latest').value === 'latest';
+  let rows = state.responses.filter((r) => (setId === 'all' || r.set_id === setId) && (cls === 'all' || classOf(r.student_no) === cls));
+  if (latestOnly) {
+    const latest = new Map();
+    for (const r of rows) {
+      const k = r.set_id + '|' + r.student_no;
+      const cur = latest.get(k);
+      if (!cur || r.created_at > cur.created_at) latest.set(k, { id: r.attempt_id, created_at: r.created_at });
+    }
+    const keep = new Set([...latest.values()].map((v) => v.id));
+    rows = rows.filter((r) => keep.has(r.attempt_id));
+  }
+  const cats = new Map(), students = new Map(), items = new Map(), attempts = new Set();
+  for (const r of rows) {
+    attempts.add(r.attempt_id);
+    const c = cats.get(r.category) || { name: r.category, ok: 0, n: 0 };
+    c.n++; if (r.is_correct) c.ok++;
+    cats.set(r.category, c);
+
+    let s = students.get(r.student_no);
+    if (!s) { s = { no: r.student_no, name: r.student_name, at: r.created_at, ok: 0, n: 0, cats: new Map() }; students.set(r.student_no, s); }
+    if (r.created_at >= s.at) { s.name = r.student_name; s.at = r.created_at; }
+    s.n++; if (r.is_correct) s.ok++;
+    const sc = s.cats.get(r.category) || { ok: 0, n: 0 };
+    sc.n++; if (r.is_correct) sc.ok++;
+    s.cats.set(r.category, sc);
+
+    const it = items.get(r.problem_id) || { id: r.problem_id, ok: 0, n: 0, wrong: new Map() };
+    it.n++;
+    if (r.is_correct) it.ok++; else it.wrong.set(r.given ?? '', (it.wrong.get(r.given ?? '') || 0) + 1);
+    items.set(r.problem_id, it);
+  }
+  const catList = [...cats.values()].map((c) => ({ ...c, acc: pct(c.ok, c.n) })).sort((a, b) => a.acc - b.acc || a.name.localeCompare(b.name, 'ko'));
+  const stuList = [...students.values()].sort((a, b) => a.no.localeCompare(b.no, 'ko', { numeric: true }));
+  return { rows, catList, stuList, items, attempts: attempts.size };
+}
+
+function threshold() {
+  const v = Number($('f-th').value);
+  return Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : DEFAULT_THRESHOLD;
+}
+
+// 순차 색상 (정답률 낮음 → 밝음, 높음 → 진함)
+const RAMP = [
+  [20, '#cce3fd', '#191919'], [40, '#9dc8f7', '#191919'], [60, '#6aabf1', '#191919'],
+  [80, '#338ced', '#ffffff'], [100, '#2370cd', '#ffffff'], [101, '#1757ac', '#ffffff'],
+];
+function heatColor(v) { return RAMP.find(([max]) => v < max) || RAMP[RAMP.length - 1]; }
+
+function fillFilters() {
+  const keepSet = $('f-set').value, keepCls = $('f-class').value;
+  $('f-set').innerHTML = '<option value="all">전체 문제지</option>' + state.sets.map((s) => `<option value="${esc(s.id)}">${esc(s.title)}</option>`).join('');
+  const classes = [...new Set(state.responses.map((r) => classOf(r.student_no)))].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
+  $('f-class').innerHTML = '<option value="all">전체</option>' + classes.map((c) => `<option>${esc(c)}</option>`).join('');
+  if ([...$('f-set').options].some((o) => o.value === keepSet)) $('f-set').value = keepSet;
+  if ([...$('f-class').options].some((o) => o.value === keepCls)) $('f-class').value = keepCls;
+}
+
+function renderDash() {
+  const a = analyze();
+  state.last = a;
+  const th = threshold();
+  const empty = a.rows.length === 0;
+  $('dash-empty').classList.toggle('hidden', !empty);
+  $('dash-body').classList.toggle('hidden', empty);
+  if (empty) return;
+
+  const total = a.rows.length, ok = a.rows.filter((r) => r.is_correct).length;
+  const weakCats = a.catList.filter((c) => c.acc < th);
+  $('kpis').innerHTML = `
+    <div class="kpi"><div class="label">응시 학생</div><div class="value">${a.stuList.length}명</div><div class="sub">응시 ${a.attempts}회</div></div>
+    <div class="kpi"><div class="label">전체 정답률</div><div class="value">${pct(ok, total)}%</div><div class="sub">${ok} / ${total} 문항</div></div>
+    <div class="kpi"><div class="label">보충 필요 유형</div><div class="value">${weakCats.length}개</div><div class="sub">정답률 ${th}% 미만</div></div>
+    <div class="kpi"><div class="label">가장 취약한 유형</div><div class="value" style="font-size:1.25rem;padding:6px 0">${esc(a.catList[0].name)}</div><div class="sub">정답률 ${a.catList[0].acc}%</div></div>`;
+
+  // 유형별 막대
+  $('cat-bars').innerHTML = a.catList.map((c) => `
+    <div class="bar-row">
+      <div class="name" title="${esc(c.name)}">${esc(c.name)}</div>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:${c.acc}%"></div>
+        <div class="bar-thresh" style="left:${th}%"></div>
+        <div class="bar-hit" data-tip="${esc(c.name)}\n정답률 ${c.acc}% (${c.ok} / ${c.n} 응답)"></div>
+      </div>
+      <div class="val">${c.acc}% ${c.acc < th ? '<span class="flag">⚠ <span class="flag-text">보충 필요</span></span>' : ''}</div>
+    </div>`).join('') + `
+    <div class="axis"><span></span><div class="ticks"><span>0%</span><span>50%</span><span>100%</span></div><span></span></div>`;
+
+  // 취약 유형 카드
+  const weakCards = a.catList.map((c) => {
+    const who = a.stuList.map((s) => ({ s, sc: s.cats.get(c.name) })).filter((x) => x.sc && pct(x.sc.ok, x.sc.n) < th)
+      .sort((x, y) => pct(x.sc.ok, x.sc.n) - pct(y.sc.ok, y.sc.n));
+    return { c, who };
+  }).filter((x) => x.c.acc < th || x.who.length > 0);
+  $('weak').innerHTML = weakCards.length === 0
+    ? `<p class="muted">모든 학생이 모든 유형에서 ${th}% 이상입니다. 👏</p>`
+    : weakCards.map(({ c, who }) => `
+      <div class="weak-card" ${c.acc >= th ? 'style="border-left-color:#c9cdd2"' : ''}>
+        <div class="card-head" style="margin:0"><h3>${esc(c.name)}</h3>
+          ${c.acc < th ? '<span class="pill bad">⚠ 반 전체 보충</span>' : '<span class="pill">개별 보충</span>'}</div>
+        <div class="muted small">반 정답률 ${c.acc}% · 기준 미만 학생 ${who.length}명</div>
+        <div class="who">${who.map(({ s, sc }) => `${esc(s.name)}<span class="muted">(${pct(sc.ok, sc.n)}%)</span>`).join(', ') || '<span class="muted">-</span>'}</div>
+        <div class="row" style="gap:6px">
+          <button class="primary auto" data-supp="${esc(c.name)}">보충 문제지 만들기</button>
+          <button class="auto" data-copy="${esc(who.map(({ s }) => `${s.no} ${s.name}`).join('\n'))}">명단 복사</button>
+        </div>
+      </div>`).join('');
+
+  // 히트맵
+  const cats = a.catList;
+  $('heat').innerHTML = `<thead><tr><th>학번</th><th>이름</th>${cats.map((c) => `<th class="num">${esc(c.name)}</th>`).join('')}<th class="num">전체</th></tr></thead>
+    <tbody>${a.stuList.map((s) => `<tr class="clickable" data-student="${esc(s.no)}"><td>${esc(s.no)}</td><td>${esc(s.name)}</td>${cats.map((c) => {
+      const sc = s.cats.get(c.name);
+      if (!sc) return '<td class="cell empty">–</td>';
+      const v = pct(sc.ok, sc.n), [, bg, fg] = heatColor(v);
+      return `<td class="cell" style="background:${bg};color:${fg};${v < th ? 'font-weight:700' : ''}" data-tip="${esc(s.name)} · ${esc(c.name)}\n${sc.ok} / ${sc.n} 정답 (${v}%)">${v < th ? '⚠ ' : ''}${v}%</td>`;
+    }).join('')}<td class="num"><strong>${pct(s.ok, s.n)}%</strong></td></tr>`).join('')}</tbody>`;
+  $('heat-legend').innerHTML = `<span>정답률</span><span>0%</span><span class="swatches">${RAMP.map(([, bg]) => `<span style="background:${bg}"></span>`).join('')}</span><span>100%</span>
+    <span style="margin-left:12px">⚠ = 기준(${th}%) 미만</span>`;
+
+  // 문항별
+  const pmap = new Map(state.problems.map((p) => [p.id, p]));
+  const itemList = [...a.items.values()].map((it) => ({ ...it, acc: pct(it.ok, it.n), p: pmap.get(it.id) }))
+    .filter((it) => it.p).sort((x, y) => x.acc - y.acc);
+  $('items').innerHTML = `<thead><tr><th>문제</th><th>유형</th><th class="num">정답률</th><th class="num">응답</th><th>정답</th><th>가장 많은 오답</th></tr></thead>
+    <tbody>${itemList.map((it) => {
+      const top = [...it.wrong].sort((x, y) => y[1] - x[1])[0];
+      return `<tr><td title="${esc(it.p.body)}">${esc(short(it.p.body))}</td><td>${esc(it.p.category)}</td>
+        <td class="num">${it.acc < th ? '<span class="flag">⚠</span> ' : ''}${it.acc}%</td><td class="num">${it.n}</td>
+        <td>${esc(answerText(it.p, it.p.answer))}</td>
+        <td>${top ? `${esc(answerText(it.p, top[0]))} <span class="muted">(${top[1]}명)</span>` : '<span class="muted">-</span>'}</td></tr>`;
+    }).join('')}</tbody>`;
+}
+
+for (const id of ['f-set', 'f-class', 'f-latest', 'f-th']) $(id).addEventListener(id === 'f-th' ? 'input' : 'change', renderDash);
+$('btn-refresh').addEventListener('click', async () => { try { await loadAll(); fillFilters(); renderDash(); toast('새로고침했습니다'); } catch (e) { fail(e); } });
+
+$('weak').addEventListener('click', async (e) => {
+  const sup = e.target.closest('[data-supp]');
+  if (sup) openSetDialog(null, sup.dataset.supp);
+  const cp = e.target.closest('[data-copy]');
+  if (cp) { try { await navigator.clipboard.writeText(cp.dataset.copy); toast('명단을 복사했습니다'); } catch { prompt('명단', cp.dataset.copy); } }
+});
+
+$('heat').addEventListener('click', (e) => {
+  const tr = e.target.closest('tr[data-student]');
+  if (tr) openStudent(tr.dataset.student);
+});
+
+function openStudent(no) {
+  const a = state.last, th = threshold();
+  const s = a.stuList.find((x) => x.no === no);
+  if (!s) return;
+  const pmap = new Map(state.problems.map((p) => [p.id, p]));
+  const smap = new Map(state.sets.map((x) => [x.id, x.title]));
+  const rows = a.rows.filter((r) => r.student_no === no);
+  const atts = new Map();
+  for (const r of rows) {
+    const t = atts.get(r.attempt_id) || { set: smap.get(r.set_id) || '(삭제된 문제지)', at: r.created_at, ok: 0, n: 0 };
+    t.n++; if (r.is_correct) t.ok++;
+    atts.set(r.attempt_id, t);
+  }
+  const wrong = rows.filter((r) => !r.is_correct && pmap.has(r.problem_id));
+  const cats = [...s.cats].map(([name, c]) => ({ name, acc: pct(c.ok, c.n), ...c })).sort((x, y) => x.acc - y.acc);
+  $('student-detail').innerHTML = `
+    <h2>${esc(s.name)} <span class="muted small">${esc(s.no)}</span></h2>
+    <p>전체 정답률 <strong>${pct(s.ok, s.n)}%</strong> (${s.ok} / ${s.n})</p>
+    <h3>유형별</h3>
+    <div class="bars">${cats.map((c) => `
+      <div class="bar-row"><div class="name">${esc(c.name)}</div>
+        <div class="bar-track"><div class="bar-fill" style="width:${c.acc}%"></div><div class="bar-thresh" style="left:${th}%"></div></div>
+        <div class="val">${c.acc}% <span class="muted small">(${c.ok}/${c.n})</span> ${c.acc < th ? '<span class="flag">⚠</span>' : ''}</div></div>`).join('')}</div>
+    <h3 style="margin-top:16px">응시 기록</h3>
+    <ul class="list">${[...atts.values()].sort((x, y) => x.at.localeCompare(y.at)).map((t) => `<li><span class="grow">${esc(t.set)}</span><span class="muted small">${fmtDate(t.at)}</span><strong>${t.ok}/${t.n}</strong></li>`).join('')}</ul>
+    <h3 style="margin-top:16px">틀린 문제 (${wrong.length})</h3>
+    <ul class="list">${wrong.map((r) => { const p = pmap.get(r.problem_id); return `<li><div class="grow"><span class="pill">${esc(p.category)}</span> ${esc(short(p.body, 60))}
+      <div class="small muted">학생 답: ${esc(answerText(p, r.given))} · 정답: ${esc(answerText(p, p.answer))}</div></div></li>`; }).join('') || '<li class="muted">없음</li>'}</ul>`;
+  $('dlg-student').showModal();
+}
+
+// ---------------- 문제 은행 ----------------
+function categories() { return [...new Set(state.problems.map((p) => p.category))].sort((a, b) => a.localeCompare(b, 'ko')); }
+
+function renderBank() {
+  const keep = $('bank-filter').value;
+  $('bank-filter').innerHTML = '<option value="all">전체 유형</option>' + categories().map((c) => `<option>${esc(c)}</option>`).join('');
+  if ([...$('bank-filter').options].some((o) => o.value === keep)) $('bank-filter').value = keep;
+  const f = $('bank-filter').value;
+  const list = state.problems.filter((p) => f === 'all' || p.category === f);
+  $('bank-count').textContent = `${list.length}문항`;
+  $('bank-list').innerHTML = list.map((p) => `
+    <li class="problem-li"><div class="grow">
+      <div class="meta"><span class="pill blue">${esc(p.category)}</span><span class="pill">${p.kind === 'choice' ? '객관식' : '단답형'}</span></div>
+      <div class="body">${esc(p.body)}</div>
+      ${p.kind === 'choice' ? `<div class="small muted">${(p.choices || []).map((c, i) => `${CHOICE_MARKS[i]} ${esc(c)}`).join('&nbsp;&nbsp; ')}</div>` : ''}
+      <div class="small">정답: <strong>${esc(answerText(p, p.answer))}</strong></div></div>
+      <button data-edit="${esc(p.id)}">수정</button><button class="danger" data-del="${esc(p.id)}">삭제</button></li>`).join('')
+    || '<li class="muted">문제가 없습니다. ‘문제 추가’로 시작하세요.</li>';
+}
+$('bank-filter').addEventListener('change', renderBank);
+$('bank-list').addEventListener('click', async (e) => {
+  const ed = e.target.closest('[data-edit]');
+  if (ed) openProblemDialog(state.problems.find((p) => p.id === ed.dataset.edit));
+  const del = e.target.closest('[data-del]');
+  if (del && confirm('이 문제를 삭제할까요?\n문제지에서도 빠지고, 이 문제에 대한 학생 풀이 기록도 함께 삭제됩니다.')) {
+    try { await api.deleteProblem(del.dataset.del); await loadAll(); renderBank(); toast('삭제했습니다'); } catch (err) { fail(err); }
+  }
+});
+
+let editingProblem = null;
+$('p-choices').innerHTML = CHOICE_MARKS.map((m, i) => `<input type="text" data-ch="${i}" placeholder="${m}">`).join('');
+function syncKind() {
+  const choice = $('p-kind').value === 'choice';
+  $('p-choice-box').classList.toggle('hidden', !choice);
+  $('p-short-box').classList.toggle('hidden', choice);
+}
+$('p-kind').addEventListener('change', syncKind);
+function openProblemDialog(p) {
+  editingProblem = p || null;
+  $('dlg-problem-title').textContent = p ? '문제 수정' : '문제 추가';
+  $('cat-options').innerHTML = categories().map((c) => `<option value="${esc(c)}">`).join('');
+  $('p-cat').value = p?.category || ($('bank-filter').value !== 'all' ? $('bank-filter').value : '');
+  $('p-kind').value = p?.kind || 'choice';
+  $('p-body').value = p?.body || '';
+  document.querySelectorAll('#p-choices input').forEach((inp, i) => { inp.value = p?.choices?.[i] ?? ''; });
+  $('p-answer-choice').value = p?.kind === 'choice' ? p.answer : '1';
+  $('p-answer-short').value = p?.kind === 'short' ? p.answer : '';
+  $('p-exp').value = p?.explanation || '';
+  $('p-error').textContent = '';
+  syncKind();
+  $('dlg-problem').showModal();
+}
+$('btn-new-problem').addEventListener('click', () => openProblemDialog(null));
+$('form-problem').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const kind = $('p-kind').value;
+  const choices = [...document.querySelectorAll('#p-choices input')].map((i) => i.value.trim());
+  const p = {
+    id: editingProblem?.id, category: $('p-cat').value.trim(), kind, body: $('p-body').value.trim(),
+    choices: kind === 'choice' ? choices : null,
+    answer: kind === 'choice' ? $('p-answer-choice').value : $('p-answer-short').value.trim(),
+    explanation: $('p-exp').value.trim() || null,
+  };
+  if (kind === 'choice' && choices.some((c) => !c)) { $('p-error').textContent = '보기 5개를 모두 입력하세요.'; return; }
+  if (!p.answer) { $('p-error').textContent = '정답을 입력하세요.'; return; }
+  try { await api.saveProblem(p); await loadAll(); $('dlg-problem').close(); renderBank(); toast('저장했습니다'); } catch (err) { $('p-error').textContent = err.message; }
+});
+
+// 여러 문제 붙여넣기
+let bulkRows = [];
+function parseBulk(text) {
+  const rows = [], errors = [];
+  text.split(/\r?\n/).forEach((line, idx) => {
+    if (!line.trim()) return;
+    const c = line.split('\t').map((x) => x.trim());
+    if (idx === 0 && c[0] === '유형') return;
+    const kindRaw = c[1] || '';
+    const kind = /객관|choice/i.test(kindRaw) ? 'choice' : /단답|주관|short/i.test(kindRaw) ? 'short' : null;
+    const choices = c.slice(3, 8);
+    const row = { category: c[0], kind, body: c[2], choices: kind === 'choice' ? choices : null, answer: c[8] || '', explanation: c[9] || null };
+    let err = '';
+    if (!row.category || !row.body) err = '유형/문제가 비어 있음';
+    else if (!kind) err = '형식은 객관식 또는 단답형';
+    else if (!row.answer) err = '정답이 비어 있음';
+    else if (kind === 'choice' && choices.filter(Boolean).length !== 5) err = '객관식 보기 5개 필요';
+    else if (kind === 'choice' && !/^[1-5]$/.test(row.answer)) err = '객관식 정답은 1~5';
+    if (err) errors.push(`${idx + 1}번째 줄: ${err}`); else rows.push(row);
+  });
+  return { rows, errors };
+}
+$('btn-bulk').addEventListener('click', () => { $('bulk-text').value = ''; $('bulk-preview').textContent = ''; $('btn-bulk-save').disabled = true; $('dlg-bulk').showModal(); });
+$('bulk-text').addEventListener('input', () => {
+  const { rows, errors } = parseBulk($('bulk-text').value);
+  bulkRows = rows;
+  $('bulk-preview').innerHTML = `추가할 문제 <strong>${rows.length}</strong>개` + (errors.length ? `<div class="error">${errors.slice(0, 8).map(esc).join('<br>')}${errors.length > 8 ? '<br>…' : ''}</div>` : '');
+  $('btn-bulk-save').disabled = rows.length === 0 || errors.length > 0;
+});
+$('form-bulk').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try { await api.insertProblems(bulkRows); await loadAll(); $('dlg-bulk').close(); renderBank(); toast(`${bulkRows.length}문항을 추가했습니다`); } catch (err) { $('bulk-preview').innerHTML = `<div class="error">${esc(err.message)}</div>`; }
+});
+
+// ---------------- 문제지 ----------------
+const studentUrl = new URL('index.html', location.href).href;
+$('student-url').textContent = studentUrl;
+$('btn-copy-url').addEventListener('click', async () => { try { await navigator.clipboard.writeText(studentUrl); toast('주소를 복사했습니다'); } catch { prompt('학생 접속 주소', studentUrl); } });
+
+function renderSets() {
+  const takers = new Map();
+  for (const r of state.responses) { if (!takers.has(r.set_id)) takers.set(r.set_id, new Set()); takers.get(r.set_id).add(r.student_no); }
+  $('set-list').innerHTML = state.sets.map((s) => `
+    <li><div class="grow"><strong>${esc(s.title)}</strong>
+      <div class="muted small">${s.problem_ids.length}문항 · 응시 ${takers.get(s.id)?.size || 0}명 · ${fmtDate(s.created_at)}</div></div>
+      ${s.is_open ? '<span class="pill good">● 공개</span>' : '<span class="pill">비공개</span>'}
+      <button data-toggle="${esc(s.id)}">${s.is_open ? '비공개로' : '공개하기'}</button>
+      <button data-edit="${esc(s.id)}">수정</button>
+      <button class="danger" data-del="${esc(s.id)}">삭제</button></li>`).join('')
+    || '<li class="muted">문제지가 없습니다.</li>';
+}
+$('set-list').addEventListener('click', async (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  try {
+    if (b.dataset.toggle) { const s = state.sets.find((x) => x.id === b.dataset.toggle); await api.setOpen(s.id, !s.is_open); }
+    else if (b.dataset.edit) { openSetDialog(state.sets.find((x) => x.id === b.dataset.edit)); return; }
+    else if (b.dataset.del) { if (!confirm('문제지를 삭제할까요?\n이 문제지의 학생 풀이 기록도 함께 삭제됩니다. (문제 은행의 문제는 남습니다)')) return; await api.deleteSet(b.dataset.del); }
+    await loadAll(); fillFilters(); renderSets();
+  } catch (err) { fail(err); }
+});
+$('btn-new-set').addEventListener('click', () => openSetDialog(null));
+
+let editingSet = null, picked = [];
+function renderPicker() {
+  const f = $('s-filter').value;
+  const items = state.last?.items;
+  const groups = new Map();
+  for (const p of state.problems) if (f === 'all' || p.category === f) { if (!groups.has(p.category)) groups.set(p.category, []); groups.get(p.category).push(p); }
+  $('s-picker').innerHTML = [...groups].map(([cat, ps]) => `<h4>${esc(cat)}</h4>${ps.map((p) => {
+    const it = items?.get(p.id);
+    return `<label><input type="checkbox" value="${esc(p.id)}" ${picked.includes(p.id) ? 'checked' : ''}>
+      <span>${esc(short(p.body, 70))} <span class="muted small">${p.kind === 'choice' ? '객관식' : '단답형'}${it ? ` · 기존 정답률 ${pct(it.ok, it.n)}%` : ' · 아직 출제 안 됨'}</span></span></label>`;
+  }).join('')}`).join('') || '<p class="muted">문제 은행에 문제가 없습니다.</p>';
+  $('s-count').textContent = picked.length;
+}
+function openSetDialog(set, suppCategory) {
+  editingSet = set || null;
+  $('dlg-set-title').textContent = set ? '문제지 수정' : suppCategory ? `보충 문제지 만들기 · ${suppCategory}` : '문제지 만들기';
+  $('s-title').value = set?.title || (suppCategory ? `[보충] ${suppCategory}` : '');
+  $('s-open').checked = set ? set.is_open : true;
+  picked = set ? [...set.problem_ids] : suppCategory ? state.problems.filter((p) => p.category === suppCategory).map((p) => p.id) : [];
+  $('s-filter').innerHTML = '<option value="all">전체 유형 보기</option>' + categories().map((c) => `<option>${esc(c)}</option>`).join('');
+  $('s-filter').value = suppCategory || 'all';
+  $('s-error').textContent = suppCategory
+    ? (picked.length < 5 ? `‘${suppCategory}’ 유형 문제가 ${picked.length}개뿐입니다. 문제 은행에 새 문제를 추가하면 처음 보는 문제로 보충할 수 있어요.` : '')
+    : '';
+  $('s-error').style.color = suppCategory ? 'var(--text-2)' : '';
+  renderPicker();
+  $('dlg-set').showModal();
+}
+$('s-filter').addEventListener('change', renderPicker);
+$('s-picker').addEventListener('change', (e) => {
+  const id = e.target.value;
+  if (e.target.checked) { if (!picked.includes(id)) picked.push(id); } else picked = picked.filter((x) => x !== id);
+  $('s-count').textContent = picked.length;
+});
+$('form-set').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('s-error').style.color = '';
+  if (!picked.length) { $('s-error').textContent = '문제를 1개 이상 선택하세요.'; return; }
+  // 문제 은행 순서(유형 → 등록순)대로 정렬, 기존 문제지는 기존 순서 유지 후 새 문제 뒤에 추가
+  const order = new Map(state.problems.map((p, i) => [p.id, i]));
+  const ids = editingSet
+    ? [...editingSet.problem_ids.filter((id) => picked.includes(id)), ...picked.filter((id) => !editingSet.problem_ids.includes(id)).sort((a, b) => order.get(a) - order.get(b))]
+    : [...picked].sort((a, b) => order.get(a) - order.get(b));
+  try {
+    await api.saveSet({ id: editingSet?.id, title: $('s-title').value.trim(), is_open: $('s-open').checked, problem_ids: ids });
+    await loadAll(); fillFilters();
+    $('dlg-set').close();
+    setTab('sets');
+    toast('문제지를 저장했습니다');
+  } catch (err) { $('s-error').textContent = err.message; }
+});
+
+// ---------------- 로그인 / 시작 ----------------
+async function enter() {
+  $('view-login').classList.add('hidden');
+  $('tabs').classList.remove('hidden');
+  $('btn-logout').classList.toggle('hidden', isDemo);
+  await loadAll();
+  fillFilters();
+  setTab(state.tab);
+}
+$('form-login').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('login-error').textContent = '';
+  try {
+    await api.signIn($('in-email').value.trim(), $('in-pw').value);
+    if (!(await api.isTeacher())) {
+      await api.signOut();
+      throw new Error('교사로 등록되지 않은 계정입니다. Supabase의 teachers 테이블에 이메일을 추가하세요. (README 참고)');
+    }
+    await enter();
+  } catch (err) { $('login-error').textContent = err.message; }
+});
+$('btn-logout').addEventListener('click', async () => { await api.signOut(); location.reload(); });
+$('btn-reset-demo').addEventListener('click', () => { if (confirm('데모 데이터를 처음 상태로 되돌릴까요?')) { api.resetDemo(); location.reload(); } });
+
+(async function init() {
+  $('demo-banner').classList.toggle('hidden', !isDemo);
+  $('f-th').value = DEFAULT_THRESHOLD;
+  try {
+    const session = await api.getSession();
+    if (session && (await api.isTeacher())) await enter();
+    else $('view-login').classList.remove('hidden');
+  } catch (e) { fail(e); $('view-login').classList.remove('hidden'); }
+})();

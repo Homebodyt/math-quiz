@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>교사용 · 유형별 정답률</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="demo-banner" class="demo-banner hidden">
+    데모 모드: <strong>가상 학생 24명</strong>의 예시 풀이 기록이 들어 있습니다. 실제 학생 데이터가 아닙니다.
+    <button id="btn-reset-demo" class="link small">데모 데이터 초기화</button>
+  </div>
+  <header class="topbar">
+    <span class="brand">📊 교사용</span>
+    <nav class="tabs hidden" id="tabs" role="tablist">
+      <button role="tab" data-tab="dash" aria-selected="true">대시보드</button>
+      <button role="tab" data-tab="bank" aria-selected="false">문제 은행</button>
+      <button role="tab" data-tab="sets" aria-selected="false">문제지</button>
+    </nav>
+    <span class="spacer"></span>
+    <a href="index.html" target="_blank" class="small">학생 화면 열기 ↗</a>
+    <button id="btn-logout" class="link hidden">로그아웃</button>
+  </header>
+
+  <main class="wrap">
+    <!-- 로그인 -->
+    <section id="view-login" class="card hidden" style="max-width:420px;margin:40px auto">
+      <h1>교사 로그인</h1>
+      <form id="form-login">
+        <label class="field"><span>이메일</span><input id="in-email" type="email" required autocomplete="username"></label>
+        <label class="field"><span>비밀번호</span><input id="in-pw" type="password" required autocomplete="current-password"></label>
+        <button class="primary" type="submit">로그인</button>
+        <div id="login-error" class="error"></div>
+      </form>
+    </section>
+
+    <!-- 대시보드 -->
+    <section id="tab-dash" class="hidden">
+      <div class="filters">
+        <label>문제지<select id="f-set"></select></label>
+        <label>반<select id="f-class"></select></label>
+        <label>재응시 처리<select id="f-latest">
+          <option value="latest">학생별 최근 응시만</option>
+          <option value="all">모든 응시 포함</option>
+        </select></label>
+        <label>보충 기준 정답률<span><input id="f-th" type="number" min="0" max="100" step="5" style="width:80px"> %</span></label>
+        <button id="btn-refresh" class="auto">새로고침</button>
+      </div>
+      <div id="dash-empty" class="card hidden"><p class="muted">아직 풀이 기록이 없습니다. 학생들이 문제지를 풀면 여기에 결과가 나타납니다.</p></div>
+      <div id="dash-body">
+        <div class="kpis" id="kpis"></div>
+
+        <div class="card">
+          <div class="card-head"><h2>유형별 정답률</h2><span class="muted small">낮은 순 · 점선은 보충 기준</span></div>
+          <div id="cat-bars" class="bars"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>보충이 필요한 유형</h2><span class="muted small">학생 개인 정답률이 기준 미만인 학생</span></div>
+          <div id="weak" class="weak-grid"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>학생 × 유형 정답률</h2><span class="muted small">행을 누르면 학생별 상세</span></div>
+          <div class="table-wrap"><table class="data heat" id="heat"></table></div>
+          <div class="legend" id="heat-legend"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>문항별 정답률</h2><span class="muted small">정답률 낮은 순</span></div>
+          <div class="table-wrap"><table class="data" id="items"></table></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 문제 은행 -->
+    <section id="tab-bank" class="hidden">
+      <div class="card">
+        <div class="card-head">
+          <h2>문제 은행 <span id="bank-count" class="muted small"></span></h2>
+          <div class="row" style="flex:0 0 auto">
+            <select id="bank-filter" class="auto" style="width:auto"></select>
+            <button id="btn-bulk" class="auto">여러 문제 붙여넣기</button>
+            <button id="btn-new-problem" class="primary auto">+ 문제 추가</button>
+          </div>
+        </div>
+        <ul id="bank-list" class="list"></ul>
+      </div>
+    </section>
+
+    <!-- 문제지 -->
+    <section id="tab-sets" class="hidden">
+      <div class="card">
+        <div class="card-head">
+          <h2>문제지</h2>
+          <button id="btn-new-set" class="primary">+ 문제지 만들기</button>
+        </div>
+        <p class="muted small">학생 접속 주소: <code id="student-url"></code> <button id="btn-copy-url" class="link small">복사</button><br>
+          ‘공개’된 문제지만 학생 화면에 보입니다.</p>
+        <ul id="set-list" class="list"></ul>
+      </div>
+    </section>
+
+    <div id="global-error" class="error"></div>
+  </main>
+
+  <!-- 문제 편집 -->
+  <dialog id="dlg-problem">
+    <form id="form-problem" method="dialog">
+      <div class="dlg-body">
+        <h2 id="dlg-problem-title">문제 추가</h2>
+        <div class="row">
+          <label class="field"><span>유형 (단원/개념)</span><input id="p-cat" type="text" list="cat-options" required placeholder="예: 이차방정식"></label>
+          <label class="field auto"><span>형식</span><select id="p-kind"><option value="choice">객관식 (5지선다)</option><option value="short">단답형</option></select></label>
+        </div>
+        <datalist id="cat-options"></datalist>
+        <label class="field"><span>문제</span><textarea id="p-body" required rows="4" placeholder="x² − 5x + 6 = 0 의 두 근의 합은?"></textarea></label>
+        <div id="p-choice-box">
+          <span class="muted small">보기</span>
+          <div class="choice-inputs" id="p-choices"></div>
+          <label class="field" style="margin-top:10px"><span>정답 번호</span>
+            <select id="p-answer-choice"><option value="1">①</option><option value="2">②</option><option value="3">③</option><option value="4">④</option><option value="5">⑤</option></select></label>
+        </div>
+        <label class="field" id="p-short-box"><span>정답 (공백 무시, 숫자는 값으로 비교 · 정답이 여러 개면 | 로 구분, 예: 1/2|0.5)</span>
+          <input id="p-answer-short" type="text"></label>
+        <label class="field"><span>해설 (선택, 제출 후 학생에게 보임)</span><textarea id="p-exp" rows="2"></textarea></label>
+        <div id="p-error" class="error"></div>
+      </div>
+      <div class="dlg-foot">
+        <button type="button" data-close>취소</button>
+        <button type="submit" class="primary">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 여러 문제 붙여넣기 -->
+  <dialog id="dlg-bulk">
+    <form id="form-bulk" method="dialog">
+      <div class="dlg-body">
+        <h2>여러 문제 붙여넣기</h2>
+        <p class="small muted">엑셀/구글 시트에서 아래 순서의 열을 복사해 붙여넣으세요 (첫 줄 제목은 있어도 됩니다).<br>
+          <strong>유형 · 형식(객관식/단답형) · 문제 · 보기1 · 보기2 · 보기3 · 보기4 · 보기5 · 정답 · 해설</strong><br>
+          단답형은 보기 칸을 비워 두세요. 객관식 정답은 1~5 번호로 적습니다.</p>
+        <textarea id="bulk-text" rows="10" placeholder="이차방정식	단답형	x² − 4x + 3 = 0 의 두 근의 합은?						4	근과 계수의 관계"></textarea>
+        <div id="bulk-preview" class="small muted" style="margin-top:8px"></div>
+      </div>
+      <div class="dlg-foot">
+        <button type="button" data-close>취소</button>
+        <button type="submit" class="primary" id="btn-bulk-save" disabled>추가하기</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 문제지 편집 -->
+  <dialog id="dlg-set">
+    <form id="form-set" method="dialog">
+      <div class="dlg-body">
+        <h2 id="dlg-set-title">문제지 만들기</h2>
+        <div class="row">
+          <label class="field"><span>제목</span><input id="s-title" type="text" required></label>
+          <label class="field auto" style="display:flex;gap:6px;align-items:center;padding-bottom:10px"><input id="s-open" type="checkbox" checked> 학생에게 공개</label>
+        </div>
+        <div class="card-head" style="margin-bottom:6px"><span class="muted small">문제 선택 (<span id="s-count">0</span>문항 선택됨)</span>
+          <select id="s-filter" style="width:auto"></select></div>
+        <div class="picker" id="s-picker"></div>
+        <div id="s-error" class="error"></div>
+      </div>
+      <div class="dlg-foot">
+        <button type="button" data-close>취소</button>
+        <button type="submit" class="primary">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 학생 상세 -->
+  <dialog id="dlg-student">
+    <div class="dlg-body" id="student-detail"></div>
+    <div class="dlg-foot"><button type="button" data-close>닫기</button></div>
+  </dialog>
+
+  <div id="tooltip" class="tooltip hidden" role="tooltip"></div>
+  <script type="module" src="js/teacher.js"></script>
+</body>
+</html>

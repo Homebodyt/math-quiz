@@ -207,4 +207,5 @@ grant select on public.response_view to authenticated;
 
 -- ※ 이 파일 다음에 supabase/migrations/ 의 파일을 번호 순서대로 실행하세요.
 --    002_problem_images.sql (문제 그림), 003_student_pin.sql (학생 비밀번호 · 내 기록), 004_pin_rules.sql (쉬운 비밀번호 금지 · 잠금 강화),
---    005_set_modes_and_time.sql (풀이 방식 · 문항별 풀이 시간)
+--    005_set_modes_and_time.sql (풀이 방식 · 문항별 풀이 시간),
+--    006_labels_and_done.sql (학습지 번호 · 완료 표시)

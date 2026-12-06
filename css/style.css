@@ -362,3 +362,27 @@ body:has(#view-login:not(.hidden)) .topbar { display: none; }
 @media (max-width: 480px) { .bg-deco .d5, .bg-deco .d6 { display: none; } #view-login.card { margin-top: 64px; } }
 /* 로그인 후 화면: 숫자 상자 뒤로 장식 수식이 비치지 않게 */
 .kpi { background: rgba(242, 238, 229, .9); }
+
+/* ---------- 답만 입력: 차시 확인 · 문제 첫머리 ---------- */
+.sheet-confirm { text-align: center; padding: 10px 4px 6px; }
+.sc-ask { font-size: .9rem; color: var(--text-2); margin-bottom: 14px; }
+.sc-badge {
+  display: inline-block; font-family: "Noto Serif KR", serif; font-weight: 700; font-size: 1.5rem;
+  color: #fbf9f4; background: var(--accent); padding: 4px 18px; border-radius: 2px; letter-spacing: .04em;
+}
+.sc-title { font-family: "Noto Serif KR", serif; font-weight: 700; font-size: 1.2rem; margin: 10px 0 14px; word-break: keep-all; }
+.sc-first { display: inline-block; text-align: left; border: 1px dashed #bfb6a3; padding: 8px 12px; font-size: .92rem; margin-bottom: 16px; max-width: 100%; }
+.sc-q { font-size: 1rem; margin-bottom: 14px; }
+.sc-btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.sc-btns button { padding: 10px 16px; }
+.sheet-row { align-items: flex-start; }
+.sheet-row .qno { min-width: 3em; padding-top: 2px; font-family: "STIX Two Text", "Noto Serif KR", serif; }
+.sheet-main { flex: 1; min-width: 0; }
+.sheet-snip { font-size: .82rem; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 6px; }
+
+/* ---------- 문제지 목록: 완료 표시 ---------- */
+.done-mark { display: inline-block; margin-left: 6px; font-size: .75rem; font-weight: 700; color: var(--good); border: 1px solid var(--good); padding: 1px 6px; border-radius: 2px; white-space: nowrap; }
+.done-score { font-weight: 400; margin-left: 2px; }
+.set-done strong { color: var(--text-2); }
+.sheet-row .choices { gap: 4px; flex-wrap: nowrap; }
+.sheet-row .choice { padding: 6px 0; width: 2.3em; font-size: 1.1rem; }

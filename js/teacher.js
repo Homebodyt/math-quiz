@@ -1,4 +1,4 @@
-import { api, isDemo } from './api.js';
+import { api, isDemo } from './api.js?v=4';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { DEFAULT_THRESHOLD } from './config.js';
@@ -282,7 +282,7 @@ function renderBank() {
   $('bank-count').textContent = `${list.length}문항`;
   $('bank-list').innerHTML = list.map((p) => `
     <li class="problem-li"><div class="grow">
-      <div class="meta"><span class="pill blue">${esc(p.category)}</span><span class="pill">${p.kind === 'choice' ? '객관식' : '단답형'}</span></div>
+      <div class="meta"><span class="pill blue">${esc(p.category)}</span><span class="pill">${p.kind === 'choice' ? '객관식' : '단답형'}</span>${p.label ? `<span class="pill">학습지 ${esc(p.label)}번</span>` : ''}</div>
       <div class="body">${esc(p.body)}</div>
       ${imgHtml(p.image_url, 'thumb')}
       ${p.kind === 'choice' ? `<div class="small muted">${(p.choices || []).map((c, i) => `${CHOICE_MARKS[i]} ${esc(c)}`).join('&nbsp;&nbsp; ')}</div>` : ''}
@@ -313,6 +313,7 @@ function openProblemDialog(p) {
   $('dlg-problem-title').textContent = p ? '문제 수정' : '문제 추가';
   $('cat-options').innerHTML = categories().map((c) => `<option value="${esc(c)}">`).join('');
   $('p-cat').value = p?.category || ($('bank-filter').value !== 'all' ? $('bank-filter').value : '');
+  $('p-label').value = p?.label || '';
   $('p-kind').value = p?.kind || 'choice';
   $('p-body').value = p?.body || '';
   document.querySelectorAll('#p-choices input').forEach((inp, i) => { inp.value = p?.choices?.[i] ?? ''; });
@@ -336,6 +337,7 @@ $('form-problem').addEventListener('submit', async (e) => {
     choices: kind === 'choice' ? choices : null,
     answer: kind === 'choice' ? $('p-answer-choice').value : $('p-answer-short').value.trim(),
     explanation: $('p-exp').value.trim() || null,
+    label: $('p-label').value.trim() || null,
   };
   if (kind === 'choice' && choices.some((c) => !c)) { $('p-error').textContent = '보기 5개를 모두 입력하세요.'; return; }
   if (!p.answer) { $('p-error').textContent = '정답을 입력하세요.'; return; }

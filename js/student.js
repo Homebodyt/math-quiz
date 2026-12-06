@@ -1,4 +1,4 @@
-import { api, isDemo } from './api.js';
+import { api, isDemo } from './api.js?v=4';
 import { problemHtml, bodyHtml } from './paper.js?v=2';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
 import { DEFAULT_THRESHOLD } from './config.js';
@@ -95,16 +95,30 @@ function authFailed(msg) {
 const isAuthError = (m) => /비밀번호|잠겼|등록되지/.test(m || '');
 
 // ---------------- 문제지 ----------------
+// 이미 제출한 문제지 (문제지별 가장 최근 응시). 실패해도 목록은 보여 줌
+async function doneSets() {
+  const m = new Map();
+  try {
+    const rec = await api.getMyRecord(student.no, student.name, student.pin);
+    for (const a of rec.attempts || []) if (a.set_id && !m.has(a.set_id)) m.set(a.set_id, a);
+  } catch { /* 무시 */ }
+  return m;
+}
 async function showSets() {
   $('global-error').textContent = '';
   show('view-sets');
   $('set-list').innerHTML = '<li class="muted">불러오는 중…</li>';
   try {
-    const sets = await api.listOpenSets();
+    const [sets, done] = await Promise.all([api.listOpenSets(), doneSets()]);
     $('set-empty').classList.toggle('hidden', sets.length > 0);
-    $('set-list').innerHTML = sets.map((s) => `
-      <li><div class="grow"><strong>${esc(s.title)}</strong><div class="muted small">${s.problem_count}문항 <span class="pill mode-pill">${MODE_LABEL[s.mode] || MODE_LABEL.all}</span></div></div>
-      <button class="primary" data-set="${esc(s.id)}" data-title="${esc(s.title)}" data-mode="${esc(s.mode || 'all')}">풀기</button></li>`).join('');
+    $('set-list').innerHTML = sets.map((s) => {
+      const d = done.get(s.id);
+      return `
+      <li class="${d ? 'set-done' : ''}"><div class="grow"><strong>${esc(s.title)}</strong>
+        <div class="muted small">${s.problem_count}문항 <span class="pill mode-pill">${MODE_LABEL[s.mode] || MODE_LABEL.all}</span>
+        ${d ? `<span class="done-mark">✓ 완료 <span class="done-score">${d.score}/${d.total}</span></span>` : ''}</div></div>
+      <button class="${d ? '' : 'primary'}" data-set="${esc(s.id)}" data-title="${esc(s.title)}" data-mode="${esc(s.mode || 'all')}">${d ? '다시 풀기' : '풀기'}</button></li>`;
+    }).join('');
   } catch (e) { $('set-list').innerHTML = ''; fail(e); }
 }
 
@@ -119,22 +133,60 @@ $('set-list').addEventListener('click', async (ev) => {
   } catch (e) { fail(e); b.disabled = false; }
 });
 
+// 학습지 번호(01, 생각 2 …)가 있으면 그것을, 없으면 순서 번호
+function labelOf(p, i) { return p?.label || String(i + 1); }
+// 문제 첫머리 몇 글자 (출처 줄 제외)
+function snippet(body, n = 22) {
+  const line = String(body || '').split('\n').map((x) => x.trim()).find((x) => x && !/^\[.*\]$/.test(x)) || '';
+  return line.length > n ? line.slice(0, n) + '…' : line;
+}
+// 답만 입력: 먼저 '차시 확인' → 확인하면 답 칸
+function renderSheetConfirm() {
+  const { set, problems } = current;
+  const m = /^\s*(\d+\s*차시)\s*[:·.\-]?\s*(.*)$/.exec(set.title);
+  $('solve-progress').textContent = '';
+  $('btn-submit').classList.add('hidden');
+  $('problem-list').innerHTML = `
+    <div class="sheet-confirm">
+      <p class="sc-ask">종이 학습지 <strong>맨 위</strong>를 확인하세요</p>
+      ${m ? `<div class="sc-badge">${esc(m[1].replace(/\s+/g, ''))}</div><div class="sc-title">${esc(m[2] || set.title)}</div>`
+          : `<div class="sc-title">${esc(set.title)}</div>`}
+      <div class="sc-first"><span class="muted small">첫 문제</span> ${esc(labelOf(problems[0], 0))}. ${esc(snippet(problems[0]?.body, 30))}</div>
+      <p class="sc-q">들고 있는 학습지와 <strong>같은 차시</strong>인가요?</p>
+      <div class="sc-btns">
+        <button type="button" id="sc-no">아니요, 목록으로</button>
+        <button type="button" class="primary" id="sc-yes">네, 같아요</button>
+      </div>
+    </div>`;
+  $('sc-no').addEventListener('click', showSets);
+  $('sc-yes').addEventListener('click', renderSheet);
+  show('view-solve');
+}
+function renderSheet() {
+  const { problems } = current;
+  $('btn-submit').classList.remove('hidden');
+  $('problem-list').innerHTML = `<p class="muted small">번호 옆 글이 종이 학습지 문제와 같은지 보며 답을 입력하세요.</p>` + problems.map((p, i) => {
+    const lb = labelOf(p, i);
+    return `
+      <div class="sheet-row" data-pid="${esc(p.id)}">
+        <span class="qno">${esc(lb)}</span>
+        <div class="sheet-main">
+          <div class="sheet-snip">${esc(snippet(p.body))}</div>
+          ${p.kind === 'choice'
+            ? `<div class="choices">${CHOICE_MARKS.map((mk, k) => `<button type="button" class="choice" aria-pressed="${String(current.answers[p.id]) === String(k + 1)}" aria-label="${esc(lb)}번 ${k + 1}" data-val="${k + 1}">${mk}</button>`).join('')}</div>`
+            : `<input type="text" class="short-input" inputmode="text" maxlength="50" placeholder="답 입력" aria-label="${esc(lb)}번 답" value="${esc(current.answers[p.id] ?? '')}">`}
+        </div>
+      </div>`;
+  }).join('');
+  updateProgress();
+  window.scrollTo(0, 0);
+}
 function renderSolve() {
   const { set, problems } = current;
   $('solve-title').textContent = set.title;
   $('solve-error').textContent = '';
-  if (current.mode === 'sheet') {
-    $('problem-list').innerHTML = `<p class="muted small">종이 학습지를 보며 번호에 맞게 답을 입력하세요.</p>` + problems.map((p, i) => `
-      <div class="sheet-row" data-pid="${esc(p.id)}">
-        <span class="qno">${i + 1}</span>
-        ${p.kind === 'choice'
-          ? `<div class="choices">${CHOICE_MARKS.map((m, k) => `<button type="button" class="choice" aria-pressed="false" aria-label="${i + 1}번 ${k + 1}" data-val="${k + 1}">${m}</button>`).join('')}</div>`
-          : `<input type="text" class="short-input" inputmode="text" maxlength="50" placeholder="답 입력" aria-label="${i + 1}번 답">`}
-      </div>`).join('');
-    updateProgress();
-    show('view-solve');
-    return;
-  }
+  $('btn-submit').classList.remove('hidden');
+  if (current.mode === 'sheet') { renderSheetConfirm(); return; }
   $('problem-list').innerHTML = problems.map((p, i) => problemHtml(p, i + 1, current.answers[p.id])).join('');
   updateProgress();
   show('view-solve');
@@ -310,7 +362,7 @@ function renderResult(res) {
     ${c.ok === c.n ? '<span class="pill good">✓ 잘했어요</span>' : c.ok / c.n < 0.5 ? '<span class="pill bad">! 복습 필요</span>' : '<span class="pill">조금 더</span>'}</li>`).join('')}</ul>`;
   $('result-list').innerHTML = res.results.map((r, i) => `
     <div class="result-item">
-      <div><span class="qno"><strong>${i + 1}.</strong></span>
+      <div><span class="qno"><strong>${esc(labelOf(current?.problems?.find((p) => p.id === r.problem_id), i))}.</strong></span>
         ${r.is_correct ? '<span class="pill good">✓ 정답</span>' : '<span class="pill bad">✗ 오답</span>'}
         <span class="pill">${esc(r.category)}</span></div>
       <div class="paper-text" style="margin-top:6px">${paperBody(r.body)}</div>

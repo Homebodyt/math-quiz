@@ -52,7 +52,7 @@ const supabaseApi = {
   },
   async saveProblem(p) {
     const c = await client();
-    const row = { category: p.category, kind: p.kind, body: p.body, choices: p.choices, answer: p.answer, explanation: p.explanation, image_url: p.image_url || null };
+    const row = { category: p.category, kind: p.kind, body: p.body, choices: p.choices, answer: p.answer, explanation: p.explanation, image_url: p.image_url || null, label: p.label || null };
     if (p.id) return ok(await c.from('problems').update(row).eq('id', p.id).select().single());
     return ok(await c.from('problems').insert(row).select().single());
   },
@@ -116,7 +116,7 @@ const demoApi = {
     if (!s) throw new Error('지금은 풀 수 없는 문제지입니다.');
     return delay(s.problem_ids.map((pid, i) => {
       const p = db.problems.find((x) => x.id === pid);
-      return { id: p.id, position: i + 1, category: p.category, kind: p.kind, body: p.body, choices: p.choices, image_url: p.image_url || null };
+      return { id: p.id, position: i + 1, category: p.category, kind: p.kind, body: p.body, choices: p.choices, image_url: p.image_url || null, label: p.label || null };
     }));
   },
   async checkStudent(no, name, pin, create = false) {
@@ -154,7 +154,7 @@ const demoApi = {
         items.push(r.is_correct ? base : { ...base, body: p.body, choices: p.choices, image_url: p.image_url || null, given: r.given, answer: p.answer, explanation: p.explanation });
       }
     }
-    return delay({ attempts: mine.map((a) => ({ set_title: setTitle.get(a.set_id), created_at: a.created_at, score: a.score, total: a.total })), items });
+    return delay({ attempts: mine.map((a) => ({ set_id: a.set_id, set_title: setTitle.get(a.set_id), created_at: a.created_at, score: a.score, total: a.total })), items });
   },
   async resetStudentPin(no) { const db = load(); if (db.students) delete db.students[no]; save(db); },
   async submitAttempt(setId, no, name, pin, answers, times = null) {
@@ -187,7 +187,7 @@ const demoApi = {
   },
   async saveProblem(p) {
     const db = load();
-    const row = { category: p.category, kind: p.kind, body: p.body, choices: p.choices, answer: p.answer, explanation: p.explanation, image_url: p.image_url || null };
+    const row = { category: p.category, kind: p.kind, body: p.body, choices: p.choices, answer: p.answer, explanation: p.explanation, image_url: p.image_url || null, label: p.label || null };
     let out;
     if (p.id) { out = Object.assign(db.problems.find((x) => x.id === p.id), row); } else { out = { id: uid(), created_at: new Date().toISOString(), ...row }; db.problems.push(out); }
     save(db);

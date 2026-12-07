@@ -218,3 +218,4 @@ grant select on public.response_view to authenticated;
 --    013_review.sql (학생: 제출한 문제지의 해설 다시 보기)
 --    014_difficulty.sql (문제 난이도 ★ · 대시보드 난이도 거르기)
 --    015_record_difficulty.sql (학생 내 기록: 고난도 ★5는 따로)
+--    016_retry_wrong.sql (다시 풀 때 틀린 문제만 / 전체)

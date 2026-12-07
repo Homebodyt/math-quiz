@@ -1,5 +1,5 @@
 // 데이터 저장소: Supabase(실제 운영) 또는 데모(브라우저 localStorage)
-import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, kindOf } from './config.js?v=11';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, kindOf } from './config.js?v=12';
 import { answersMatch, easyPinReason } from './grade.js';
 import { makeDemoData } from './demo-data.js';
 import { blobToDataUrl } from './image.js';
@@ -32,9 +32,9 @@ const supabaseApi = {
   async checkStudent(no, name, pin, create = false) {
     return unwrap(ok(await (await client()).rpc('check_student', { p_no: no, p_name: name, p_pin: pin, p_create: create })));
   },
-  async submitAttempt(setId, no, name, pin, answers, times = null) {
+  async submitAttempt(setId, no, name, pin, answers, times = null, onlyWrong = false) {
     return unwrap(ok(await (await client()).rpc('submit_attempt', {
-      p_set_id: setId, p_student_no: no, p_student_name: name, p_pin: pin, p_answers: answers, p_times: times,
+      p_set_id: setId, p_student_no: no, p_student_name: name, p_pin: pin, p_answers: answers, p_times: times, p_only_wrong: onlyWrong,
     })));
   },
   async getMyRecord(no, name, pin) {
@@ -128,7 +128,7 @@ function demoRows(db) {
   const prob = new Map(db.problems.map((p) => [p.id, p]));
   return db.responses.filter((r) => att.has(r.attempt_id) && prob.has(r.problem_id)).map((r) => {
     const a = att.get(r.attempt_id);
-    return { id: r.id, attempt_id: a.id, set_id: a.set_id, student_no: a.student_no, student_name: a.student_name, created_at: a.created_at, problem_id: r.problem_id, category: prob.get(r.problem_id).category, given: r.given, is_correct: r.is_correct, seconds: r.seconds ?? null, difficulty: prob.get(r.problem_id).difficulty || 2 };
+    return { id: r.id, attempt_id: a.id, set_id: a.set_id, student_no: a.student_no, student_name: a.student_name, created_at: a.created_at, problem_id: r.problem_id, category: prob.get(r.problem_id).category, given: r.given, is_correct: r.is_correct, seconds: r.seconds ?? null, difficulty: prob.get(r.problem_id).difficulty || 2, carried: !!r.carried };
   });
 }
 
@@ -218,26 +218,39 @@ const demoApi = {
   },
   async getSignup() { const db = load(); return delay(db.signup_until === undefined ? new Date(Date.now() + 864e5).toISOString() : db.signup_until); },
   async setSignup(open) { const db = load(); db.signup_until = open ? new Date(Date.now() + 864e5).toISOString() : null; save(db); return delay(db.signup_until); },
-  async submitAttempt(setId, no, name, pin, answers, times = null) {
+  async submitAttempt(setId, no, name, pin, answers, times = null, onlyWrong = false) {
     if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('처음 화면에서 비밀번호를 먼저 정하세요.');
     const db = load();
     const s = db.sets.find((x) => x.id === setId && x.is_open);
     if (!s) throw new Error('지금은 풀 수 없는 문제지입니다.');
     if (db.attempts.filter((a) => a.set_id === setId && a.student_no === String(no).trim()).length >= MAX_TRIES) throw new Error('이 문제지는 3번까지만 풀 수 있어요. (처음 1번 + 다시 풀기 2번)');
-    const attempt = { id: uid(), set_id: setId, student_no: String(no).trim(), student_name: db.students?.[String(no).trim()]?.name || String(name).trim(), created_at: new Date().toISOString() };
-    const results = s.problem_ids.map((pid) => {
+    // 틀린 문제만: 가장 최근 응시에서 맞힌 문제는 답을 옮겨 오고(carried) 나머지만 채점 (SQL submit_attempt 와 같음)
+    let prevOk = null;
+    if (onlyWrong) {
+      const prev = db.attempts.filter((a) => a.set_id === setId && a.student_no === String(no).trim()).sort((x, y) => y.created_at.localeCompare(x.created_at))[0];
+      if (!prev) throw new Error('먼저 문제지를 한 번 풀어야 해요.');
+      prevOk = new Map(db.responses.filter((r) => r.attempt_id === prev.id && r.is_correct).map((r) => [r.problem_id, r.given]));
+    }
+    const attempt = { id: uid(), set_id: setId, student_no: String(no).trim(), student_name: db.students?.[String(no).trim()]?.name || String(name).trim(), created_at: new Date().toISOString(), only_wrong: !!onlyWrong };
+    let carriedN = 0;
+    const results = s.problem_ids.filter((pid) => {
+      if (!prevOk?.has(pid)) return true;
+      db.responses.push({ id: db.responses.length + 1, attempt_id: attempt.id, problem_id: pid, given: prevOk.get(pid), is_correct: true, seconds: null, carried: true });
+      carriedN++;
+      return false;
+    }).map((pid) => {
       const p = db.problems.find((x) => x.id === pid);
       const given = String(answers[pid] ?? '');
       const is_correct = answersMatch(given, p.answer);
       const sec = times && /^[0-9]{1,6}$/.test(String(times[pid] ?? '')) ? Math.min(Number(times[pid]), 3600) : null;
       db.responses.push({ id: db.responses.length + 1, attempt_id: attempt.id, problem_id: pid, given, is_correct, seconds: sec });
-      return { problem_id: pid, category: p.category, kind: p.kind, body: p.body, choices: p.choices, image_url: p.image_url || null, given, answer: p.answer, explanation: p.explanation, is_correct, seconds: sec };
+      return { problem_id: pid, label: p.label || null, category: p.category, kind: p.kind, body: p.body, choices: p.choices, image_url: p.image_url || null, given, answer: p.answer, explanation: p.explanation, is_correct, seconds: sec };
     });
-    attempt.score = results.filter((r) => r.is_correct).length;
-    attempt.total = results.length;
+    attempt.score = carriedN + results.filter((r) => r.is_correct).length;
+    attempt.total = carriedN + results.length;
     db.attempts.push(attempt);
     save(db);
-    return delay({ score: attempt.score, total: attempt.total, results });
+    return delay({ score: attempt.score, total: attempt.total, results, only_wrong: !!onlyWrong });
   },
   async getSession() { return { demo: true }; },
   async signIn() {},
@@ -307,7 +320,7 @@ const demoApi = {
       for (const a of db.attempts) { const k = a.set_id + '|' + a.student_no; const c = last.get(k); if (!c || a.created_at > c.created_at) last.set(k, a); }
       const keep = new Set([...last.values()].map((a) => a.id));
       rows = rows.filter((r) => keep.has(r.attempt_id));
-    }
+    } else rows = rows.filter((r) => !r.carried);   // 모든 응시: 옮겨 온 답은 두 번 세지 않음
     const g = new Map(), it = new Map();
     for (const r of rows) {
       const t = it.get(r.problem_id) || [r.problem_id, 0, 0]; if (r.is_correct) t[1]++; t[2]++; it.set(r.problem_id, t);

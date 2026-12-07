@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>수학 문제 풀기</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=62">
+  <link rel="stylesheet" href="css/style.css?v=63">
   <link rel="manifest" href="manifest-student.webmanifest">
   <link rel="icon" href="icons/student-192.png">
   <link rel="apple-touch-icon" href="icons/student-192.png">
@@ -163,6 +163,19 @@
     <div id="global-error" class="error"></div>
   </main>
 
-  <script type="module" src="js/student.js?v=30"></script>
+  <!-- 다시 풀기: 틀린 문제만 / 전체 -->
+  <dialog id="dlg-retry" class="dlg-retry">
+    <div class="dlg-body">
+      <h2 id="rt-title"></h2>
+      <p class="muted">어떻게 다시 풀까요?</p>
+      <div class="retry-btns">
+        <button id="rt-wrong" type="button" class="primary"></button>
+        <button id="rt-all" type="button"></button>
+        <button id="rt-cancel" type="button" class="link">취소</button>
+      </div>
+      <p class="muted small">틀린 문제만 풀어도 다시 풀기 1번을 써요. 점수는 전에 맞힌 문제까지 합쳐서 계산해요.</p>
+    </div>
+  </dialog>
+  <script type="module" src="js/student.js?v=31"></script>
 </body>
 </html>

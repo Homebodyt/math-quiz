@@ -1,7 +1,7 @@
-import { api, isDemo } from './api.js?v=11';
+import { api, isDemo } from './api.js?v=12';
 import { problemHtml, bodyHtml, mathText } from './paper.js?v=7';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
-import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf } from './config.js?v=11';
+import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf } from './config.js?v=12';
 
 const $ = (id) => document.getElementById(id);
 const STUDENT_KEY = 'math-quiz-student';   // 학번·이름 (다음에 자동 입력)
@@ -207,11 +207,40 @@ $('set-list').addEventListener('click', async (ev) => {
   if (!b) return;
   b.disabled = true;
   try {
-    const problems = await api.getSetProblems(b.dataset.set);
-    current = { set: { id: b.dataset.set, title: b.dataset.title }, mode: b.dataset.mode || 'all', problems, answers: {}, times: null, done: false };
+    let problems = await api.getSetProblems(b.dataset.set);
+    problems.forEach((p, i) => { p.label = labelOf(p, i); });   // 일부만 풀어도 원래 번호가 보이게
+    let onlyWrong = false;
+    // 이미 푼 문제지: 틀린 문제만 / 전체 다시 고르기
+    if (b.closest('li.set-done')) {
+      const rv = await api.getReview(b.dataset.set, student.no, student.name, student.pin);
+      const wrong = new Set(rv.results.filter((r) => !r.is_correct).map((r) => r.problem_id));
+      const pick = await askRetry(b.dataset.title, wrong.size, problems.length);
+      if (!pick) { b.disabled = false; return; }
+      if (pick === 'wrong') { onlyWrong = true; problems = problems.filter((p) => wrong.has(p.id)); }
+    }
+    current = { set: { id: b.dataset.set, title: b.dataset.title }, mode: b.dataset.mode || 'all', problems, answers: {}, times: null, done: false, onlyWrong };
     if (current.mode === 'timed') startTimedIntro(); else renderSolve();
-  } catch (e) { fail(e); b.disabled = false; }
+  } catch (e) {
+    if (isAuthError(e.message)) { authFailed(e.message); return; }
+    fail(e); b.disabled = false;
+  }
 });
+// 다시 풀기 방식 고르기 → 'wrong' | 'all' | null(취소)
+function askRetry(title, nWrong, nAll) {
+  $('rt-title').textContent = title;
+  $('rt-wrong').textContent = nWrong ? `틀린 문제만 (${nWrong}문항)` : '틀린 문제 없음';
+  $('rt-wrong').disabled = nWrong === 0;
+  $('rt-all').textContent = `전체 다시 (${nAll}문항)`;
+  const dlg = $('dlg-retry');
+  return new Promise((resolve) => {
+    const done = (v) => { dlg.close(); resolve(v); };
+    $('rt-wrong').onclick = () => done('wrong');
+    $('rt-all').onclick = () => done('all');
+    $('rt-cancel').onclick = () => done(null);
+    dlg.oncancel = (e) => { e.preventDefault(); done(null); };
+    dlg.showModal();
+  });
+}
 
 // 학습지 번호(01, 생각 2 …)가 있으면 그것을, 없으면 순서 번호
 function labelOf(p, i) { return p?.label || String(i + 1); }
@@ -310,7 +339,7 @@ $('btn-submit').addEventListener('click', async () => {
 
 async function submitNow(errEl) {
   try {
-    const res = await api.submitAttempt(current.set.id, student.no, student.name, student.pin, current.answers, current.times);
+    const res = await api.submitAttempt(current.set.id, student.no, student.name, student.pin, current.answers, current.times, !!current.onlyWrong);
     current.done = true;
     renderResult(res);
   } catch (e) {
@@ -445,7 +474,8 @@ const expHtml = (t) => String(t).split('\n').map((l) => l.trim() ? `<p>${mathTex
 function renderResult(res, review = false) {
   $('result-title').textContent = current.set.title;
   $('result-score').textContent = `${res.total}문항 중 ${res.score}문항 정답`;
-  $('result-note').textContent = review ? `${fmtDate(res.created_at)}에 낸 답 기준${res.tries > 1 ? ` (${res.tries}번째 풀이)` : ''}` : '';
+  $('result-note').textContent = review ? `${fmtDate(res.created_at)}에 낸 답 기준${res.tries > 1 ? ` (${res.tries}번째 풀이)` : ''}`
+    : res.only_wrong ? `틀린 ${res.results.length}문항만 다시 풀었어요. 점수는 전에 맞힌 문제까지 합친 것이에요.` : '';
   $('result-h').textContent = review ? '문항별 해설' : '문항별 채점';
   const cats = new Map();
   for (const r of res.results) {

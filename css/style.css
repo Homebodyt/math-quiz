@@ -754,3 +754,8 @@ label.field.inline-check { display: flex; flex-direction: row; white-space: nowr
 .rec-hard .muted { font-size: .78rem; }
 .rec-level { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin: 2px 0 0; font-size: .8rem; color: var(--text-2); }
 .rec-level select { font-weight: 600; color: var(--accent); border: 1px solid #bfb6a3; border-radius: 4px; padding: 3px 6px; background: #fbf9f4; }
+/* 다시 풀기 방식 고르기 */
+.dlg-retry { width: min(420px, 92vw); }
+.dlg-retry h2 { font-size: 1.05rem; margin: 0 0 4px; word-break: keep-all; }
+.retry-btns { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 10px; }
+.retry-btns button { width: 100%; margin: 0; }

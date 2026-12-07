@@ -1,7 +1,7 @@
-import { api, isDemo } from './api.js?v=11';
+import { api, isDemo } from './api.js?v=12';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
-import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars } from './config.js?v=11';
+import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars } from './config.js?v=12';
 
 const $ = (id) => document.getElementById(id);
 const state = { problems: [], sets: [], summary: [], tab: 'dash', last: null };
@@ -102,7 +102,7 @@ function analyze(src, setId = 'all') {
     }
     const keep = new Set([...latest.values()].map((v) => v.id));
     rows = rows.filter((r) => keep.has(r.attempt_id));
-  }
+  } else if (!latestOnly) rows = rows.filter((r) => !r.carried);   // '틀린 문제만 다시'에서 옮겨 온 답은 두 번 세지 않음
   const cats = new Map(), students = new Map(), items = new Map(), attempts = new Set();
   for (const r of rows) {
     if (r.attempt_id) attempts.add(r.attempt_id);

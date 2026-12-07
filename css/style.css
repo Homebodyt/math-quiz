@@ -722,3 +722,7 @@ label.field.inline-check { display: flex; flex-direction: row; white-space: nowr
 .dash-picks .pick-main { flex: 1 1 0; }
 .dash-picks .pick-cls { flex: 0 0 24%; }
 .dash-picks .pick-diff { flex: 0 0 29%; }
+#set-list > li.set-row > .set-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 제출한 문제지: 정보 줄은 한 줄 전체, 버튼은 점수 줄 오른쪽 */
+#set-list > li.set-row.set-done > .set-meta { grid-column: 1 / -1; }
+#set-list > li.set-row.set-done > .set-tries { grid-column: 1; }

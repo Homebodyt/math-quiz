@@ -7,7 +7,7 @@ const $ = (id) => document.getElementById(id);
 const STUDENT_KEY = 'math-quiz-student';   // 학번·이름 (다음에 자동 입력)
 const PIN_KEY = 'math-quiz-pin';           // 비밀번호는 이 창을 닫으면 사라짐 (sessionStorage)
 const VIEWS = ['view-login', 'view-sets', 'view-solve', 'view-timed', 'view-result', 'view-record'];
-const MODE_LABEL = { all: '전체 보기', timed: '시간 재며 풀기', sheet: '답만 입력' };
+const MODE_LABEL = { all: '전체 보기', timed: '시간 재기', sheet: '답만 입력' };
 let student = null; // { no, name, pin }
 let current = null; // { set, problems, answers, times, idx, done }
 
@@ -179,18 +179,18 @@ function renderSetList() {
   $('set-list').innerHTML = list.map((s) => {
     const tries = done.get(s.id) || [];
     const left = MAX_TRIES - tries.length;
-    // 처음엔 [풀기] 하나, 제출한 뒤엔 [다시 풀기][해설]을 가로로 작게 (다시 풀기를 다 쓰면 [해설]만)
+    // 처음엔 [풀기] 하나, 제출한 뒤엔 [다시][해설]을 가로로 작게 (다시 풀기를 다 쓰면 [해설]만)
     const btn = tries.length === 0
       ? `<button class="primary" data-set="${esc(s.id)}" data-title="${esc(s.title)}" data-mode="${esc(s.mode || 'all')}">풀기</button>`
       : `<div class="set-btns">${left > 0
-          ? `<button data-set="${esc(s.id)}" data-title="${esc(s.title)}" data-mode="${esc(s.mode || 'all')}">다시 풀기</button>` : ''}
+          ? `<button data-set="${esc(s.id)}" data-title="${esc(s.title)}" data-mode="${esc(s.mode || 'all')}">다시</button>` : ''}
           <button class="primary" data-review="${esc(s.id)}" data-title="${esc(s.title)}">해설</button></div>`;
     const scores = tries.map((a, k) => `<span class="try-n">${k + 1}회</span> ${a.score}/${a.total}`);
     return `
       <li class="set-row${tries.length ? ' set-done' : ''}"><strong class="set-title">${esc(s.title)}</strong>
         <div class="muted small set-meta">${sel === 'all' ? `<span class="subject-tag">${esc(subjOf(s))}</span> · ` : ''}${s.problem_count}문항 <span class="pill mode-pill">${MODE_LABEL[s.mode] || MODE_LABEL.all}</span></div>
-        ${btn}
-        ${tries.length ? `<div class="set-tries"><span class="done-mark">✓ 완료 <span class="done-score">${scores[0]}</span></span>${scores.slice(1).map((x) => `<span class="done-mark more">${x}</span>`).join('')}</div>` : ''}</li>`;
+        ${tries.length ? '' : btn}
+        ${tries.length ? `<div class="set-tries"><span class="done-mark">✓ 완료 <span class="done-score">${scores[0]}</span></span>${scores.slice(1).map((x) => `<span class="done-mark more">${x}</span>`).join('')}</div>${btn}` : ''}</li>`;
   }).join('');
 }
 $('f-subject').addEventListener('change', (ev) => {

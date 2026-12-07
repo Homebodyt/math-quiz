@@ -40,7 +40,7 @@
   정답·해설은 제출 후 `submit_attempt` 결과와, 이미 제출한 문제지에 한해 `get_review`(가장 최근 응시의 내 답·정답·해설)로만 내려간다. 학생에게 정답이 새지 않게 유지할 것.
 - 교사 판별: `is_teacher()` = 로그인 이메일이 `teachers`에 있는지. RLS 정책이 모두 이것을 쓴다.
 - 새 가입은 꺼 두었다 (`disable_signup = true`). 교사 계정은 Supabase 대시보드에서 직접 만든다.
-- 적용된 마이그레이션: `schema.sql` → `002_problem_images.sql` → `003_student_pin.sql` → `004_pin_rules.sql` → `005_set_modes_and_time.sql` → `006_labels_and_done.sql` → `007_set_subject.sql` → `008_attempt_limit.sql` → `009_signup_window.sql` → `010_edit_student.sql` → `011_dash_summary.sql` → `012_set_kind.sql` → `013_review.sql` → `014_difficulty.sql` → `015_record_difficulty.sql` → `016_retry_wrong.sql` → `017_retry_wait.sql` → `018_name_check.sql`
+- 적용된 마이그레이션: `schema.sql` → `002_problem_images.sql` → `003_student_pin.sql` → `004_pin_rules.sql` → `005_set_modes_and_time.sql` → `006_labels_and_done.sql` → `007_set_subject.sql` → `008_attempt_limit.sql` → `009_signup_window.sql` → `010_edit_student.sql` → `011_dash_summary.sql` → `012_set_kind.sql` → `013_review.sql` → `014_difficulty.sql` → `015_record_difficulty.sql` → `016_retry_wrong.sql` → `017_retry_wait.sql` → `018_name_check.sql` → `019_feedback_pin.sql`
 
 ## 작업 규칙
 - **채점 규칙을 바꾸면 `js/grade.js`와 SQL `answers_match`를 같이** 고친다 (데모와 실제가 같아야 함).
@@ -60,6 +60,10 @@
 ## 지금까지의 결정
 - 호스팅은 GitHub Pages + Supabase (Netlify, 구글 Apps Script는 검토 후 제외)
 - 학생은 학번·이름 + 스스로 정한 4자리 비밀번호로 로그인한다 (계정 가입 없음). **학번·이름·비밀번호가 모두 맞아야** 함(사용자 요청, 018): 등록된 이름(교사가 수정한 이름)과 띄어쓰기 무시하고 비교, 비밀번호 확인 전에 거르고 틀린 횟수에는 안 넣음, 비밀번호 초기화 후 새로 정할 때도 이름 확인. 비밀번호는 sessionStorage(창 닫으면 다시 입력), 학번·이름은 localStorage
+- **비밀번호 직접 바꾸기**(019 `change_pin`): 내 기록 맨 아래 [비밀번호 바꾸기] → 지금/새/한 번 더. check_student로 확인(틀리면 틀린 횟수에 들어감) + easy_pin_reason, 같은 번호 거부. 성공하면 sessionStorage 비밀번호도 바꿈
+- **풀던 답 자동 저장**(학생 기기 localStorage `math-quiz-draft:학번:문제지id`, 7일): 답 고를 때·입력할 때·화면 내릴 때·시간 재기 10초마다 저장 → [풀기] 누르면 '이어서 풀까요?'(취소=지우고 처음부터). 시간 재기는 남은 순서·패스·쓴 시간까지 저장(자리 비운 시간은 안 셈). 제출 성공하면 지움. 서버에는 저장 안 함
+- **해설 '이해했어요 / 모르겠어요'**(019 `feedback` 표, `set_feedback`): 결과·다시 보기 화면 문항마다. 다시 누르면 지움. 그 문항을 제출한 학생만. 교사 대시보드 차시별(학습지 하나) 문항 칸에 '해설 보고도 모르겠다 N명' + 명단
+- **점수 변화**(내 기록): 문제지마다 1회→2회→3회 퍼센트 + 작은 꺾은선 + 바로 전보다 ▲/▼ %p
 - 가입 기간: 처음 오는 학생은 교사가 '학생' 탭에서 **가입 받기**를 연 동안만 비밀번호를 정할 수 있음. 열면 24시간 뒤 저절로 닫힘(`set_signup`, `check_student`가 `signup_open()` 확인). 학생 탭에 가입한 학생 목록(`list_students`, 최근 2일 '새로 가입' 표시) · 수정(`update_student`: 학번·이름, 학번을 고치면 attempts도 옮김) · 비밀번호 초기화 · 삭제. 이름은 가입 때 등록된 것을 유지(로그인·제출 때 학생이 입력한 이름으로 덮지 않음). 데모 모드는 교사가 건드리기 전까지 열림으로 봄. (명단 방식은 검토만 하고 보류)
 - 학생 '내 기록'은 문제지별 최근 응시 기준, 학생이 '정답률에 넣을 문제' 상자로 ★4개까지(기본, ★5가 고난도) / ★3개까지(★4~5가 고난도) 고름(사용자 요청, localStorage `math-quiz-rec-level`). 고난도는 전체 정답률·유형별·더 공부할 유형에서 빼고 요약 아래 한 줄 '★5(또는 ★4~5) 고난도 n / m 맞음 (정답률에서 제외)'로 따로(틀린 문제 목록에는 나옴, `get_my_record` items에 difficulty), 맨 위 요약은 한 줄 3칸(전체 정답률 · 푼 문제지 · 더 공부할 유형, 교사 요약과 같은 모양 — 사용자: 공간 차지 줄이기), 보충 기준은 config의 DEFAULT_THRESHOLD
 - 학번 5자리(예: 10203)면 반을 자동으로 구분한다

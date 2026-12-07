@@ -761,3 +761,31 @@ label.field.inline-check { display: flex; flex-direction: row; white-space: nowr
 .retry-btns button { width: 100%; margin: 0; }
 #set-list .retry-wait { font-size: .75rem; color: var(--text-2); align-self: center; white-space: nowrap; }
 #set-list .perfect-tag { font-size: .75rem; font-weight: 700; color: #fff; background: var(--good); padding: 1px 7px; border-radius: 2px; align-self: center; white-space: nowrap; }
+
+/* 해설 보고 이해했어요 / 모르겠어요 */
+.fb-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.fb-q { font-size: .8rem; color: var(--muted, #667); margin-right: 2px; }
+.fb-btn { width: auto; padding: 4px 11px; min-height: 30px; font-size: .82rem; border-radius: 999px; background: #fff; border: 1px solid #d4d9e0; color: #445; }
+.fb-btn.yes[aria-pressed="true"] { background: #e6f6ec; border-color: #0a8a3a; color: #0a6a2e; font-weight: 700; }
+.fb-btn.no[aria-pressed="true"] { background: #fdecec; border-color: #c62828; color: #a11d1d; font-weight: 700; }
+.fb-no { color: #c62828; }
+.fb-sum { margin-top: 8px; }
+
+/* 내 기록: 점수 변화 */
+.trend-list li.trend-row { display: block; padding: 8px 0; }
+.trend-title { font-weight: 600; font-size: .92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trend-title .muted { font-weight: 400; margin-left: 4px; }
+.trend-line { display: flex; align-items: center; gap: 8px; margin-top: 3px; flex-wrap: wrap; }
+.spark { flex: none; }
+.spark-base { stroke: #e3e6ea; stroke-width: 1; }
+.spark-line { fill: none; stroke: #0a8a3a; stroke-width: 1.6; stroke-linejoin: round; }
+.spark-dot { fill: #0a8a3a; }
+.trend-ps { font-variant-numeric: tabular-nums; font-size: .88rem; color: #556; }
+.tr-p.last { font-weight: 700; color: #111; }
+.tr-arrow { color: #aab; margin: 0 3px; }
+.tr-diff { font-size: .78rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: #eef0f3; color: #556; }
+.tr-diff.up { background: #e6f6ec; color: #0a6a2e; }
+.tr-diff.down { background: #fdecec; color: #a11d1d; }
+.rec-foot { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin: 4px 2px 12px; }
+#form-pin .field { margin-bottom: 8px; }
+.fb-sum b { white-space: nowrap; }

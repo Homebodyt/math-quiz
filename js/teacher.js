@@ -1,4 +1,4 @@
-import { api, isDemo } from './api.js?v=14';
+import { api, isDemo } from './api.js?v=15';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars } from './config.js?v=13';
@@ -195,7 +195,10 @@ async function renderDash() {
     const key = 'set:' + picks.set;
     if (!detail.has(key)) {
       $('dash-content').innerHTML = '<p class="muted view-hint">불러오는 중…</p>';
-      try { await getDetail(key, { set_id: picks.set }); } catch (e) { fail(e); return; }
+      try {
+        const [, fb] = await Promise.all([getDetail(key, { set_id: picks.set }), api.listFeedback(picks.set).catch(() => [])]);
+        detail.set('fb:' + picks.set, fb);
+      } catch (e) { fail(e); return; }
       if (seq !== dashSeq) return;   // 그사이 다른 것을 골랐음
     }
     a = analyze(detail.get(key), picks.set);
@@ -265,6 +268,15 @@ function setDetailHtml(a, th) {
   const order = new Map((set?.problem_ids || []).map((id, i) => [id, i]));
   const items = [...a.items.values()].map((it) => ({ ...it, acc: pct(it.ok, it.n), p: pmap.get(it.id) })).filter((it) => it.p)
     .sort((x, y) => (order.get(x.id) ?? 999) - (order.get(y.id) ?? 999));
+  // 해설 보고 '이해했어요 / 모르겠어요' (학생이 누른 것)
+  const names = new Map(state.last.stuList.map((st) => [st.no, st]));
+  const fb = new Map();
+  for (const f of detail.get('fb:' + picks.set) || []) {
+    if (!fb.has(f.problem_id)) fb.set(f.problem_id, { yes: 0, no: [] });
+    const x = fb.get(f.problem_id);
+    if (f.understood) x.yes++; else x.no.push(names.get(f.student_no) || { no: f.student_no, name: '' });
+  }
+  for (const it of items) it.fb = fb.get(it.id);
   return `
     <details class="acc" open>
       <summary><div class="acc-1"><span class="acc-name">학생 점수</span><span class="acc-meta">${low.length ? `<b class="bad">미도달 ${low.length}명</b>` : '<span class="good">모두 도달</span>'} / ${stus.length}명</span></div></summary>
@@ -283,7 +295,7 @@ function itemHtml(it, th) {
     <details class="acc">
       <summary>
         <div class="acc-1"><span class="acc-name item-name">${it.p.label ? `<b>${esc(it.p.label)}</b> ` : ''}${esc(short(it.p.body, 40))}</span><span class="acc-val${it.acc < th ? ' bad' : ''}">${it.acc}%</span></div>
-        <div class="acc-2">${mbar(it.acc, th)}<span class="acc-meta">${it.acc < th ? '<b class="bad">미도달</b>' : '<span class="good">도달</span>'} · 틀린 학생 ${it.n - it.ok}명 / ${it.n}명</span></div>
+        <div class="acc-2">${mbar(it.acc, th)}<span class="acc-meta">${it.acc < th ? '<b class="bad">미도달</b>' : '<span class="good">도달</span>'} · 틀린 학생 ${it.n - it.ok}명 / ${it.n}명${it.fb?.no.length ? ` <br><b class="fb-no">해설 보고도 모르겠다 ${it.fb.no.length}명</b>` : ''}</span></div>
       </summary>
       <div class="acc-body">
         <p class="muted small" style="margin:0 0 4px">유형: ${esc(it.p.category)}</p>
@@ -293,6 +305,8 @@ function itemHtml(it, th) {
         ${it.who.length ? `${subH('low', '틀린 학생', it.who.length)}
         ${whoList([...it.who].sort(byNo).map((w) => ({ st: w, extra: `<span class="who-v ans">${esc(answerText(it.p, w.given) || '빈칸')}</span>` })), 'low')}
         <div class="acc-actions"><button class="small-btn" data-copy="${esc(it.who.map((w) => `${w.no} ${w.name}`).join('\n'))}">틀린 학생 명단 복사</button></div>` : '<p class="muted small">모든 학생이 맞혔어요.</p>'}
+        ${it.fb ? `<p class="small fb-sum">해설 보고: 이해했어요 <b class="good">${it.fb.yes}명</b> · 모르겠어요 <b class="bad">${it.fb.no.length}명</b></p>
+        ${it.fb.no.length ? `${subH('low', '해설을 봐도 모르겠다는 학생', it.fb.no.length)}${whoList([...it.fb.no].sort(byNo).map((st) => ({ st, extra: '' })), 'low')}` : ''}` : ''}
       </div>
     </details>`;
 }

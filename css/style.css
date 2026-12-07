@@ -750,3 +750,5 @@ label.field.inline-check { display: flex; flex-direction: row; white-space: nowr
 .rec-kpis b { font-size: 1.45rem; }
 .rec-kpis b.bad { color: var(--critical); }
 .rec-kpis small { font-size: .7rem; color: var(--text-2); white-space: nowrap; }
+.rec-hard { margin: 8px 0 0; font-size: .85rem; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rec-hard .muted { font-size: .78rem; }

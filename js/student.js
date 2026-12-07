@@ -1,7 +1,7 @@
-import { api, isDemo } from './api.js?v=10';
+import { api, isDemo } from './api.js?v=11';
 import { problemHtml, bodyHtml, mathText } from './paper.js?v=7';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
-import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf } from './config.js?v=10';
+import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, stars, HARD_LEVEL } from './config.js?v=11';
 
 const $ = (id) => document.getElementById(id);
 const STUDENT_KEY = 'math-quiz-student';   // 학번·이름 (다음에 자동 입력)
@@ -495,25 +495,31 @@ async function showRecord() {
     $('rec-attempts').innerHTML = '<li class="muted">없음</li>';
     return;
   }
+  // 고난도(★5)는 정답률 · 더 공부할 유형에서 빼고 따로 한 줄로 보여 줌 (틀린 문제 목록에는 그대로 나옴)
+  const isHard = (it) => (it.difficulty || 2) >= HARD_LEVEL;
+  const hard = items.filter(isHard), base = items.filter((it) => !isHard(it));
   const cats = new Map();
   for (const it of items) {
     const c = cats.get(it.category) || { name: it.category, ok: 0, n: 0, wrong: [] };
-    c.n++;
-    if (it.is_correct) c.ok++; else c.wrong.push(it);
+    if (!isHard(it)) { c.n++; if (it.is_correct) c.ok++; }
+    if (!it.is_correct) c.wrong.push(it);
     cats.set(it.category, c);
   }
-  const list = [...cats.values()].map((c) => ({ ...c, acc: pct(c.ok, c.n) }))
+  const allCats = [...cats.values()].map((c) => ({ ...c, acc: pct(c.ok, c.n) }))
     .sort((a, b) => a.acc - b.acc || a.name.localeCompare(b.name, 'ko'));
-  const ok = items.filter((i) => i.is_correct).length;
+  const list = allCats.filter((c) => c.n > 0);
+  const ok = base.filter((i) => i.is_correct).length;
   const weak = list.filter((c) => c.acc < th);
+  const hardOk = hard.filter((i) => i.is_correct).length;
 
   // 한 줄에 3칸 (교사 대시보드 요약과 같은 모양)
   $('rec-summary').innerHTML = `
     <div class="kpi-strip rec-kpis">
-      <div><span>전체 정답률</span><b>${pct(ok, items.length)}%</b><small>${ok} / ${items.length} 문항</small></div>
+      <div><span>전체 정답률</span><b>${base.length ? pct(ok, base.length) + '%' : '–'}</b><small>${ok} / ${base.length} 문항</small></div>
       <div><span>푼 문제지</span><b>${new Set(items.map((i) => i.set_title)).size}개</b><small>응시 ${rec.attempts.length}회</small></div>
       <div><span>더 공부할 유형</span><b class="${weak.length ? 'bad' : ''}">${weak.length}개</b><small>정답률 ${th}% 미만</small></div>
-    </div>`;
+    </div>
+    ${hard.length ? `<p class="rec-hard"><span class="diff-pill pill">${stars(HARD_LEVEL)}</span> 고난도 <b>${hardOk} / ${hard.length}</b> 맞음 <span class="muted">(정답률에서 제외)</span></p>` : ''}`;
 
   $('rec-bars').innerHTML = list.map((c) => `
     <div class="bar-row">
@@ -529,7 +535,7 @@ async function showRecord() {
        <div>${weak.map((c) => `<span class="weak-chip">⚠ ${esc(c.name)} ${c.acc}%</span>`).join('')}</div>`
     : `<p>모든 유형이 ${th}% 이상이에요. 지금처럼 꾸준히 풀어 보세요.</p>`;
 
-  const groups = list.filter((c) => c.wrong.length);
+  const groups = allCats.filter((c) => c.wrong.length);
   $('rec-wrong').innerHTML = groups.length ? groups.map((c, gi) => `
     <details class="wrong-group" ${gi === 0 ? 'open' : ''}>
       <summary>${esc(c.name)} <span class="pill bad">✗ ${c.wrong.length}문항</span></summary>

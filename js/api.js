@@ -1,5 +1,5 @@
 // 데이터 저장소: Supabase(실제 운영) 또는 데모(브라우저 localStorage)
-import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, kindOf } from './config.js?v=10';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, kindOf } from './config.js?v=11';
 import { answersMatch, easyPinReason } from './grade.js';
 import { makeDemoData } from './demo-data.js';
 import { blobToDataUrl } from './image.js';
@@ -194,7 +194,7 @@ const demoApi = {
     for (const a of latest.values()) {
       for (const r of db.responses.filter((x) => x.attempt_id === a.id && prob.has(x.problem_id))) {
         const p = prob.get(r.problem_id);
-        const base = { set_title: setTitle.get(a.set_id), created_at: a.created_at, category: p.category, is_correct: r.is_correct, kind: p.kind };
+        const base = { set_title: setTitle.get(a.set_id), created_at: a.created_at, category: p.category, is_correct: r.is_correct, kind: p.kind, difficulty: p.difficulty || 2 };
         items.push(r.is_correct ? base : { ...base, body: p.body, choices: p.choices, image_url: p.image_url || null, given: r.given, answer: p.answer, explanation: p.explanation });
       }
     }

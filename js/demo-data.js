@@ -38,7 +38,7 @@ export function makeDemoData() {
   const rand = rng(20261205);
   const t0 = Date.parse('2026-11-02T09:00:00+09:00');
   const problems = PROBLEMS.map(([category, kind, body, choices, answer, explanation], i) => ({
-    id: `demo-p${i + 1}`, category, kind, body, choices, answer, explanation, difficulty: (i % 3) + 1,
+    id: `demo-p${i + 1}`, category, kind, body, choices, answer, explanation, difficulty: (i % 5) + 1,
     created_at: new Date(t0 + i * 1000).toISOString(),
   }));
   const sets = [

@@ -30,7 +30,7 @@
 - 뷰: `response_view` (교사 분석용, security_invoker, 맨 끝 열 `seconds`)
 - 교사 대시보드는 전체 기록을 받지 않는다(학생 수백 명·1년치가 쌓여도 빠르게). 처음엔 `dash_summary(p_latest)`가 합친 결과만 줌: `rows` = (학습지·학생·유형)마다 [set_id, 학번, 이름, 유형, 맞은 수, 푼 수, 시간 합, 시간 개수, 마지막 응시], `items` = 문항마다 [problem_id, 맞은 수, 푼 수]. 차시 하나를 고르거나 학생 '틀린 문제 · 응시 기록'을 누를 때만 `listResponses({set_id} 또는 {student_no})`로 그것만 받아 둠(teacher.js `detail` 캐시, 새로고침하면 비움). `analyze()`는 요약 줄과 자세한 기록 줄을 같은 모양(ok·n·sec·secN)으로 셈
 - 문제지 종류 `problem_sets.kind` (기본 '실전 점검', 20자까지): 교사가 문제지 창 '종류' 칸에서 고르거나 새로 적음(제안 목록 = config `KINDS` + 이미 쓴 종류, 새 문제지는 마지막 종류, 보충 문제지는 '보충'). 학생 '종류' 상자 · 대시보드 '학습지 제외'(kind = '학습지')에 씀. 옛 문제지/데모는 `kindOf()`가 제목으로 짐작('차시' → 학습지, '보충' → 보충)
-- 문제 난이도 `problems.difficulty` (별 개수 1~5, 지금은 ★1~★3만 씀, 기본 2). 처음 넣을 때 배점으로 채움: 2점 → ★1, 3점 → ★2, 4점 → ★3, 배점 없는 학습지 문제 ★1('생각 …' ★2). 교사가 문제 수정 창 '난이도'에서 바꿈(새 문제는 마지막 고른 난이도). 문제 은행에 ★ 표시. `response_view` 맨 끝 열과 `dash_summary` rows 10번째 값이 난이도((학습지·학생·유형·난이도)마다 한 줄) → 대시보드 '난이도 ★' 상자(전체 · 1개만 · 2개까지 · 3개까지)로 그 이하 문제만 계산(`analyze()`)
+- 문제 난이도 `problems.difficulty` (별 개수 1~5, **★5 = 고난도**(사용자가 쓰는 기준), 기본 2). 기존 39문항은 배점·번호로 매김(2026-12): 2점 ★1 · 3점 ★2 · 확통 26~27번 3점 ★3 · 4점 ★4 · 확통 29번 이상/가형 28번 이상 4점 ★5 · 배점 없는 학습지 문제 ★1('생각 …' ★2). 교사가 문제 수정 창 '난이도'에서 바꿈(새 문제는 마지막 고른 난이도). 문제 은행에 ★ 표시. `response_view` 맨 끝 열과 `dash_summary` rows 10번째 값이 난이도((학습지·학생·유형·난이도)마다 한 줄) → 대시보드 '난이도 ★' 상자(전체 · 1개만 · … · 4개까지)로 그 이하 문제만 계산(`analyze()`)
 - 문제지 풀이 방식 `problem_sets.mode`: `all`(전체 보기) · `timed`(시간 재며 한 문제씩, 패스 가능, 문항별 시간 `responses.seconds` 기록, 최대 3600초) · `sheet`(번호와 답 칸만)
 - 그림: Storage 버킷 `problem-images` (공개 읽기, 교사만 업로드·수정·삭제)
 - **학생(anon)은 테이블에 직접 접근 불가.** `get_open_sets`, `get_set_problems`, `check_student`, `submit_attempt`, `get_my_record`, `get_review` 함수만 호출한다.
@@ -40,7 +40,7 @@
   정답·해설은 제출 후 `submit_attempt` 결과와, 이미 제출한 문제지에 한해 `get_review`(가장 최근 응시의 내 답·정답·해설)로만 내려간다. 학생에게 정답이 새지 않게 유지할 것.
 - 교사 판별: `is_teacher()` = 로그인 이메일이 `teachers`에 있는지. RLS 정책이 모두 이것을 쓴다.
 - 새 가입은 꺼 두었다 (`disable_signup = true`). 교사 계정은 Supabase 대시보드에서 직접 만든다.
-- 적용된 마이그레이션: `schema.sql` → `002_problem_images.sql` → `003_student_pin.sql` → `004_pin_rules.sql` → `005_set_modes_and_time.sql` → `006_labels_and_done.sql` → `007_set_subject.sql` → `008_attempt_limit.sql` → `009_signup_window.sql` → `010_edit_student.sql` → `011_dash_summary.sql` → `012_set_kind.sql` → `013_review.sql` → `014_difficulty.sql`
+- 적용된 마이그레이션: `schema.sql` → `002_problem_images.sql` → `003_student_pin.sql` → `004_pin_rules.sql` → `005_set_modes_and_time.sql` → `006_labels_and_done.sql` → `007_set_subject.sql` → `008_attempt_limit.sql` → `009_signup_window.sql` → `010_edit_student.sql` → `011_dash_summary.sql` → `012_set_kind.sql` → `013_review.sql` → `014_difficulty.sql` → `015_record_difficulty.sql`
 
 ## 작업 규칙
 - **채점 규칙을 바꾸면 `js/grade.js`와 SQL `answers_match`를 같이** 고친다 (데모와 실제가 같아야 함).
@@ -61,7 +61,7 @@
 - 호스팅은 GitHub Pages + Supabase (Netlify, 구글 Apps Script는 검토 후 제외)
 - 학생은 학번·이름 + 스스로 정한 4자리 비밀번호로 로그인한다 (계정 가입 없음). 비밀번호는 sessionStorage(창 닫으면 다시 입력), 학번·이름은 localStorage
 - 가입 기간: 처음 오는 학생은 교사가 '학생' 탭에서 **가입 받기**를 연 동안만 비밀번호를 정할 수 있음. 열면 24시간 뒤 저절로 닫힘(`set_signup`, `check_student`가 `signup_open()` 확인). 학생 탭에 가입한 학생 목록(`list_students`, 최근 2일 '새로 가입' 표시) · 수정(`update_student`: 학번·이름, 학번을 고치면 attempts도 옮김) · 비밀번호 초기화 · 삭제. 이름은 가입 때 등록된 것을 유지(로그인·제출 때 학생이 입력한 이름으로 덮지 않음). 데모 모드는 교사가 건드리기 전까지 열림으로 봄. (명단 방식은 검토만 하고 보류)
-- 학생 '내 기록'은 문제지별 최근 응시 기준, 맨 위 요약은 한 줄 3칸(전체 정답률 · 푼 문제지 · 더 공부할 유형, 교사 요약과 같은 모양 — 사용자: 공간 차지 줄이기), 보충 기준은 config의 DEFAULT_THRESHOLD
+- 학생 '내 기록'은 문제지별 최근 응시 기준, 고난도(★5, config `HARD_LEVEL`)는 전체 정답률·유형별·더 공부할 유형에서 빼고 요약 아래 한 줄 '★★★★★ 고난도 n / m 맞음 (정답률에서 제외)'로 따로(틀린 문제 목록에는 나옴, `get_my_record` items에 difficulty), 맨 위 요약은 한 줄 3칸(전체 정답률 · 푼 문제지 · 더 공부할 유형, 교사 요약과 같은 모양 — 사용자: 공간 차지 줄이기), 보충 기준은 config의 DEFAULT_THRESHOLD
 - 학번 5자리(예: 10203)면 반을 자동으로 구분한다
 - 기본 보충 기준 정답률: 60%
 - 시간 재며 풀기: 시간 제한 없음. '다음'을 누른 문제는 끝(돌아갈 수 없음, 빈칸이면 확인 창). '패스'하면 맨 뒤로 가서 한 바퀴 돈 뒤 다시 나오고, 시간은 앞서 쓴 시간에 이어서 누적. 남은 문제가 모두 패스한 것이면 '그만 풀고 제출' 가능. 교사 대시보드에 유형별·문항별 평균 풀이 시간 표시
@@ -107,7 +107,7 @@
 3. 학습지 번호(01, 02, 생각 1(2) …)를 `label`에 넣는다. 문제지 제목은 'N차시 제목' 형식(차시 확인 화면에 쓰임).
    문제 끝에 출처를 붙인다. 예: `[2026학년도 9월 모의평가 23번 · 2점]`. 지수는 위첨자(x³), 아래첨자는 ₙCᵣ처럼 유니코드.
    조건 (가)(나)는 한 줄씩(→ 네모 상자), 보기 ㄱ. ㄴ. ㄷ.도 한 줄씩(→ <보기> 상자). 출처 줄의 `N점`은 화면에서 문장 끝 `[N점]`으로 바뀐다 (`js/paper.js`). 출처는 문제 왼쪽 위에 작은 회색 글씨로 나온다.
-   난이도(`difficulty`)도 정해 표에 넣는다: 기출은 배점대로(2점 ★1 · 3점 ★2 · 4점 ★3), 배점 없는 문제는 비슷한 수준으로 짐작해 사용자 확인.
+   난이도(`difficulty`, ★1~★5, ★5 = 고난도)도 정해 표에 넣는다: 기출은 위 기준(배점·번호), 학습지에 별이 적혀 있으면 그대로, 없으면 짐작해 사용자 확인.
 4. 확인을 받은 뒤 관리 API로 넣고, 학습지 제목으로 문제지를 만들어 **비공개**로 둔다. 종류(`kind`)도 넣는다: 차시 학습지는 '학습지', 실전 점검은 '실전 점검'.
 
 ## 옮긴 학습지

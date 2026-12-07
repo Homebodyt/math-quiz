@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>교사용 · 유형별 정답률</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=60">
+  <link rel="stylesheet" href="css/style.css?v=61">
   <link rel="manifest" href="manifest-teacher.webmanifest">
   <link rel="icon" href="icons/teacher-192.png">
   <link rel="apple-touch-icon" href="icons/teacher-192.png">
@@ -63,6 +63,7 @@
           <option value="1">1개만</option>
           <option value="2">2개까지</option>
           <option value="3">3개까지</option>
+          <option value="4">4개까지</option>
         </select></label>
       </div>
       <div class="dash-sub">
@@ -137,7 +138,7 @@
         <div class="row">
           <label class="field"><span>유형 (단원/개념)</span><input id="p-cat" type="text" list="cat-options" required placeholder="예: 이차방정식"></label>
           <label class="field auto"><span>학습지 번호</span><input id="p-label" type="text" maxlength="20" placeholder="예: 01" style="width:100px"></label>
-          <label class="field auto"><span>난이도</span><select id="p-diff"><option value="1">★</option><option value="2">★★</option><option value="3">★★★</option></select></label>
+          <label class="field auto"><span>난이도</span><select id="p-diff"><option value="1">★</option><option value="2">★★</option><option value="3">★★★</option><option value="4">★★★★</option><option value="5">★★★★★ 고난도</option></select></label>
           <label class="field auto"><span>형식</span><select id="p-kind"><option value="choice">객관식 (5지선다)</option><option value="short">단답형</option></select></label>
         </div>
         <datalist id="cat-options"></datalist>
@@ -241,6 +242,6 @@
   </dialog>
 
   <div id="tooltip" class="tooltip hidden" role="tooltip"></div>
-  <script type="module" src="js/teacher.js?v=27"></script>
+  <script type="module" src="js/teacher.js?v=28"></script>
 </body>
 </html>

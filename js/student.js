@@ -179,11 +179,11 @@ function renderSetList() {
   $('set-list').innerHTML = list.map((s) => {
     const tries = done.get(s.id) || [];
     const left = MAX_TRIES - tries.length;
-    // 처음엔 [풀기] 하나, 제출한 뒤엔 [다시][해설]을 가로로 작게 (다시 풀기를 다 쓰면 [해설]만)
+    // 처음엔 [풀기] 하나, 제출한 뒤엔 [풀기][해설]을 가로로 작게 (다시 풀 기회를 다 쓰면 [해설]만)
     const btn = tries.length === 0
       ? `<button class="primary" data-set="${esc(s.id)}" data-title="${esc(s.title)}" data-mode="${esc(s.mode || 'all')}">풀기</button>`
       : `<div class="set-btns">${left > 0
-          ? `<button data-set="${esc(s.id)}" data-title="${esc(s.title)}" data-mode="${esc(s.mode || 'all')}">다시</button>` : ''}
+          ? `<button data-set="${esc(s.id)}" data-title="${esc(s.title)}" data-mode="${esc(s.mode || 'all')}">풀기</button>` : ''}
           <button class="primary" data-review="${esc(s.id)}" data-title="${esc(s.title)}">해설</button></div>`;
     const scores = tries.map((a, k) => `<span class="try-n">${k + 1}회</span> ${a.score}/${a.total}`);
     return `

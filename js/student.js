@@ -1,5 +1,5 @@
 import { api, isDemo } from './api.js?v=15';
-import { problemHtml, bodyHtml, mathText } from './paper.js?v=7';
+import { problemHtml, bodyHtml, mathText } from './paper.js?v=8';
 import { Pad, drawWorkThumb } from './pad.js?v=1';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
 import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay } from './config.js?v=13';

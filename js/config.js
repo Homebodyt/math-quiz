@@ -18,3 +18,7 @@ export const kindOf = (s) => s.kind || (/차시/.test(s.title) ? '학습지' : /
 
 // 문제지 하나를 풀 수 있는 횟수 (처음 1번 + 다시 풀기 2번). SQL submit_attempt 와 같게
 export const MAX_TRIES = 3;
+// 다시 풀기는 마지막으로 푼 날(한국 날짜)부터 이 날수 뒤부터 (SQL retry_days()와 같게)
+export const RETRY_DAYS = 3;
+// 한국 날짜 번호(1970-01-01부터 며칠째)
+export const kstDay = (t) => Math.floor((new Date(t).getTime() + 9 * 3600e3) / 864e5);

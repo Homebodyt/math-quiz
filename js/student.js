@@ -1,7 +1,7 @@
-import { api, isDemo } from './api.js?v=12';
+import { api, isDemo } from './api.js?v=13';
 import { problemHtml, bodyHtml, mathText } from './paper.js?v=7';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
-import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf } from './config.js?v=12';
+import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay } from './config.js?v=13';
 
 const $ = (id) => document.getElementById(id);
 const STUDENT_KEY = 'math-quiz-student';   // 학번·이름 (다음에 자동 입력)
@@ -179,18 +179,22 @@ function renderSetList() {
   $('set-list').innerHTML = list.map((s) => {
     const tries = done.get(s.id) || [];
     const left = MAX_TRIES - tries.length;
+    // 다시 풀기는 마지막으로 푼 날부터 RETRY_DAYS일 뒤부터 → 그전엔 'M/D부터' (눌리지 않음)
+    const from = tries.length ? kstDay(tries[tries.length - 1].created_at) + RETRY_DAYS : 0;
+    const wait = from > kstDay(Date.now());
+    const fromLabel = () => { const d = new Date(from * 864e5); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}부터`; };
     // 처음엔 [풀기] 하나, 제출한 뒤엔 [풀기][해설]을 가로로 작게 (다시 풀 기회를 다 쓰면 [해설]만)
     const btn = tries.length === 0
       ? `<button class="primary" data-set="${esc(s.id)}" data-title="${esc(s.title)}" data-mode="${esc(s.mode || 'all')}">풀기</button>`
       : `<div class="set-btns">${left > 0
-          ? `<button data-set="${esc(s.id)}" data-title="${esc(s.title)}" data-mode="${esc(s.mode || 'all')}">풀기</button>` : ''}
+          && !wait ? `<button data-set="${esc(s.id)}" data-title="${esc(s.title)}" data-mode="${esc(s.mode || 'all')}">풀기</button>` : ''}
           <button class="primary" data-review="${esc(s.id)}" data-title="${esc(s.title)}">해설</button></div>`;
     const scores = tries.map((a, k) => `<span class="try-n">${k + 1}회</span> ${a.score}/${a.total}`);
     return `
       <li class="set-row${tries.length ? ' set-done' : ''}"><strong class="set-title">${esc(s.title)}</strong>
         <div class="muted small set-meta">${sel === 'all' ? `<span class="subject-tag">${esc(subjOf(s))}</span> · ` : ''}${s.problem_count}문항 <span class="pill mode-pill">${MODE_LABEL[s.mode] || MODE_LABEL.all}</span></div>
         ${tries.length ? '' : btn}
-        ${tries.length ? `<div class="set-tries"><span class="done-mark">✓ 완료 <span class="done-score">${scores[0]}</span></span>${scores.slice(1).map((x) => `<span class="done-mark more">${x}</span>`).join('')}</div>${btn}` : ''}</li>`;
+        ${tries.length ? `<div class="set-tries"><span class="done-mark">✓ 완료 <span class="done-score">${scores[0]}</span></span>${scores.slice(1).map((x) => `<span class="done-mark more">${x}</span>`).join('')}${left > 0 && wait ? `<span class="retry-wait" title="다시 풀기는 마지막으로 푼 날부터 ${RETRY_DAYS}일 뒤부터">다시 풀기 ${fromLabel()}</span>` : ''}</div>${btn}` : ''}</li>`;
   }).join('');
 }
 $('f-subject').addEventListener('change', (ev) => {

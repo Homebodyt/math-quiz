@@ -1,5 +1,5 @@
 // 데이터 저장소: Supabase(실제 운영) 또는 데모(브라우저 localStorage)
-import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, kindOf } from './config.js?v=12';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, RETRY_DAYS, kstDay, kindOf } from './config.js?v=13';
 import { answersMatch, easyPinReason } from './grade.js';
 import { makeDemoData } from './demo-data.js';
 import { blobToDataUrl } from './image.js';
@@ -224,6 +224,11 @@ const demoApi = {
     const s = db.sets.find((x) => x.id === setId && x.is_open);
     if (!s) throw new Error('지금은 풀 수 없는 문제지입니다.');
     if (db.attempts.filter((a) => a.set_id === setId && a.student_no === String(no).trim()).length >= MAX_TRIES) throw new Error('이 문제지는 3번까지만 풀 수 있어요. (처음 1번 + 다시 풀기 2번)');
+    const lastAt = db.attempts.filter((a) => a.set_id === setId && a.student_no === String(no).trim()).map((a) => a.created_at).sort().pop();
+    if (lastAt && kstDay(Date.now()) < kstDay(lastAt) + RETRY_DAYS) {
+      const d = new Date((kstDay(lastAt) + RETRY_DAYS) * 864e5);
+      throw new Error(`다시 풀기는 ${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일부터 할 수 있어요. (마지막으로 푼 날부터 ${RETRY_DAYS}일 뒤)`);
+    }
     // 틀린 문제만: 가장 최근 응시에서 맞힌 문제는 답을 옮겨 오고(carried) 나머지만 채점 (SQL submit_attempt 와 같음)
     let prevOk = null;
     if (onlyWrong) {

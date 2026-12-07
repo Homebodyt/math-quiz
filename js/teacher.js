@@ -1,4 +1,4 @@
-import { api, isDemo } from './api.js?v=13';
+import { api, isDemo } from './api.js?v=14';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars } from './config.js?v=13';

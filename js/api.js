@@ -153,6 +153,8 @@ const demoApi = {
     if (!no || !name) throw new Error('학번과 이름을 입력하세요.');
     if (!/^[0-9]{4}$/.test(pin || '')) throw new Error('비밀번호는 숫자 4자리입니다.');
     const st = db.students[no];
+    // 등록된 학생이면 이름도 맞아야 함(띄어쓰기 무시) — SQL check_student 와 같음
+    if (st && st.name.replace(/\s/g, '') !== name.replace(/\s/g, '')) throw new Error('학번과 이름이 등록된 정보와 맞지 않아요. 학번과 이름을 다시 확인하세요.');
     if (!st || st.pin == null) {
       // 데모: 교사가 한 번도 정하지 않았으면(signup_until 없음) 가입 열림으로 봄
       const open = db.signup_until === undefined || (db.signup_until && new Date(db.signup_until) > new Date());

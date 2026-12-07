@@ -220,3 +220,4 @@ grant select on public.response_view to authenticated;
 --    015_record_difficulty.sql (학생 내 기록: 고난도 ★5는 따로)
 --    016_retry_wrong.sql (다시 풀 때 틀린 문제만 / 전체)
 --    017_retry_wait.sql (다시 풀기는 며칠 뒤부터)
+--    018_name_check.sql (학생 로그인: 이름도 맞아야 함)

@@ -1,4 +1,4 @@
-import { api, isDemo } from './api.js?v=13';
+import { api, isDemo } from './api.js?v=14';
 import { problemHtml, bodyHtml, mathText } from './paper.js?v=7';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
 import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay } from './config.js?v=13';
@@ -92,7 +92,7 @@ function authFailed(msg) {
   logout();
   $('login-error').textContent = msg;
 }
-const isAuthError = (m) => /비밀번호|잠겼|등록되지/.test(m || '');
+const isAuthError = (m) => /비밀번호|잠겼|등록되지|등록된 정보/.test(m || '');
 
 // ---------------- 문제지 ----------------
 // 문제지별 제출 기록 (오래된 것부터 1회, 2회, 3회). 실패해도 목록은 보여 줌

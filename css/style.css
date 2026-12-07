@@ -726,3 +726,6 @@ label.field.inline-check { display: flex; flex-direction: row; white-space: nowr
 /* 제출한 문제지: 정보 줄은 한 줄 전체, 버튼은 점수 줄 오른쪽 */
 #set-list > li.set-row.set-done > .set-meta { grid-column: 1 / -1; }
 #set-list > li.set-row.set-done > .set-tries { grid-column: 1; }
+/* 문제 풀이 아래: [목록으로][제출하기]를 오른쪽 아래에 나란히 */
+.solve-btns { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 14px; }
+.solve-btns button { flex: none; width: auto; margin: 0; }

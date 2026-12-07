@@ -507,11 +507,12 @@ async function showRecord() {
   const ok = items.filter((i) => i.is_correct).length;
   const weak = list.filter((c) => c.acc < th);
 
+  // 한 줄에 3칸 (교사 대시보드 요약과 같은 모양)
   $('rec-summary').innerHTML = `
-    <div class="kpis" style="margin:8px 0 0">
-      <div class="kpi"><div class="label">전체 정답률</div><div class="value">${pct(ok, items.length)}%</div><div class="sub">${ok} / ${items.length} 문항</div></div>
-      <div class="kpi"><div class="label">푼 문제지</div><div class="value">${new Set(items.map((i) => i.set_title)).size}개</div><div class="sub">응시 ${rec.attempts.length}회</div></div>
-      <div class="kpi"><div class="label">더 공부할 유형</div><div class="value">${weak.length}개</div><div class="sub">정답률 ${th}% 미만</div></div>
+    <div class="kpi-strip rec-kpis">
+      <div><span>전체 정답률</span><b>${pct(ok, items.length)}%</b><small>${ok} / ${items.length} 문항</small></div>
+      <div><span>푼 문제지</span><b>${new Set(items.map((i) => i.set_title)).size}개</b><small>응시 ${rec.attempts.length}회</small></div>
+      <div><span>더 공부할 유형</span><b class="${weak.length ? 'bad' : ''}">${weak.length}개</b><small>정답률 ${th}% 미만</small></div>
     </div>`;
 
   $('rec-bars').innerHTML = list.map((c) => `

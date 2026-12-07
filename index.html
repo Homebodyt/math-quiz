@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>수학 문제 풀기</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=65">
+  <link rel="stylesheet" href="css/style.css?v=66">
   <link rel="manifest" href="manifest-student.webmanifest">
   <link rel="icon" href="icons/student-192.png">
   <link rel="apple-touch-icon" href="icons/student-192.png">
@@ -59,8 +59,7 @@
       <div class="set-filters">
         <label class="sel-box"><span>과목</span><select id="f-subject" aria-label="과목"></select></label>
         <label class="sel-box"><span>종류</span><select id="f-kind" aria-label="문제지 종류"></select></label>
-        <label class="sel-box"><span>상태</span><select id="f-done" aria-label="완료 여부">
-          <option value="all">전체</option><option value="todo">미완료</option><option value="done">완료</option></select></label>
+        <label class="sel-box"><span>상태</span><select id="f-done" aria-label="푼 상태"></select></label>
       </div>
       <div id="subject-hint" class="subject-hint"></div>
       <ul id="set-list" class="list"></ul>
@@ -176,6 +175,6 @@
       <p class="muted small">틀린 문제만 풀어도 다시 풀기 1번을 써요. 다음 다시 풀기는 3일 뒤부터 할 수 있어요. 점수는 전에 맞힌 문제까지 합쳐서 계산해요.</p>
     </div>
   </dialog>
-  <script type="module" src="js/student.js?v=33"></script>
+  <script type="module" src="js/student.js?v=34"></script>
 </body>
 </html>

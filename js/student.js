@@ -161,7 +161,6 @@ function renderSetList() {
   const count = (sub) => sets.filter((s) => sub === 'all' || subjOf(s) === sub).length;
   $('f-subject').innerHTML = ['all', ...subjects].map((sub) =>
     `<option value="${esc(sub)}"${sub === sel ? ' selected' : ''}>${sub === 'all' ? '전체' : esc(sub)} (${count(sub)})</option>`).join('');
-  $('f-done').value = doneFilter;
   $('subject-hint').innerHTML = saved ? ''
     : `<span class="subject-first">‘과목’ 상자를 눌러 내 과목을 골라 주세요. 다음부터 그 과목 문제지만 먼저 보여요.</span>`;
   const bySubject = sets.filter((s) => sel === 'all' || subjOf(s) === sel);
@@ -171,10 +170,24 @@ function renderSetList() {
   $('f-kind').innerHTML = ['all', ...kinds].map((k) =>
     `<option value="${esc(k)}"${k === kindFilter ? ' selected' : ''}>${k === 'all' ? '전체' : esc(k)} (${bySubject.filter((s) => k === 'all' || kindOf(s) === k).length})</option>`).join('');
   const byKind = bySubject.filter((s) => kindFilter === 'all' || kindOf(s) === kindFilter);
-  const list = byKind.filter((s) => doneFilter === 'all' || (doneFilter === 'done') === done.has(s.id));
+  // 상태: 안 푼 것 / 다시 풀 것(가장 최근 점수가 만점이 아니고 기회가 남음) / 다 맞음(가장 최근 만점) / 기회 끝
+  const stateOf = (s) => {
+    const t = done.get(s.id) || [];
+    if (!t.length) return 'todo';
+    const last = t[t.length - 1];
+    if (last.score >= last.total) return 'perfect';
+    return t.length < MAX_TRIES ? 'retry' : 'over';
+  };
+  const STATES = [['all', '전체'], ['todo', '안 푼 것'], ['retry', '다시 풀 것'], ['perfect', '다 맞음'], ['over', '기회 끝']];
+  if (!STATES.some(([v]) => v === doneFilter)) doneFilter = 'all';
+  $('f-done').innerHTML = STATES.map(([v, t]) => {
+    const n = byKind.filter((s) => v === 'all' || stateOf(s) === v).length;
+    return (v === 'all' || n || v === doneFilter) ? `<option value="${v}"${v === doneFilter ? ' selected' : ''}>${t} (${n})</option>` : '';
+  }).join('');
+  const list = byKind.filter((s) => doneFilter === 'all' || stateOf(s) === doneFilter);
   $('set-empty').textContent = sets.length === 0 ? '지금 풀 수 있는 문제지가 없습니다.'
     : bySubject.length === 0 ? `‘${sel}’ 과목에 공개된 문제지가 아직 없어요. 과목을 ‘전체’로 바꾸면 다른 과목도 볼 수 있어요.`
-    : doneFilter === 'done' ? '아직 완료한 문제지가 없어요.' : '남은 문제지가 없어요. 모두 완료했어요!';
+    : ({ todo: '안 푼 문제지가 없어요. 모두 풀었어요!', retry: '다시 풀 문제지가 없어요.', perfect: '아직 다 맞은 문제지가 없어요.', over: '기회를 다 쓴 문제지가 없어요.' })[doneFilter] || '문제지가 없어요.';
   $('set-empty').classList.toggle('hidden', list.length > 0);
   $('set-list').innerHTML = list.map((s) => {
     const tries = done.get(s.id) || [];
@@ -194,7 +207,7 @@ function renderSetList() {
       <li class="set-row${tries.length ? ' set-done' : ''}"><strong class="set-title">${esc(s.title)}</strong>
         <div class="muted small set-meta">${sel === 'all' ? `<span class="subject-tag">${esc(subjOf(s))}</span> · ` : ''}${s.problem_count}문항 <span class="pill mode-pill">${MODE_LABEL[s.mode] || MODE_LABEL.all}</span></div>
         ${tries.length ? '' : btn}
-        ${tries.length ? `<div class="set-tries"><span class="done-mark">✓ 완료 <span class="done-score">${scores[0]}</span></span>${scores.slice(1).map((x) => `<span class="done-mark more">${x}</span>`).join('')}${left > 0 && wait ? `<span class="retry-wait" title="다시 풀기는 마지막으로 푼 날부터 ${RETRY_DAYS}일 뒤부터">다시 풀기 ${fromLabel()}</span>` : ''}</div>${btn}` : ''}</li>`;
+        ${tries.length ? `<div class="set-tries"><span class="done-mark">✓ 완료 <span class="done-score">${scores[0]}</span></span>${scores.slice(1).map((x) => `<span class="done-mark more">${x}</span>`).join('')}${stateOf(s) === 'perfect' ? '<span class="perfect-tag">다 맞음</span>' : left > 0 && wait ? `<span class="retry-wait" title="다시 풀기는 마지막으로 푼 날부터 ${RETRY_DAYS}일 뒤부터">다시 풀기 ${fromLabel()}</span>` : ''}</div>${btn}` : ''}</li>`;
   }).join('');
 }
 $('f-subject').addEventListener('change', (ev) => {

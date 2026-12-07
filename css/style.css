@@ -760,3 +760,4 @@ label.field.inline-check { display: flex; flex-direction: row; white-space: nowr
 .retry-btns { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 10px; }
 .retry-btns button { width: 100%; margin: 0; }
 #set-list .retry-wait { font-size: .75rem; color: var(--text-2); align-self: center; white-space: nowrap; }
+#set-list .perfect-tag { font-size: .75rem; font-weight: 700; color: #fff; background: var(--good); padding: 1px 7px; border-radius: 2px; align-self: center; white-space: nowrap; }

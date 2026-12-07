@@ -1,7 +1,7 @@
 import { api, isDemo } from './api.js?v=11';
 import { problemHtml, bodyHtml, mathText } from './paper.js?v=7';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
-import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, stars, HARD_LEVEL } from './config.js?v=11';
+import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf } from './config.js?v=11';
 
 const $ = (id) => document.getElementById(id);
 const STUDENT_KEY = 'math-quiz-student';   // 학번·이름 (다음에 자동 입력)
@@ -486,7 +486,21 @@ async function showRecord() {
     if (isAuthError(e.message)) { authFailed(e.message); return; }
     $('rec-summary').innerHTML = ''; fail(e); return;
   }
+  lastRec = rec;
+  renderRecord();
+}
+// 정답률 기준: '★4개까지'(기본, ★5 고난도는 따로) 또는 '★3개까지'(★4·★5를 따로). 기기에 기억
+const REC_LEVEL_KEY = 'math-quiz-rec-level';
+let lastRec = null;
+$('f-rec-level').value = localStorage.getItem(REC_LEVEL_KEY) === '3' ? '3' : '4';
+$('f-rec-level').addEventListener('change', (ev) => {
+  localStorage.setItem(REC_LEVEL_KEY, ev.target.value);
+  if (lastRec) renderRecord();
+});
+function renderRecord() {
+  const rec = lastRec;
   const th = DEFAULT_THRESHOLD;
+  const hardFrom = Number($('f-rec-level').value) + 1;   // 이 별 개수부터 고난도
   const items = rec.items || [];
   if (!items.length) {
     $('rec-summary').innerHTML = '<p>아직 푼 문제지가 없습니다. 문제지를 풀면 여기에 기록이 쌓입니다.</p>';
@@ -496,7 +510,7 @@ async function showRecord() {
     return;
   }
   // 고난도(★5)는 정답률 · 더 공부할 유형에서 빼고 따로 한 줄로 보여 줌 (틀린 문제 목록에는 그대로 나옴)
-  const isHard = (it) => (it.difficulty || 2) >= HARD_LEVEL;
+  const isHard = (it) => (it.difficulty || 2) >= hardFrom;
   const hard = items.filter(isHard), base = items.filter((it) => !isHard(it));
   const cats = new Map();
   for (const it of items) {
@@ -519,7 +533,7 @@ async function showRecord() {
       <div><span>푼 문제지</span><b>${new Set(items.map((i) => i.set_title)).size}개</b><small>응시 ${rec.attempts.length}회</small></div>
       <div><span>더 공부할 유형</span><b class="${weak.length ? 'bad' : ''}">${weak.length}개</b><small>정답률 ${th}% 미만</small></div>
     </div>
-    ${hard.length ? `<p class="rec-hard"><span class="diff-pill pill">${stars(HARD_LEVEL)}</span> 고난도 <b>${hardOk} / ${hard.length}</b> 맞음 <span class="muted">(정답률에서 제외)</span></p>` : ''}`;
+    ${hard.length ? `<p class="rec-hard"><span class="diff-pill pill">★${hardFrom}${hardFrom < 5 ? '~5' : ''}</span> 고난도 <b>${hardOk} / ${hard.length}</b> 맞음 <span class="muted">(정답률에서 제외)</span></p>` : ''}`;
 
   $('rec-bars').innerHTML = list.map((c) => `
     <div class="bar-row">

@@ -20,6 +20,7 @@
 | `js/config.js` | Supabase URL·anon 키 (비우면 데모 모드), 보충 기준 정답률 |
 | `js/grade.js` | 채점 규칙(`answersMatch`), `esc`, `imgHtml` |
 | `js/paper.js` | 학생 풀이 화면을 **모의고사 시험지처럼** 그리기 (명조체, 문자 기울임, 조건·보기 상자, 배점, ①~⑤ 가로 배치) |
+| `js/pad.js` | 수업 모드 펜 풀이 칸(`Pad`)과 풀이 그림(`drawWorkThumb`). 저장 모양 `{"v":1,"h":높이,"s":[[색,x0,y0,dx,dy,…]]}` (가로 1000칸 기준 정수, 차이로 저장) |
 | `js/image.js` | 업로드 전 사진 축소(최대 1400px, webp) |
 | `js/demo-data.js` | 데모용 예시 문제 18개와 가상 학생 24명 |
 | `supabase/schema.sql` | DB 전체 설정 (새 프로젝트용) |
@@ -33,14 +34,14 @@
 - 문제 난이도 `problems.difficulty` (별 개수 1~5, **★5 = 고난도**(사용자가 쓰는 기준), 기본 2). 기존 39문항은 배점·번호로 매김(2026-12): 2점 ★1 · 3점 ★2 · 확통 26~27번 3점 ★3 · 4점 ★4 · 확통 29번 이상/가형 28번 이상 4점 ★5 · 배점 없는 학습지 문제 ★1('생각 …' ★2). 교사가 문제 수정 창 '난이도'에서 바꿈(새 문제는 마지막 고른 난이도). 문제 은행에 ★ 표시. `response_view` 맨 끝 열과 `dash_summary` rows 10번째 값이 난이도((학습지·학생·유형·난이도)마다 한 줄) → 대시보드 '난이도 ★' 상자(전체 · 1개만 · … · 4개까지)로 그 이하 문제만 계산(`analyze()`)
 - 문제지 풀이 방식 `problem_sets.mode`: `all`(전체 보기) · `timed`(시간 재며 한 문제씩, 패스 가능, 문항별 시간 `responses.seconds` 기록, 최대 3600초) · `sheet`(번호와 답 칸만)
 - 그림: Storage 버킷 `problem-images` (공개 읽기, 교사만 업로드·수정·삭제)
-- **학생(anon)은 테이블에 직접 접근 불가.** `get_open_sets`, `get_set_problems`, `check_student`, `submit_attempt`, `get_my_record`, `get_review` 함수만 호출한다.
+- **학생(anon)은 테이블에 직접 접근 불가.** `get_open_sets`, `get_set_problems`, `check_student`, `submit_attempt`, `get_my_record`, `get_review`, `set_feedback`, `change_pin`, `live_ping`, `save_work` 함수만 호출한다.
   학생용 함수는 실패를 예외 대신 `{"error": "..."}`로 돌려준다(비밀번호 실패 횟수를 저장하려고). `js/api.js`의 `unwrap()`이 이를 오류로 바꾼다.
   비밀번호: pgcrypto bcrypt 해시. 틀린 횟수는 맞힐 때까지 누적, 5번째 10분·10번째부터 5번마다 1시간 잠금. 교사 '비밀번호 초기화'는 `pin_hash`를 비움(행은 남음) → 본인이 언제든 새로 정함. 행을 지우면(삭제) 새 학생 취급.
   쉬운 비밀번호(반복·연속·ABAB/AABB·학번 포함·흔한 숫자) 금지: SQL `easy_pin_reason`과 JS `easyPinReason`(grade.js)을 **같게** 유지 (1만 개 전수 비교로 검증함).
   정답·해설은 제출 후 `submit_attempt` 결과와, 이미 제출한 문제지에 한해 `get_review`(가장 최근 응시의 내 답·정답·해설)로만 내려간다. 학생에게 정답이 새지 않게 유지할 것.
 - 교사 판별: `is_teacher()` = 로그인 이메일이 `teachers`에 있는지. RLS 정책이 모두 이것을 쓴다.
 - 새 가입은 꺼 두었다 (`disable_signup = true`). 교사 계정은 Supabase 대시보드에서 직접 만든다.
-- 적용된 마이그레이션: `schema.sql` → `002_problem_images.sql` → `003_student_pin.sql` → `004_pin_rules.sql` → `005_set_modes_and_time.sql` → `006_labels_and_done.sql` → `007_set_subject.sql` → `008_attempt_limit.sql` → `009_signup_window.sql` → `010_edit_student.sql` → `011_dash_summary.sql` → `012_set_kind.sql` → `013_review.sql` → `014_difficulty.sql` → `015_record_difficulty.sql` → `016_retry_wrong.sql` → `017_retry_wait.sql` → `018_name_check.sql` → `019_feedback_pin.sql`
+- 적용된 마이그레이션: `schema.sql` → `002_problem_images.sql` → `003_student_pin.sql` → `004_pin_rules.sql` → `005_set_modes_and_time.sql` → `006_labels_and_done.sql` → `007_set_subject.sql` → `008_attempt_limit.sql` → `009_signup_window.sql` → `010_edit_student.sql` → `011_dash_summary.sql` → `012_set_kind.sql` → `013_review.sql` → `014_difficulty.sql` → `015_record_difficulty.sql` → `016_retry_wrong.sql` → `017_retry_wait.sql` → `018_name_check.sql` → `019_feedback_pin.sql` → `020_class_mode.sql`
 
 ## 작업 규칙
 - **채점 규칙을 바꾸면 `js/grade.js`와 SQL `answers_match`를 같이** 고친다 (데모와 실제가 같아야 함).
@@ -63,6 +64,7 @@
 - **비밀번호 직접 바꾸기**(019 `change_pin`): 내 기록 맨 아래 [비밀번호 바꾸기] → 지금/새/한 번 더. check_student로 확인(틀리면 틀린 횟수에 들어감) + easy_pin_reason, 같은 번호 거부. 성공하면 sessionStorage 비밀번호도 바꿈
 - **풀던 답 자동 저장**(학생 기기 localStorage `math-quiz-draft:학번:문제지id`, 7일): 답 고를 때·입력할 때·화면 내릴 때·시간 재기 10초마다 저장 → [풀기] 누르면 '이어서 풀까요?'(취소=지우고 처음부터). 시간 재기는 남은 순서·패스·쓴 시간까지 저장(자리 비운 시간은 안 셈). 제출 성공하면 지움. 서버에는 저장 안 함
 - **해설 '이해했어요 / 모르겠어요'**(019 `feedback` 표, `set_feedback`): 결과·다시 보기 화면 문항마다. 다시 누르면 지움. 그 문항을 제출한 학생만. 교사 대시보드 차시별(학습지 하나) 문항 칸에 '해설 보고도 모르겠다 N명' + 명단
+- **수업 모드**(020, 사용자 요청 · 이름도 사용자가 고름. 학생은 개인 아이패드, 갤럭시탭도 되게): 교사 문제지 목록 [수업] → 수업 화면(`dlg-live`)에서 [수업 시작](`set_live`, 공개도 켬, `problem_sets.live_on/live_at/live_ended_at`). 학생 목록 맨 위에 빨간 '수업 중' 칸 → [수업 들어가기] → 한 문제씩(번호 줄로 이동), 위 문제(답은 지금처럼 문제 안), 아래 펜 풀이 칸(검정·파랑·빨강, 획 지우개(펜 뒤 버튼도), 이동, 되돌리기, 칸 늘리기(아래 끝에 쓰면 저절로), 전체 지우기). 태블릿을 눕히면 문제 왼쪽 · 풀이 오른쪽. 펜을 한 번 쓰면 그 기기는 손가락으로 안 그려짐(손바닥 무시, 손가락은 칸 이동, localStorage `math-quiz-pen`). 답 · 풀이는 기기 draft(`classLive`, `works`, `idx`)에, 풀이는 2.5초 뒤 `save_work`로 서버 `work` 표(제출 전 attempt_id null, 제출하면 `submit_attempt`가 그 응시에 붙임). 15초마다(무언가 하면 5초 안에) `live_ping` → `live_seen`(들어온 때 · 마지막 신호 · 마지막 활동 · 답한 수 · 풀이 쓴 수 · 보는 번호) + 수업 끝났는지 앎 → **자동 제출**(사용자 요청). 아무것도 안 했으면 제출 안 함(풀이 횟수 안 씀). 들어와서 3분 동안 아무것도 안 하면 학생 화면에 노란 경고, 교사 화면에 '⚠ 아무것도 안 함'(사용자 요청). 기기가 꺼져 있었으면 다음에 목록을 열 때 자동 제출(`submitLeftovers`). 수업 모드 응시도 **풀이 횟수 3번에 들어감**(사용자 요청), 수업 중 · 끝난 지 3시간 안에는 '3일 기다림' 없음, `attempts.in_class`. 교사 수업 화면: 반 상자(들어온 학생이 가장 많은 반 기본) · 보는 문항(학생이 지금 보는 문항 / N번) · 요약(들어옴 · 제출 · 아무것도 안 함 · 멈춤/끊김(45초 신호 없음, 5분 활동 없음) · 안 들어옴) · 학생 칸(상태 색 띠 + 풀이 그림), 5초마다 바뀐 풀이만 받음, 누르면 크게(◀ ▶ 다음 학생). 대시보드 문항 칸 [펜 풀이 보기]: 학생마다 가장 최근 응시의 풀이(✓/✗). 학생 결과 · 해설 다시 보기에도 '내 풀이'(`get_review`의 work). 풀이는 한 문항 2~6KB → 서버에 계속 둠(구글 드라이브 백업은 사용자가 나중에 결정)
 - **점수 변화**(내 기록): 문제지마다 1회→2회→3회 퍼센트 + 작은 꺾은선 + 바로 전보다 ▲/▼ %p
 - 가입 기간: 처음 오는 학생은 교사가 '학생' 탭에서 **가입 받기**를 연 동안만 비밀번호를 정할 수 있음. 열면 24시간 뒤 저절로 닫힘(`set_signup`, `check_student`가 `signup_open()` 확인). 학생 탭에 가입한 학생 목록(`list_students`, 최근 2일 '새로 가입' 표시) · 수정(`update_student`: 학번·이름, 학번을 고치면 attempts도 옮김) · 비밀번호 초기화 · 삭제. 이름은 가입 때 등록된 것을 유지(로그인·제출 때 학생이 입력한 이름으로 덮지 않음). 데모 모드는 교사가 건드리기 전까지 열림으로 봄. (명단 방식은 검토만 하고 보류)
 - 학생 '내 기록'은 문제지별 최근 응시 기준, 학생이 '정답률에 넣을 문제' 상자로 ★4개까지(기본, ★5가 고난도) / ★3개까지(★4~5가 고난도) 고름(사용자 요청, localStorage `math-quiz-rec-level`). 고난도는 전체 정답률·유형별·더 공부할 유형에서 빼고 요약 아래 한 줄 '★5(또는 ★4~5) 고난도 n / m 맞음 (정답률에서 제외)'로 따로(틀린 문제 목록에는 나옴, `get_my_record` items에 difficulty), 맨 위 요약은 한 줄 3칸(전체 정답률 · 푼 문제지 · 더 공부할 유형, 교사 요약과 같은 모양 — 사용자: 공간 차지 줄이기), 보충 기준은 config의 DEFAULT_THRESHOLD

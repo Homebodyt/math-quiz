@@ -1,6 +1,7 @@
 import { api, isDemo } from './api.js?v=15';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
+import { drawWorkThumb } from './pad.js?v=1';
 import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars } from './config.js?v=13';
 
 const $ = (id) => document.getElementById(id);
@@ -305,6 +306,7 @@ function itemHtml(it, th) {
         ${it.who.length ? `${subH('low', '틀린 학생', it.who.length)}
         ${whoList([...it.who].sort(byNo).map((w) => ({ st: w, extra: `<span class="who-v ans">${esc(answerText(it.p, w.given) || '빈칸')}</span>` })), 'low')}
         <div class="acc-actions"><button class="small-btn" data-copy="${esc(it.who.map((w) => `${w.no} ${w.name}`).join('\n'))}">틀린 학생 명단 복사</button></div>` : '<p class="muted small">모든 학생이 맞혔어요.</p>'}
+        <div class="acc-actions"><button class="small-btn" data-works="${esc(it.id)}">펜 풀이 보기</button></div><div class="wk-grid lv-grid"></div>
         ${it.fb ? `<p class="small fb-sum">해설 보고: 이해했어요 <b class="good">${it.fb.yes}명</b> · 모르겠어요 <b class="bad">${it.fb.no.length}명</b></p>
         ${it.fb.no.length ? `${subH('low', '해설을 봐도 모르겠다는 학생', it.fb.no.length)}${whoList([...it.fb.no].sort(byNo).map((st) => ({ st, extra: '' })), 'low')}` : ''}` : ''}
       </div>
@@ -382,6 +384,8 @@ $('dash-content').addEventListener('click', async (e) => {
   if (cp) { try { await navigator.clipboard.writeText(cp.dataset.copy); toast('명단을 복사했습니다'); } catch { prompt('명단', cp.dataset.copy); } return; }
   const d = e.target.closest('[data-detail]');
   if (d) { openStudent(d.dataset.detail); return; }
+  const wb = e.target.closest('[data-works]');
+  if (wb) { showItemWorks(wb); return; }
   const ps = e.target.closest('[data-pick-set]');
   if (ps) { picks.set = ps.dataset.pickSet; renderDash(); return; }
   const g = e.target.closest('[data-goto-stu]');
@@ -659,10 +663,10 @@ function renderSets() {
   const list = state.sets.filter((s) => (selS === 'all' || subj(s) === selS) && (selO === 'all' || (selO === 'open') === !!s.is_open));
   $('set-list').innerHTML = list.map((s) => `
     <li class="tset">
-      <div class="tset-1"><strong class="tset-title">${esc(s.title)}</strong>
+      <div class="tset-1"><strong class="tset-title">${s.live_on ? '<span class="live-tag"><span class="live-dot"></span>수업 중</span> ' : ''}${esc(s.title)}</strong>
         <button class="sw ${s.is_open ? 'on' : ''}" data-toggle="${esc(s.id)}" aria-pressed="${!!s.is_open}" title="눌러서 공개/비공개 바꾸기"><span class="sw-knob"></span>${s.is_open ? '공개' : '비공개'}</button></div>
       <div class="tset-2"><span class="muted small grow">${selS === 'all' ? esc(subj(s)) + ' · ' : ''}${esc(kindOf(s))} · ${s.problem_ids.length}문항 · 응시 ${takers.get(s.id)?.size || 0}명 · ${MODE_LABEL[s.mode] || MODE_LABEL.all}</span>
-        <button class="link small" data-edit="${esc(s.id)}">수정</button><button class="link small danger" data-del="${esc(s.id)}">삭제</button></div></li>`).join('')
+        <button class="link small${s.live_on ? ' live-link' : ''}" data-live="${esc(s.id)}">${s.live_on ? '수업 화면' : '수업'}</button><button class="link small" data-edit="${esc(s.id)}">수정</button><button class="link small danger" data-del="${esc(s.id)}">삭제</button></div></li>`).join('')
     || `<li class="muted">${state.sets.length ? '조건에 맞는 문제지가 없습니다.' : '문제지가 없습니다.'}</li>`;
 }
 $('ts-subject').addEventListener('change', renderSets);
@@ -672,12 +676,193 @@ $('set-list').addEventListener('click', async (e) => {
   if (!b) return;
   try {
     if (b.dataset.toggle) { const s = state.sets.find((x) => x.id === b.dataset.toggle); await api.setOpen(s.id, !s.is_open); }
+    else if (b.dataset.live) { openLive(b.dataset.live); return; }
     else if (b.dataset.edit) { openSetDialog(state.sets.find((x) => x.id === b.dataset.edit)); return; }
     else if (b.dataset.del) { if (!confirm('문제지를 삭제할까요?\n이 문제지의 학생 풀이 기록도 함께 삭제됩니다. (문제 은행의 문제는 남습니다)')) return; await api.deleteSet(b.dataset.del); }
     await loadAll(); fillFilters(); renderSets();
   } catch (err) { fail(err); }
 });
 $('btn-new-set').addEventListener('click', () => openSetDialog(null));
+// ---------------- 수업 모드 (교사) ----------------
+// 문제지 목록의 [수업] → 수업 화면: 시작/끝, 학생마다 상태 · 답한 수 · 펜 풀이(지금 보는 문항 또는 고른 문항)를 5초마다 새로
+const LV_IDLE_MS = 3 * 60e3, LV_STALL_MS = 5 * 60e3, LV_LOST_MS = 45e3;
+const live = { set: null, liveAt: null, seen: new Map(), work: new Map(), atts: new Map(), since: null, timer: null, roster: null, cls: null, sig: '', list: [] };
+const probLabel = (s, pid) => { const i = s.problem_ids.indexOf(pid); const p = state.problems.find((x) => x.id === pid); return p?.label || String(i + 1); };
+async function openLive(setId) {
+  const s = state.sets.find((x) => x.id === setId);
+  if (!s) return;
+  Object.assign(live, { set: s, liveAt: s.live_at, seen: new Map(), work: new Map(), atts: new Map(), since: null, cls: null, sig: '' });
+  try { live.roster = await api.listStudents(); } catch { live.roster = live.roster || []; }
+  $('lv-prob').innerHTML = `<option value="cur">학생이 지금 보는 문항</option>` + s.problem_ids.map((pid) => `<option value="${esc(pid)}">${esc(probLabel(s, pid))}번</option>`).join('');
+  liveHead();
+  $('lv-grid').innerHTML = s.live_at ? '<p class="muted">불러오는 중…</p>' : '';
+  $('dlg-live').showModal();
+  await pollLive();
+  clearInterval(live.timer);
+  live.timer = setInterval(() => { if (live.set.live_on || Date.now() - Date.parse(live.set.live_ended_at || 0) < 5 * 60e3) pollLive(); }, 5000);
+}
+$('dlg-live').addEventListener('close', () => { clearInterval(live.timer); live.timer = null; renderSets(); });
+function liveHead() {
+  const s = live.set;
+  const hm = (t) => new Date(t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+  $('lv-title').textContent = s.title;
+  $('lv-state').innerHTML = s.live_on ? `<span class="live-tag"><span class="live-dot"></span>수업 중</span> <span class="muted small">${hm(s.live_at)} 시작</span>`
+    : s.live_at ? `<span class="muted small">수업 끝남 · ${hm(s.live_at)}~${s.live_ended_at ? hm(s.live_ended_at) : ''}</span>`
+    : '<span class="muted small">[수업 시작]을 누르면 학생 태블릿 목록 맨 위에 이 문제지가 뜨고, 펜으로 풀이를 쓰며 풀어요.</span>';
+  $('lv-toggle').textContent = s.live_on ? '수업 끝' : s.live_at ? '새 수업 시작' : '수업 시작';
+  $('lv-toggle').classList.toggle('danger-btn', !!s.live_on);
+}
+$('lv-toggle').addEventListener('click', async () => {
+  const s = live.set;
+  const msg = s.live_on ? '수업을 끝낼까요?\n학생 기기에서 쓴 데까지 15초 안에 자동으로 제출돼요. (아무것도 안 쓴 학생은 제출되지 않아요)'
+    : s.live_at ? '새 수업을 시작할까요?\n지난 수업 화면 기록은 새 수업과 따로 보여요.'
+    : '수업을 시작할까요?\n이 문제지가 공개되고, 학생 태블릿에 ‘수업 중’으로 떠요. 수업 모드로 낸 것도 풀이 횟수(3번)에 들어가요.';
+  if (!confirm(msg)) return;
+  $('lv-toggle').disabled = true;
+  try {
+    const r = await api.setLive(s.id, !s.live_on);
+    if (r.live_on) Object.assign(s, { live_on: true, live_at: r.live_at, live_ended_at: null, is_open: true });
+    else Object.assign(s, { live_on: false, live_ended_at: new Date().toISOString() });
+    Object.assign(live, { liveAt: s.live_at, seen: new Map(), work: new Map(), atts: new Map(), since: null, sig: '' });
+    liveHead();
+    await pollLive();
+  } catch (e) { alert(e.message); }
+  finally { $('lv-toggle').disabled = false; }
+});
+async function pollLive() {
+  if (!live.liveAt) { renderLive(); return; }
+  try {
+    const r = await api.liveBoard(live.set.id, live.liveAt, live.since);
+    live.seen = new Map(r.seen.map((x) => [x.student_no, x]));
+    for (const w of r.work) { live.work.set(w.student_no + '|' + w.problem_id, w); if (!live.since || w.updated_at > live.since) live.since = w.updated_at; }
+    live.atts = new Map();
+    for (const a of r.attempts.sort((x, y) => x.created_at.localeCompare(y.created_at))) live.atts.set(a.student_no, a);
+    $('lv-error').textContent = '';
+  } catch (e) { $('lv-error').textContent = '불러오기 실패 (5초 뒤 다시): ' + e.message; }
+  renderLive();
+}
+$('lv-class').addEventListener('change', () => { live.cls = $('lv-class').value; live.sig = ''; renderLive(); });
+$('lv-prob').addEventListener('change', () => { live.sig = ''; renderLive(); });
+function liveStatus(no) {
+  const now = Date.now(), a = live.atts.get(no), x = live.seen.get(no);
+  if (a) return { k: 'done', t: `제출 ${a.score}/${a.total}` };
+  if (!x) return { k: 'out', t: live.set.live_on ? '안 들어옴' : '참여 안 함' };
+  if (!x.answered && !x.wrote) {
+    if (!live.set.live_on) return { k: 'idle', t: '⚠ 아무것도 안 함 · 제출 안 됨' };
+    if (now - Date.parse(x.first_at) > LV_IDLE_MS) return { k: 'idle', t: '⚠ 아무것도 안 함' };
+  }
+  if (!live.set.live_on) return { k: 'lost', t: '제출 안 됨' };
+  if (now - Date.parse(x.seen_at) > LV_LOST_MS) return { k: 'lost', t: '연결 끊김' };
+  if (x.active_at && now - Date.parse(x.active_at) > LV_STALL_MS) return { k: 'stall', t: `${Math.floor((now - Date.parse(x.active_at)) / 60e3)}분째 그대로` };
+  return { k: 'on', t: `풀이 중${x.cur ? ` · ${probLabel(live.set, live.set.problem_ids[x.cur - 1])}번` : ''}` };
+}
+function renderLive() {
+  const s = live.set;
+  // 반 상자: 들어온 학생이 가장 많은 반이 기본
+  const classes = new Map();
+  for (const st of live.roster || []) { const c = classOf(st.student_no); classes.set(c, (classes.get(c) || 0) + 1); }
+  const seenCls = new Map();
+  for (const no of live.seen.keys()) seenCls.set(classOf(no), (seenCls.get(classOf(no)) || 0) + 1);
+  for (const c of seenCls.keys()) if (!classes.has(c)) classes.set(c, 0);
+  if (!live.cls && seenCls.size) live.cls = [...seenCls].sort((a, b) => b[1] - a[1])[0][0];
+  const cls = live.cls || 'joined';
+  $('lv-class').innerHTML = `<option value="joined">들어온 학생만 (${live.seen.size})</option>` +
+    [...classes].sort(([a], [b]) => a.localeCompare(b, 'ko', { numeric: true })).map(([c, n]) => `<option value="${esc(c)}"${c === cls ? ' selected' : ''}>${esc(c)}${n ? ` (${n}명)` : ''}</option>`).join('');
+  $('lv-class').value = cls;
+  const names = new Map((live.roster || []).map((st) => [st.student_no, st.student_name]));
+  for (const x of live.seen.values()) names.set(x.student_no, x.student_name || names.get(x.student_no) || '');
+  for (const a of live.atts.values()) if (!names.has(a.student_no)) names.set(a.student_no, a.student_name);
+  let nos = cls === 'joined' ? [...new Set([...live.seen.keys(), ...live.atts.keys()])]
+    : [...names.keys()].filter((no) => classOf(no) === cls);
+  nos.sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
+  const pick = $('lv-prob').value;
+  live.list = nos.map((no) => {
+    const x = live.seen.get(no), st = liveStatus(no);
+    const pid = pick === 'cur' ? (x?.cur ? s.problem_ids[x.cur - 1] : s.problem_ids[0]) : pick;
+    const w = live.work.get(no + '|' + pid);
+    return { no, name: names.get(no) || '', st, x, pid, data: w?.data || '', at: w?.updated_at || '' };
+  });
+  const cnt = (k) => live.list.filter((v) => v.st.k === k).length;
+  $('lv-kpis').innerHTML = s.live_at ? `
+    <span><b>${live.list.filter((v) => v.x).length}</b> 들어옴</span>
+    <span><b>${cnt('done')}</b> 제출</span>
+    <span class="${cnt('idle') ? 'bad' : ''}"><b>${cnt('idle')}</b> 아무것도 안 함</span>
+    <span><b>${cnt('stall') + cnt('lost')}</b> 멈춤 · 끊김</span>
+    ${cls === 'joined' ? '' : `<span><b>${cnt('out')}</b> ${s.live_on ? '안 들어옴' : '참여 안 함'}</span>`}` : '';
+  const sig = JSON.stringify(live.list.map((v) => [v.no, v.st.t, v.pid, v.at, v.x?.answered, v.x?.wrote]));
+  if (sig === live.sig) return;
+  live.sig = sig;
+  $('lv-grid').innerHTML = !s.live_at ? '' : live.list.map((v, i) => `
+    <button type="button" class="lv-card k-${v.st.k}" data-i="${i}">
+      <div class="lv-c1"><span class="who-no">${esc(v.no)}</span> <strong>${esc(v.name)}</strong></div>
+      <div class="lv-st">${esc(v.st.t)}</div>
+      <div class="lv-c2 muted small">${v.x ? `답 ${v.x.answered}/${s.problem_ids.length} · 풀이 ${v.x.wrote}문항` : '&nbsp;'}${pick === 'cur' && v.x ? ` · <b>${esc(probLabel(s, v.pid))}번</b>` : ''}</div>
+      ${v.data ? '<canvas class="lv-thumb"></canvas>' : `<div class="lv-empty">${v.x ? '이 문항 풀이 없음' : ''}</div>`}
+    </button>`).join('') || `<p class="muted">${cls === 'joined' ? '아직 들어온 학생이 없어요.' : '이 반 학생이 없어요.'}</p>`;
+  $('lv-grid').querySelectorAll('.lv-card').forEach((card) => {
+    const c = card.querySelector('canvas');
+    if (c) drawWorkThumb(c, live.list[card.dataset.i].data, card.clientWidth - 18, 170);
+  });
+}
+$('lv-grid').addEventListener('click', (e) => {
+  const c = e.target.closest('.lv-card');
+  if (!c) return;
+  const s = live.set;
+  openWorkView(live.list.map((v) => ({ title: `${v.no} ${v.name}`, sub: `${probLabel(s, v.pid)}번 · ${v.st.t}`, data: v.data })), Number(c.dataset.i));
+});
+
+// 풀이 크게 보기 (수업 화면 · 대시보드 공통): ◀ ▶로 다음 학생
+let wk = { list: [], i: 0 };
+function openWorkView(list, i) {
+  wk = { list, i };
+  showWork();
+  if (!$('dlg-work').open) $('dlg-work').showModal();
+}
+function showWork() {
+  const v = wk.list[wk.i];
+  $('wk-name').textContent = v.title;
+  $('wk-sub').textContent = v.sub || '';
+  $('wk-prev').disabled = wk.i === 0;
+  $('wk-next').disabled = wk.i === wk.list.length - 1;
+  const c = $('wk-canvas');
+  if (v.data) { c.classList.remove('hidden'); $('wk-empty').classList.add('hidden'); drawWorkThumb(c, v.data, $('wk-body').clientWidth - 24); }
+  else { c.classList.add('hidden'); $('wk-empty').classList.remove('hidden'); }
+  $('wk-body').scrollTop = 0;
+}
+$('wk-prev').addEventListener('click', () => { if (wk.i > 0) { wk.i--; showWork(); } });
+$('wk-next').addEventListener('click', () => { if (wk.i < wk.list.length - 1) { wk.i++; showWork(); } });
+
+// 대시보드 문항 칸의 [펜 풀이 보기]: 학생마다 가장 최근 응시의 풀이
+async function showItemWorks(btn) {
+  const pid = btn.dataset.works, box = btn.closest('.acc-body').querySelector('.wk-grid');
+  btn.disabled = true;
+  box.innerHTML = '<p class="muted small">불러오는 중…</p>';
+  try {
+    const rows = detail.get('set:' + picks.set) || [];
+    const attAt = new Map(rows.map((r) => [r.attempt_id, r.created_at]));
+    const okOf = new Map(rows.filter((r) => r.problem_id === pid).map((r) => [r.attempt_id, r.is_correct]));
+    const names = new Map(rows.map((r) => [r.student_no, r.student_name]));
+    const best = new Map();
+    for (const w of await api.listWork(picks.set, pid)) {
+      const at = attAt.get(w.attempt_id) || '';
+      const b = best.get(w.student_no);
+      if (!b || at > b.at) best.set(w.student_no, { ...w, at });
+    }
+    const list = [...best.values()].sort((a, b) => a.student_no.localeCompare(b.student_no, 'ko', { numeric: true }))
+      .map((w) => ({ no: w.student_no, name: names.get(w.student_no) || '', ok: okOf.get(w.attempt_id), data: w.data }));
+    if (!list.length) { box.innerHTML = '<p class="muted small">펜 풀이가 없어요. (수업 모드로 푼 학생만 풀이가 남아요)</p>'; return; }
+    box.innerHTML = list.map((v, i) => `<button type="button" class="lv-card ${v.ok === false ? 'k-idle' : 'k-done'}" data-wi="${i}">
+      <div class="lv-c1"><span class="who-no">${esc(v.no)}</span> <strong>${esc(v.name)}</strong> ${v.ok == null ? '' : v.ok ? '<span class="good">✓</span>' : '<span class="bad">✗</span>'}</div>
+      <canvas class="lv-thumb"></canvas></button>`).join('');
+    box.querySelectorAll('.lv-card').forEach((card) => drawWorkThumb(card.querySelector('canvas'), list[card.dataset.wi].data, card.clientWidth - 18, 150));
+    box.onclick = (e) => {
+      const c = e.target.closest('[data-wi]');
+      if (c) openWorkView(list.map((v) => ({ title: `${v.no} ${v.name}`, sub: v.ok == null ? '' : v.ok ? '맞음' : '틀림', data: v.data })), Number(c.dataset.wi));
+    };
+  } catch (e) { box.innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+  finally { btn.disabled = false; }
+}
+
 
 let editingSet = null, picked = [];
 function renderPicker() {

@@ -52,6 +52,30 @@ const supabaseApi = {
   async changePin(no, name, oldPin, newPin) {
     return unwrap(ok(await (await client()).rpc('change_pin', { p_student_no: no, p_student_name: name, p_old_pin: oldPin, p_new_pin: newPin })));
   },
+  // 수업 모드 (학생): 15초마다 신호 → { live_on, live_at } (수업이 끝났는지 앎)
+  async livePing(setId, no, name, pin, { answered = 0, wrote = 0, cur = null, active = false } = {}) {
+    return unwrap(ok(await (await client()).rpc('live_ping', { p_set_id: setId, p_student_no: no, p_student_name: name, p_pin: pin, p_answered: answered, p_wrote: wrote, p_cur: cur, p_active: active })));
+  },
+  // 펜 풀이 저장 (빈 글자면 지움). 제출하면 서버가 그 응시에 붙임
+  async saveWork(setId, problemId, no, name, pin, data) {
+    return unwrap(ok(await (await client()).rpc('save_work', { p_set_id: setId, p_problem_id: problemId, p_student_no: no, p_student_name: name, p_pin: pin, p_data: data || '' })));
+  },
+  // 수업 모드 (교사): 시작/끝 → { live_on, live_at }
+  async setLive(setId, on) { return ok(await (await client()).rpc('set_live', { p_set_id: setId, p_on: on })); },
+  // 수업 화면: 참여 기록 · (since 이후 바뀐) 펜 풀이 · 이 수업 뒤 제출
+  async liveBoard(setId, liveAt, since = null) {
+    const c = await client();
+    const [seen, work, attempts] = await Promise.all([
+      c.from('live_seen').select('*').eq('set_id', setId).eq('live_at', liveAt),
+      c.from('work').select('student_no, problem_id, data, updated_at, attempt_id').eq('set_id', setId).gt('updated_at', since || liveAt).order('updated_at').limit(2000),
+      c.from('attempts').select('id, student_no, student_name, score, total, created_at').eq('set_id', setId).gte('created_at', liveAt),
+    ]);
+    return { seen: ok(seen), work: ok(work), attempts: ok(attempts) };
+  },
+  // 대시보드: 한 문항의 제출된 펜 풀이 [{student_no, attempt_id, data}]
+  async listWork(setId, problemId) {
+    return ok(await (await client()).from('work').select('student_no, attempt_id, data').eq('set_id', setId).eq('problem_id', problemId).not('attempt_id', 'is', null));
+  },
   // 교사: 한 문제지의 이해 표시 [{student_no, problem_id, understood}]
   async listFeedback(setId) { return ok(await (await client()).from('feedback').select('student_no, problem_id, understood').eq('set_id', setId)); },
   // 비밀번호 초기화: 학생은 남기고 비밀번호만 비움 → 가입 기간이 아니어도 본인이 새로 정함
@@ -91,6 +115,7 @@ const supabaseApi = {
     const rows = ok(await (await client()).from('problem_sets').select('*, set_items(problem_id, position)').order('created_at', { ascending: false }));
     return rows.map((s) => ({
       id: s.id, title: s.title, is_open: s.is_open, mode: s.mode || 'all', subject: s.subject || '확률과 통계', kind: kindOf(s), created_at: s.created_at,
+      live_on: !!s.live_on, live_at: s.live_at || null, live_ended_at: s.live_ended_at || null,
       problem_ids: (s.set_items || []).sort((a, b) => a.position - b.position).map((i) => i.problem_id),
     }));
   },
@@ -145,7 +170,8 @@ function demoRows(db) {
 const demoApi = {
   async listOpenSets() {
     const db = load();
-    return delay(db.sets.filter((s) => s.is_open).map((s) => ({ id: s.id, title: s.title, problem_count: s.problem_ids.length, mode: s.mode || 'all', subject: s.subject || '확률과 통계', kind: kindOf(s) })));
+    return delay(db.sets.filter((s) => s.is_open).sort((a, b) => (b.live_on ? 1 : 0) - (a.live_on ? 1 : 0))
+      .map((s) => ({ id: s.id, title: s.title, problem_count: s.problem_ids.length, mode: s.mode || 'all', subject: s.subject || '확률과 통계', kind: kindOf(s), live_on: !!s.live_on, live_at: s.live_at || null })));
   },
   async getSetProblems(setId) {
     const db = load();
@@ -190,7 +216,7 @@ const demoApi = {
     const pos = new Map((set?.problem_ids || []).map((id, i) => [id, i]));
     const results = db.responses.filter((r) => r.attempt_id === a.id && prob.has(r.problem_id))
       .sort((x, y) => (pos.get(x.problem_id) ?? 9999) - (pos.get(y.problem_id) ?? 9999))
-      .map((r) => { const p = prob.get(r.problem_id); return { problem_id: p.id, label: p.label || null, category: p.category, kind: p.kind, body: p.body, choices: p.choices, image_url: p.image_url || null, given: r.given, answer: p.answer, explanation: p.explanation, is_correct: r.is_correct, seconds: r.seconds ?? null, understood: db.feedback?.[no + '|' + p.id]?.understood ?? null }; });
+      .map((r) => { const p = prob.get(r.problem_id); return { problem_id: p.id, label: p.label || null, category: p.category, kind: p.kind, body: p.body, choices: p.choices, image_url: p.image_url || null, given: r.given, answer: p.answer, explanation: p.explanation, is_correct: r.is_correct, seconds: r.seconds ?? null, understood: db.feedback?.[no + '|' + p.id]?.understood ?? null, work: (db.work || []).find((w) => w.attempt_id === a.id && w.problem_id === p.id)?.data ?? null }; });
     return delay({ score: a.score, total: a.total, created_at: a.created_at, tries: mine.length, results });
   },
   async getMyRecord(no, name, pin) {
@@ -237,7 +263,9 @@ const demoApi = {
     if (!s) throw new Error('지금은 풀 수 없는 문제지입니다.');
     if (db.attempts.filter((a) => a.set_id === setId && a.student_no === String(no).trim()).length >= MAX_TRIES) throw new Error('이 문제지는 3번까지만 풀 수 있어요. (처음 1번 + 다시 풀기 2번)');
     const lastAt = db.attempts.filter((a) => a.set_id === setId && a.student_no === String(no).trim()).map((a) => a.created_at).sort().pop();
-    if (lastAt && kstDay(Date.now()) < kstDay(lastAt) + RETRY_DAYS) {
+    // 수업 중(또는 끝난 지 3시간 안)이면 '3일 기다림' 없음 — SQL submit_attempt 와 같음
+    const inClass = !onlyWrong && (s.live_on || (s.live_ended_at && Date.now() - Date.parse(s.live_ended_at) < 3 * 3600e3));
+    if (lastAt && !inClass && kstDay(Date.now()) < kstDay(lastAt) + RETRY_DAYS) {
       const d = new Date((kstDay(lastAt) + RETRY_DAYS) * 864e5);
       throw new Error(`다시 풀기는 ${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일부터 할 수 있어요. (마지막으로 푼 날부터 ${RETRY_DAYS}일 뒤)`);
     }
@@ -248,7 +276,7 @@ const demoApi = {
       if (!prev) throw new Error('먼저 문제지를 한 번 풀어야 해요.');
       prevOk = new Map(db.responses.filter((r) => r.attempt_id === prev.id && r.is_correct).map((r) => [r.problem_id, r.given]));
     }
-    const attempt = { id: uid(), set_id: setId, student_no: String(no).trim(), student_name: db.students?.[String(no).trim()]?.name || String(name).trim(), created_at: new Date().toISOString(), only_wrong: !!onlyWrong };
+    const attempt = { id: uid(), set_id: setId, student_no: String(no).trim(), student_name: db.students?.[String(no).trim()]?.name || String(name).trim(), created_at: new Date().toISOString(), only_wrong: !!onlyWrong, in_class: !!inClass };
     let carriedN = 0;
     const results = s.problem_ids.filter((pid) => {
       if (!prevOk?.has(pid)) return true;
@@ -266,6 +294,8 @@ const demoApi = {
     attempt.score = carriedN + results.filter((r) => r.is_correct).length;
     attempt.total = carriedN + results.length;
     db.attempts.push(attempt);
+    for (const w of db.work || []) if (w.student_no === attempt.student_no && w.set_id === setId && !w.attempt_id) w.attempt_id = attempt.id;
+    for (const x of db.liveSeen || []) if (x.set_id === setId && x.live_at === s.live_at && x.student_no === attempt.student_no) x.submitted_at = attempt.created_at;
     save(db);
     return delay({ score: attempt.score, total: attempt.total, results, only_wrong: !!onlyWrong });
   },
@@ -347,6 +377,55 @@ const demoApi = {
     if (why) throw new Error(why);
     const db = load(); db.students[String(no).trim()].pin = newPin; save(db);
     return delay({ status: 'ok' });
+  },
+  async livePing(setId, no, name, pin, { answered = 0, wrote = 0, cur = null, active = false } = {}) {
+    if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('처음 화면에서 비밀번호를 먼저 정하세요.');
+    const db = load(); no = String(no).trim();
+    const s = db.sets.find((x) => x.id === setId);
+    if (!s) throw new Error('지금은 풀 수 없는 문제지입니다.');
+    if (s.live_on) {
+      db.liveSeen ||= [];
+      const now = new Date().toISOString();
+      let x = db.liveSeen.find((y) => y.set_id === setId && y.live_at === s.live_at && y.student_no === no);
+      if (!x) { x = { set_id: setId, live_at: s.live_at, student_no: no, student_name: db.students[no]?.name || name, first_at: now, active_at: null, submitted_at: null }; db.liveSeen.push(x); }
+      Object.assign(x, { seen_at: now, answered, wrote, cur, active_at: active ? now : x.active_at });
+      save(db);
+    }
+    return delay({ live_on: !!s.live_on, live_at: s.live_at || null });
+  },
+  async saveWork(setId, problemId, no, name, pin, data) {
+    if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('처음 화면에서 비밀번호를 먼저 정하세요.');
+    const db = load(); no = String(no).trim();
+    const s = db.sets.find((x) => x.id === setId && x.is_open);
+    if (!s || !s.problem_ids.includes(problemId)) throw new Error('지금은 풀 수 없는 문제지입니다.');
+    if (String(data || '').length > 300000) throw new Error('풀이가 너무 길어요. 일부를 지우고 다시 써 주세요.');
+    db.work ||= [];
+    const i = db.work.findIndex((w) => w.student_no === no && w.set_id === setId && w.problem_id === problemId && !w.attempt_id);
+    if (!data) { if (i >= 0) db.work.splice(i, 1); }
+    else if (i >= 0) Object.assign(db.work[i], { data, updated_at: new Date().toISOString() });
+    else db.work.push({ student_no: no, set_id: setId, problem_id: problemId, attempt_id: null, data, updated_at: new Date().toISOString() });
+    save(db);
+    return delay({ status: 'ok' });
+  },
+  async setLive(setId, on) {
+    const db = load(); const s = db.sets.find((x) => x.id === setId);
+    const now = new Date().toISOString();
+    if (on) Object.assign(s, { live_on: true, live_at: now, live_ended_at: null, is_open: true });
+    else if (s.live_on) Object.assign(s, { live_on: false, live_ended_at: now });
+    save(db);
+    return delay({ live_on: !!on, live_at: s.live_at });
+  },
+  async liveBoard(setId, liveAt, since = null) {
+    const db = load();
+    return delay({
+      seen: (db.liveSeen || []).filter((x) => x.set_id === setId && x.live_at === liveAt),
+      work: (db.work || []).filter((w) => w.set_id === setId && w.updated_at > (since || liveAt)).sort((a, b) => a.updated_at.localeCompare(b.updated_at)),
+      attempts: db.attempts.filter((a) => a.set_id === setId && a.created_at >= liveAt).map(({ id, student_no, student_name, score, total, created_at }) => ({ id, student_no, student_name, score, total, created_at })),
+    });
+  },
+  async listWork(setId, problemId) {
+    const db = load();
+    return delay((db.work || []).filter((w) => w.set_id === setId && w.problem_id === problemId && w.attempt_id).map(({ student_no, attempt_id, data }) => ({ student_no, attempt_id, data })));
   },
   async listFeedback(setId) {
     const db = load();

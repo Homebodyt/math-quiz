@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>수학 문제 풀기</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=67">
+  <link rel="stylesheet" href="css/style.css?v=68">
   <link rel="manifest" href="manifest-student.webmanifest">
   <link rel="icon" href="icons/student-192.png">
   <link rel="apple-touch-icon" href="icons/student-192.png">
@@ -52,6 +52,8 @@
     <!-- 2. 문제지 선택 -->
     <section id="view-sets" class="card hidden">
       <h1>문제지 선택</h1>
+      <div id="class-note" class="notice hidden"></div>
+      <div id="live-sets"></div>
       <div id="font-tip" class="notice font-tip hidden">
         <p>이 폰에서는 <strong>폰에 설정한 글꼴</strong>이 시험지 글씨체를 덮어써요. <strong>크롬</strong>으로 열면 폰 설정을 바꾸지 않아도 모의고사 글씨체로 보여요.</p>
         <div class="font-tip-btns"><a id="font-tip-open" class="btn primary" href="#">크롬으로 열기</a><button id="font-tip-close" type="button" class="link">괜찮아요</button></div>
@@ -112,6 +114,45 @@
         </div>
         <div id="timed-error" class="error"></div>
       </div>
+    </section>
+
+    <!-- 3-3. 수업 모드: 한 문제씩 + 펜 풀이 -->
+    <section id="view-class" class="hidden">
+      <div class="cl-head">
+        <span class="live-tag"><span class="live-dot"></span>수업</span>
+        <strong id="cl-title" class="cl-title"></strong>
+        <span id="cl-save" class="cl-save" data-state="saved">저장됨 ✓</span>
+        <span id="cl-who" class="muted small cl-who"></span>
+        <button id="cl-list" type="button" class="link small">목록</button>
+      </div>
+      <div class="cl-navrow"><div id="cl-nav" class="cl-nav"></div><span id="cl-count" class="muted small cl-count"></span></div>
+      <div id="cl-warn" class="cl-warn hidden">아직 아무것도 쓰지 않았어요. 풀이를 아래 칸에 쓰고 답을 고르세요. (선생님 화면에도 보여요)</div>
+      <div class="cl-body">
+        <div id="cl-problem" class="cl-problem paper"></div>
+        <div class="cl-padbox">
+          <div class="pad-tools" role="toolbar" aria-label="펜 도구">
+            <button type="button" data-color="0" aria-pressed="true" class="pt-color" aria-label="검정 펜"><span style="background:#1b1b1b"></span></button>
+            <button type="button" data-color="1" aria-pressed="false" class="pt-color" aria-label="파랑 펜"><span style="background:#1d4ed8"></span></button>
+            <button type="button" data-color="2" aria-pressed="false" class="pt-color" aria-label="빨강 펜"><span style="background:#c62828"></span></button>
+            <button type="button" data-tool="eraser" aria-pressed="false">지우개</button>
+            <button type="button" data-tool="hand" aria-pressed="false" title="손가락으로 칸 움직이기">이동</button>
+            <span class="pt-gap"></span>
+            <button type="button" data-act="undo" aria-label="되돌리기">↶</button>
+            <button type="button" data-act="redo" aria-label="다시 하기">↷</button>
+            <button type="button" data-act="grow">칸 늘리기</button>
+            <button type="button" data-act="clear" class="pt-clear">전체 지우기</button>
+          </div>
+          <div id="pad-wrap" class="pad-wrap"><canvas id="pad"></canvas></div>
+        </div>
+      </div>
+      <div class="cl-foot">
+        <button id="cl-prev" type="button" class="auto">◀ 이전</button>
+        <span id="cl-pos" class="cl-pos"></span>
+        <button id="cl-next" type="button" class="auto">다음 ▶</button>
+        <span class="grow"></span>
+        <button id="cl-submit" type="button" class="primary auto">제출하기</button>
+      </div>
+      <div id="cl-error" class="error"></div>
     </section>
 
     <!-- 4. 결과 -->
@@ -191,6 +232,6 @@
       <p class="muted small">틀린 문제만 풀어도 다시 풀기 1번을 써요. 다음 다시 풀기는 3일 뒤부터 할 수 있어요. 점수는 전에 맞힌 문제까지 합쳐서 계산해요.</p>
     </div>
   </dialog>
-  <script type="module" src="js/student.js?v=36"></script>
+  <script type="module" src="js/student.js?v=37"></script>
 </body>
 </html>

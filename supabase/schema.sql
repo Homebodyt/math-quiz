@@ -222,3 +222,4 @@ grant select on public.response_view to authenticated;
 --    017_retry_wait.sql (다시 풀기는 며칠 뒤부터)
 --    018_name_check.sql (학생 로그인: 이름도 맞아야 함)
 --    019_feedback_pin.sql (해설 이해 표시 · 학생 비밀번호 바꾸기)
+--    020_class_mode.sql (수업 모드: 펜 풀이 work · 참여 live_seen · set_live · live_ping · save_work)

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>교사용 · 유형별 정답률</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=67">
+  <link rel="stylesheet" href="css/style.css?v=68">
   <link rel="manifest" href="manifest-teacher.webmanifest">
   <link rel="icon" href="icons/teacher-192.png">
   <link rel="apple-touch-icon" href="icons/teacher-192.png">
@@ -219,6 +219,32 @@
     </form>
   </dialog>
 
+  <!-- 수업 화면 -->
+  <dialog id="dlg-live" class="dlg-live">
+    <div class="lv-head">
+      <div class="lv-titles"><strong id="lv-title"></strong><div id="lv-state"></div></div>
+      <button id="lv-toggle" type="button" class="primary auto"></button>
+      <button type="button" class="auto" data-close>닫기</button>
+    </div>
+    <div class="lv-ctrl">
+      <label class="sel-box"><span>반</span><select id="lv-class"></select></label>
+      <label class="sel-box"><span>보는 문항</span><select id="lv-prob"></select></label>
+    </div>
+    <div id="lv-kpis" class="lv-kpis"></div>
+    <div id="lv-error" class="error"></div>
+    <div id="lv-grid" class="lv-grid"></div>
+  </dialog>
+  <!-- 풀이 크게 보기 -->
+  <dialog id="dlg-work" class="dlg-work">
+    <div class="wk-head">
+      <button id="wk-prev" type="button" class="auto" aria-label="앞 학생">◀</button>
+      <div class="wk-titles"><strong id="wk-name"></strong> <span id="wk-sub" class="muted small"></span></div>
+      <button id="wk-next" type="button" class="auto" aria-label="다음 학생">▶</button>
+      <button type="button" class="auto" data-close>닫기</button>
+    </div>
+    <div id="wk-body" class="wk-body"><canvas id="wk-canvas"></canvas><p id="wk-empty" class="muted hidden">이 문항 풀이가 없어요.</p></div>
+  </dialog>
+
   <!-- 학생 상세 -->
   <dialog id="dlg-student">
     <div class="dlg-body" id="student-detail"></div>
@@ -242,6 +268,6 @@
   </dialog>
 
   <div id="tooltip" class="tooltip hidden" role="tooltip"></div>
-  <script type="module" src="js/teacher.js?v=32"></script>
+  <script type="module" src="js/teacher.js?v=33"></script>
 </body>
 </html>

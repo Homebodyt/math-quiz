@@ -518,7 +518,7 @@ async function showRecord() {
     <div class="bar-row">
       <div class="name" title="${esc(c.name)}">${esc(c.name)}</div>
       <div class="bar-track"><div class="bar-fill" style="width:${c.acc}%"></div><div class="bar-thresh" style="left:${th}%"></div></div>
-      <div class="val">${c.acc}% <span class="muted small">(${c.ok}/${c.n})</span> ${c.acc < th ? '<span class="flag">⚠ <span class="flag-text">보충</span></span>' : ''}</div>
+      <div class="val"><span class="pct">${c.acc}%</span> <span class="muted small">(${c.ok}/${c.n})</span> ${c.acc < th ? '<span class="flag">⚠ <span class="flag-text">보충</span></span>' : ''}</div>
     </div>`).join('') + `
     <div class="axis"><span></span><div class="ticks"><span>0%</span><span>50%</span><span>100%</span></div><span></span></div>`;
 

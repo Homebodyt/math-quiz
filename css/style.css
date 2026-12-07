@@ -742,3 +742,5 @@ label.field.inline-check { display: flex; flex-direction: row; white-space: nowr
 .bar-row .val { white-space: nowrap; }
 .axis > span:first-child { display: none; }
 @media (max-width: 640px) { .bar-row, .axis { grid-template-columns: 1fr 112px; gap: 3px 8px; } }
+/* 정답률 숫자는 오른쪽 맞춤 고정 폭 → 0%·25%·100%의 % 위치가 같은 줄 */
+.bar-row .val .pct { display: inline-block; width: 4.8ch; text-align: right; font-variant-numeric: tabular-nums; }

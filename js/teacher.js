@@ -402,7 +402,7 @@ async function openStudent(no) {
     <div class="bars">${cats.map((c) => `
       <div class="bar-row"><div class="name">${esc(c.name)}</div>
         <div class="bar-track"><div class="bar-fill" style="width:${c.acc}%"></div><div class="bar-thresh" style="left:${th}%"></div></div>
-        <div class="val">${c.acc}% <span class="muted small">(${c.ok}/${c.n})</span> ${c.acc < th ? '<span class="flag">⚠</span>' : ''}</div></div>`).join('')}</div>
+        <div class="val"><span class="pct">${c.acc}%</span> <span class="muted small">(${c.ok}/${c.n})</span> ${c.acc < th ? '<span class="flag">⚠</span>' : ''}</div></div>`).join('')}</div>
     <h3 style="margin-top:16px">응시 기록</h3>
     <ul class="list">${[...atts.values()].sort((x, y) => x.at.localeCompare(y.at)).map((t) => `<li><span class="grow">${esc(t.set)}</span><span class="muted small">${fmtDate(t.at)}</span><strong>${t.ok}/${t.n}</strong></li>`).join('')}</ul>
     <h3 style="margin-top:16px">틀린 문제 (${wrong.length})</h3>

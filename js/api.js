@@ -1,5 +1,5 @@
 // 데이터 저장소: Supabase(실제 운영) 또는 데모(브라우저 localStorage)
-import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, kindOf } from './config.js?v=9';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, kindOf } from './config.js?v=10';
 import { answersMatch, easyPinReason } from './grade.js';
 import { makeDemoData } from './demo-data.js';
 import { blobToDataUrl } from './image.js';
@@ -63,7 +63,7 @@ const supabaseApi = {
   },
   async saveProblem(p) {
     const c = await client();
-    const row = { category: p.category, kind: p.kind, body: p.body, choices: p.choices, answer: p.answer, explanation: p.explanation, image_url: p.image_url || null, label: p.label || null };
+    const row = { category: p.category, kind: p.kind, body: p.body, choices: p.choices, answer: p.answer, explanation: p.explanation, image_url: p.image_url || null, label: p.label || null, difficulty: p.difficulty || 2 };
     if (p.id) return ok(await c.from('problems').update(row).eq('id', p.id).select().single());
     return ok(await c.from('problems').insert(row).select().single());
   },
@@ -128,7 +128,7 @@ function demoRows(db) {
   const prob = new Map(db.problems.map((p) => [p.id, p]));
   return db.responses.filter((r) => att.has(r.attempt_id) && prob.has(r.problem_id)).map((r) => {
     const a = att.get(r.attempt_id);
-    return { id: r.id, attempt_id: a.id, set_id: a.set_id, student_no: a.student_no, student_name: a.student_name, created_at: a.created_at, problem_id: r.problem_id, category: prob.get(r.problem_id).category, given: r.given, is_correct: r.is_correct, seconds: r.seconds ?? null };
+    return { id: r.id, attempt_id: a.id, set_id: a.set_id, student_no: a.student_no, student_name: a.student_name, created_at: a.created_at, problem_id: r.problem_id, category: prob.get(r.problem_id).category, given: r.given, is_correct: r.is_correct, seconds: r.seconds ?? null, difficulty: prob.get(r.problem_id).difficulty || 2 };
   });
 }
 
@@ -249,7 +249,7 @@ const demoApi = {
   },
   async saveProblem(p) {
     const db = load();
-    const row = { category: p.category, kind: p.kind, body: p.body, choices: p.choices, answer: p.answer, explanation: p.explanation, image_url: p.image_url || null, label: p.label || null };
+    const row = { category: p.category, kind: p.kind, body: p.body, choices: p.choices, answer: p.answer, explanation: p.explanation, image_url: p.image_url || null, label: p.label || null, difficulty: p.difficulty || 2 };
     let out;
     if (p.id) { out = Object.assign(db.problems.find((x) => x.id === p.id), row); } else { out = { id: uid(), created_at: new Date().toISOString(), ...row }; db.problems.push(out); }
     save(db);
@@ -311,9 +311,9 @@ const demoApi = {
     const g = new Map(), it = new Map();
     for (const r of rows) {
       const t = it.get(r.problem_id) || [r.problem_id, 0, 0]; if (r.is_correct) t[1]++; t[2]++; it.set(r.problem_id, t);
-      const k = [r.set_id, r.student_no, r.category].join('|');
+      const k = [r.set_id, r.student_no, r.category, r.difficulty].join('|');
       let x = g.get(k);
-      if (!x) { x = [r.set_id, r.student_no, r.student_name, r.category, 0, 0, 0, 0, r.created_at]; g.set(k, x); }
+      if (!x) { x = [r.set_id, r.student_no, r.student_name, r.category, 0, 0, 0, 0, r.created_at, r.difficulty]; g.set(k, x); }
       if (r.created_at >= x[8]) { x[2] = r.student_name; x[8] = r.created_at; }
       if (r.is_correct) x[4]++;
       x[5]++;

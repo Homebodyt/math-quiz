@@ -9,6 +9,8 @@ export const DEFAULT_THRESHOLD = 60;
 // 과목 목록 (문제지 과목 고르기 · 학생 화면 과목 필터 순서)
 export const SUBJECTS = ['대수', '미적분Ⅰ', '미적분Ⅱ', '확률과 통계'];
 // 문제지 종류 (교사가 문제지를 만들 때 고름. 여기 없는 종류도 직접 적어 넣을 수 있음)
+// 난이도: 별 개수 (문제마다 1~3, 대시보드에서 '★ N개까지'만 거르기)
+export const stars = (d) => '★'.repeat(d || 2);
 export const KINDS = ['학습지', '실전 점검', '보충'];
 // 종류가 비어 있는 옛 문제지: 제목으로 짐작
 export const kindOf = (s) => s.kind || (/차시/.test(s.title) ? '학습지' : /보충/.test(s.title) ? '보충' : '실전 점검');

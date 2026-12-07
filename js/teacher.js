@@ -1,7 +1,7 @@
-import { api, isDemo } from './api.js?v=9';
+import { api, isDemo } from './api.js?v=10';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
-import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf } from './config.js?v=9';
+import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars } from './config.js?v=10';
 
 const $ = (id) => document.getElementById(id);
 const state = { problems: [], sets: [], summary: [], tab: 'dash', last: null };
@@ -76,11 +76,11 @@ async function loadSummary() {
   const latest = $('f-latest').value === 'latest';
   const raw = await api.dashSummary(latest);
   state.items = new Map(raw.items.map(([id, ok, n]) => [id, { ok: +ok, n: +n }]));
-  state.summary = raw.rows.map(([set_id, student_no, student_name, category, ok, n, sec, secN, created_at]) =>
-    ({ set_id, student_no, student_name, category, ok: +ok, n: +n, sec: +sec, secN: +secN, created_at }));
+  state.summary = raw.rows.map(([set_id, student_no, student_name, category, ok, n, sec, secN, created_at, difficulty]) =>
+    ({ set_id, student_no, student_name, category, ok: +ok, n: +n, sec: +sec, secN: +secN, created_at, difficulty: +difficulty || 2 }));
 }
 // 자세한 기록(한 학습지 또는 한 학생): 한 줄 = 한 문항
-const w = (r) => ({ ...r, ok: r.is_correct ? 1 : 0, n: 1, sec: r.seconds ?? 0, secN: r.seconds != null ? 1 : 0 });
+const w = (r) => ({ ...r, difficulty: +r.difficulty || 2, ok: r.is_correct ? 1 : 0, n: 1, sec: r.seconds ?? 0, secN: r.seconds != null ? 1 : 0 });
 async function getDetail(key, filter) {
   if (!detail.has(key)) detail.set(key, (await api.listResponses(filter)).map(w));
   return detail.get(key);
@@ -88,9 +88,11 @@ async function getDetail(key, filter) {
 
 // ---------------- 분석 ----------------
 // src: 요약(state.summary) 또는 자세한 기록. 둘 다 한 줄에 ok(맞은 수) · n(푼 수)가 있음
+// 난이도 상자: '★ N개까지'면 별이 N개 이하인 문제만으로 계산 (요약 · 자세한 기록 모두 줄마다 difficulty)
 function analyze(src, setId = 'all') {
   const cls = $('f-class').value, latestOnly = $('f-latest').value === 'latest';
-  let rows = src.filter((r) => (setId === 'all' || r.set_id === setId) && (cls === 'all' || classOf(r.student_no) === cls));
+  const dmax = Number($('f-diff').value) || 99;
+  let rows = src.filter((r) => (setId === 'all' || r.set_id === setId) && (cls === 'all' || classOf(r.student_no) === cls) && r.difficulty <= dmax);
   if (latestOnly && rows.length && rows[0].attempt_id) {   // 요약은 서버에서 이미 거름
     const latest = new Map();
     for (const r of rows) {
@@ -352,6 +354,7 @@ function stuHtml(a, th) {
 }
 
 $('f-ex').addEventListener('change', renderDash);
+$('f-diff').addEventListener('change', renderDash);
 for (const id of ['f-class', 'f-th']) $(id).addEventListener(id === 'f-th' ? 'input' : 'change', renderDash);
 $('f-latest').addEventListener('change', async () => { try { await loadSummary(); fillFilters(); renderDash(); } catch (e) { fail(e); } });
 $('f-pick').addEventListener('change', (e) => { picks[dashView] = e.target.value; renderDash(); });
@@ -500,7 +503,7 @@ function renderBank() {
   $('bank-count').textContent = `${list.length}문항`;
   $('bank-list').innerHTML = list.map((p) => `
     <li class="problem-li"><div class="grow">
-      <div class="meta"><span class="pill blue">${esc(p.category)}</span><span class="pill">${p.kind === 'choice' ? '객관식' : '단답형'}</span>${p.label ? `<span class="pill">학습지 ${esc(p.label)}번</span>` : ''}</div>
+      <div class="meta"><span class="pill blue">${esc(p.category)}</span><span class="pill">${p.kind === 'choice' ? '객관식' : '단답형'}</span>${p.label ? `<span class="pill">학습지 ${esc(p.label)}번</span>` : ''}<span class="pill diff-pill" title="난이도">${stars(p.difficulty)}</span></div>
       <div class="body">${esc(p.body)}</div>
       ${imgHtml(p.image_url, 'thumb')}
       ${p.kind === 'choice' ? `<div class="small muted">${(p.choices || []).map((c, i) => `${CHOICE_MARKS[i]} ${esc(c)}`).join('&nbsp;&nbsp; ')}</div>` : ''}
@@ -532,6 +535,7 @@ function openProblemDialog(p) {
   $('cat-options').innerHTML = categories().map((c) => `<option value="${esc(c)}">`).join('');
   $('p-cat').value = p?.category || ($('bank-filter').value !== 'all' ? $('bank-filter').value : '');
   $('p-label').value = p?.label || '';
+  $('p-diff').value = String(p?.difficulty || localStorage.getItem('math-quiz-teacher-diff') || 2);
   $('p-kind').value = p?.kind || 'choice';
   $('p-body').value = p?.body || '';
   document.querySelectorAll('#p-choices input').forEach((inp, i) => { inp.value = p?.choices?.[i] ?? ''; });
@@ -556,7 +560,9 @@ $('form-problem').addEventListener('submit', async (e) => {
     answer: kind === 'choice' ? $('p-answer-choice').value : $('p-answer-short').value.trim(),
     explanation: $('p-exp').value.trim() || null,
     label: $('p-label').value.trim() || null,
+    difficulty: Number($('p-diff').value) || 2,
   };
+  localStorage.setItem('math-quiz-teacher-diff', String(p.difficulty));
   if (kind === 'choice' && choices.some((c) => !c)) { $('p-error').textContent = '보기 5개를 모두 입력하세요.'; return; }
   if (!p.answer) { $('p-error').textContent = '정답을 입력하세요.'; return; }
   const btn = e.submitter || $('form-problem').querySelector('button[type=submit]');

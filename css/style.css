@@ -735,3 +735,10 @@ label.field.inline-check { display: flex; flex-direction: row; white-space: nowr
   #set-list > li.set-row.set-done > .set-btns { grid-column: 2; grid-row: 2; }
   #set-list > li.set-row.set-done > .set-tries { grid-column: 1 / -1; grid-row: 3; }
 }
+/* 유형별 막대: 유형 이름은 위 한 줄에 왼쪽 정렬·전부 보이게(잘리면 줄바꿈), 그 아래 막대 + 정답률 */
+.bar-row, .axis { grid-template-columns: 1fr 128px; column-gap: 10px; row-gap: 3px; }
+.bar-row { padding: 5px 0 7px; }
+.bar-row .name { grid-column: 1 / -1; text-align: left; white-space: normal; overflow: visible; word-break: keep-all; line-height: 1.35; }
+.bar-row .val { white-space: nowrap; }
+.axis > span:first-child { display: none; }
+@media (max-width: 640px) { .bar-row, .axis { grid-template-columns: 1fr 112px; gap: 3px 8px; } }

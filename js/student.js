@@ -1,6 +1,6 @@
 import { api, isDemo, demoByUrl } from './api.js?v=26';
 import { problemHtml, bodyHtml, mathText } from './paper.js?v=8';
-import { Pad, drawWorkThumb, workIsEmpty } from './pad.js?v=1';
+import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=2';
 import { resizeImage } from './image.js?v=2';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
 import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay, GRADE_CUTS, DEFAULT_TARGET_GRADE, TIME_MIN_TAKERS, timeRatio } from './config.js?v=14';
@@ -566,11 +566,15 @@ function wirePadTools(bar, padOf) { bar.addEventListener('click', (e) => {
   else if (b.dataset.act === 'redo') pd.redo();
   else if (b.dataset.act === 'grow') { if (!pd.grow()) alert('더 늘릴 수 없어요.'); }
   else if (b.dataset.act === 'clear') { if (!pd.isEmpty() && confirm('이 문제 풀이를 모두 지울까요?')) pd.clear(); }
+  else if (b.dataset.act === 'bg') { nextPadBg(); pd.applyBg(); showPadBg(); }
   bar.querySelectorAll('[data-color], [data-tool]').forEach((x) => {
     const on = pd.tool === 'pen' ? x.dataset.color != null && Number(x.dataset.color) === pd.color : x.dataset.tool === pd.tool;
     x.setAttribute('aria-pressed', String(on));
   });
 }); }
+// 바탕 버튼 글자 (모든 펜 칸 같은 바탕)
+function showPadBg() { document.querySelectorAll('.pt-bg').forEach((b) => { b.textContent = '바탕: ' + padBgName(); }); }
+showPadBg();
 wirePadTools(document.querySelector('#view-class .pad-tools'), getPad);
 // 바뀐 풀이를 서버로 (실패하면 남겨 두고 다음에 다시)
 let flushing = false;

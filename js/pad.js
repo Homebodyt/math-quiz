@@ -10,6 +10,19 @@ const GROW = 600;          // [칸 늘리기] 한 번에 늘어나는 높이
 const MAX_H = 4200;
 const MIN_STEP = 1.6;      // 이보다 가까운 점은 버림 (데이터 줄이기)
 
+// 바탕(학생이 고름, 기기에 기억): 화면에만 보이고 풀이 그림에는 저장 안 됨
+export const PAD_BGS = [['plain', '민무늬'], ['line', '줄'], ['grid', '모눈']];
+const BG_KEY = 'math-quiz-pad-bg';
+export function padBg() { const v = localStorage.getItem(BG_KEY); return PAD_BGS.some(([k]) => k === v) ? v : 'line'; }
+export function nextPadBg() {
+  const i = PAD_BGS.findIndex(([k]) => k === padBg());
+  const v = PAD_BGS[(i + 1) % PAD_BGS.length][0];
+  localStorage.setItem(BG_KEY, v);
+  return v;
+}
+export const padBgName = (v = padBg()) => (PAD_BGS.find(([k]) => k === v) || PAD_BGS[1])[1];
+const BG_LINE = '#e9edf2';
+
 // ---------- 저장 모양 ↔ 획 ----------
 export function parseWork(str) {
   try {
@@ -116,8 +129,18 @@ export class Pad {
     this.dpr = dpr;
     this.canvas.width = Math.round(cssW * dpr); this.canvas.height = Math.round(cssH * dpr);
     this.canvas.style.width = cssW + 'px'; this.canvas.style.height = cssH + 'px';
-    this.canvas.style.backgroundSize = `100% ${Math.round(48 * k)}px`;   // 줄 공책 줄
+    this.applyBg();
     this.redraw();
+  }
+  applyBg() {
+    const st = this.canvas.style, k = this.k, bg = padBg();
+    if (!k) return;
+    if (bg === 'plain') { st.backgroundImage = 'none'; return; }
+    const down = `linear-gradient(to bottom, transparent calc(100% - 1px), ${BG_LINE} calc(100% - 1px))`;
+    if (bg === 'line') { st.backgroundImage = down; st.backgroundSize = `100% ${Math.round(48 * k)}px`; return; }
+    const g = Math.max(12, Math.round(32 * k));   // 모눈 한 칸
+    st.backgroundImage = `${down}, linear-gradient(to right, transparent calc(100% - 1px), ${BG_LINE} calc(100% - 1px))`;
+    st.backgroundSize = `${g}px ${g}px`;
   }
   redraw() {
     const { ctx } = this;

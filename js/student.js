@@ -1,4 +1,4 @@
-import { api, isDemo } from './api.js?v=17';
+import { api, isDemo } from './api.js?v=18';
 import { problemHtml, bodyHtml, mathText } from './paper.js?v=8';
 import { Pad, drawWorkThumb, workIsEmpty } from './pad.js?v=1';
 import { resizeImage } from './image.js?v=2';
@@ -8,8 +8,7 @@ import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstD
 const $ = (id) => document.getElementById(id);
 const STUDENT_KEY = 'math-quiz-student';   // 학번·이름 (다음에 자동 입력)
 const PIN_KEY = 'math-quiz-pin';           // 비밀번호는 이 창을 닫으면 사라짐 (sessionStorage)
-const VIEWS = ['view-login', 'view-sets', 'view-solve', 'view-timed', 'view-result', 'view-record', 'view-class', 'view-task'];
-const MODE_LABEL = { all: '전체 보기', timed: '시간 재기', sheet: '답만 입력' };
+const VIEWS = ['view-login', 'view-sets', 'view-result', 'view-record', 'view-class', 'view-task'];
 let student = null; // { no, name, pin }
 let current = null; // { set, problems, answers, times, idx, done }
 
@@ -77,7 +76,7 @@ function resetNewBox() {
 for (const id of ['in-no', 'in-name']) $(id).addEventListener('input', () => { if (pendingNew) resetNewBox(); });
 
 function logout() {
-  if (current?.mode === 'class') { saveDraft(); leaveClass(); }
+  if (inSolve()) { tStop(); saveDraft(); leaveClass(); }
   sessionStorage.removeItem(PIN_KEY);
   student = null;
   setWho();
@@ -279,14 +278,14 @@ function renderSetList() {
     const fromLabel = () => { const d = new Date(from * 864e5); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}부터`; };
     // 처음엔 [풀기] 하나, 제출한 뒤엔 [풀기][해설]을 가로로 작게 (다시 풀 기회를 다 쓰면 [해설]만)
     const btn = tries.length === 0
-      ? `<button class="primary" data-set="${esc(s.id)}" data-title="${esc(s.title)}" data-mode="${esc(s.mode || 'all')}">풀기</button>`
+      ? `<button class="primary" data-set="${esc(s.id)}" data-title="${esc(s.title)}">풀기</button>`
       : `<div class="set-btns">${left > 0
-          && !wait ? `<button class="primary" data-set="${esc(s.id)}" data-title="${esc(s.title)}" data-mode="${esc(s.mode || 'all')}">풀기</button>` : ''}
+          && !wait ? `<button class="primary" data-set="${esc(s.id)}" data-title="${esc(s.title)}">풀기</button>` : ''}
           <button class="soft" data-review="${esc(s.id)}" data-title="${esc(s.title)}">해설</button></div>`;
     const scores = tries.map((a, k) => `<span class="try-n">${k + 1}회</span> ${a.score}/${a.total}`);
     return `
       <li class="set-row${tries.length ? ' set-done' : ' set-todo'}${stateOf(s) === 'perfect' ? ' set-perfect' : ''}"><strong class="set-title">${esc(s.title)}</strong>
-        <div class="muted small set-meta">${sel === 'all' ? `<span class="subject-tag">${esc(subjOf(s))}</span> · ` : ''}${s.problem_count}문항 <span class="pill mode-pill">${MODE_LABEL[s.mode] || MODE_LABEL.all}</span></div>
+        <div class="muted small set-meta">${sel === 'all' ? `<span class="subject-tag">${esc(subjOf(s))}</span> · ` : ''}${s.problem_count}문항</div>
         ${tries.length ? '' : btn}
         ${tries.length ? `<div class="set-tries"><span class="done-mark">✓ 완료 <span class="done-score">${scores[0]}</span></span>${scores.slice(1).map((x) => `<span class="done-mark more">${x}</span>`).join('')}${stateOf(s) === 'perfect' ? '<span class="perfect-tag">다 맞음</span>' : left > 0 && wait ? `<span class="retry-wait" title="다시 풀기는 마지막으로 푼 날부터 ${RETRY_DAYS}일 뒤부터">다시 풀기 ${fromLabel()}</span>` : ''}${(() => { const l = tries[tries.length - 1]; const p = l.total ? Math.round(100 * l.score / l.total) : 0; return `<span class="try-bar" title="가장 최근 ${p}%"><i style="width:${p}%"></i></span>`; })()}</div>${btn}` : ''}</li>`;
   }).join('');
@@ -333,8 +332,10 @@ $('set-list').addEventListener('click', async (ev) => {
       if (!pick) { b.disabled = false; return; }
       if (pick === 'wrong') { onlyWrong = true; problems = problems.filter((p) => wrong.has(p.id)); }
     }
-    current = { set: { id: b.dataset.set, title: b.dataset.title }, mode: b.dataset.mode || 'all', problems, answers: { ...(resume?.answers || {}) }, times: null, done: false, onlyWrong, resume };
-    if (current.mode === 'timed') startTimedIntro(); else renderSolve();
+    current = { set: { id: b.dataset.set, title: b.dataset.title }, mode: 'solo', problems, answers: { ...(resume?.answers || {}) },
+      works: PEN_DEVICE ? { ...(resume?.works || {}) } : {}, times: { ...(resume?.times || {}) },
+      idx: Math.min(resume?.idx || 0, problems.length - 1), done: false, onlyWrong };
+    openSolve();
   } catch (e) {
     if (isAuthError(e.message)) { authFailed(e.message); return; }
     fail(e); b.disabled = false;
@@ -359,109 +360,31 @@ function askRetry(title, nWrong, nAll) {
 
 // 학습지 번호(01, 생각 2 …)가 있으면 그것을, 없으면 순서 번호
 function labelOf(p, i) { return p?.label || String(i + 1); }
-// 문제 첫머리 몇 글자 (출처 줄 제외)
-function snippet(body, n = 22) {
-  const line = String(body || '').split('\n').map((x) => x.trim()).find((x) => x && !/^\[.*\]$/.test(x)) || '';
-  return line.length > n ? line.slice(0, n) + '…' : line;
-}
-// 답만 입력: 먼저 '차시 확인' → 확인하면 답 칸
-function renderSheetConfirm() {
-  const { set, problems } = current;
-  const m = /^\s*(\d+\s*차시)\s*[:·.\-]?\s*(.*)$/.exec(set.title);
-  $('solve-progress').textContent = '';
-  $('btn-submit').classList.add('hidden');
-  $('problem-list').innerHTML = `
-    <div class="sheet-confirm">
-      <p class="sc-ask">종이 학습지 <strong>맨 위</strong>를 확인하세요</p>
-      ${m ? `<div class="sc-badge">${esc(m[1].replace(/\s+/g, ''))}</div><div class="sc-title">${esc(m[2] || set.title)}</div>`
-          : `<div class="sc-title">${esc(set.title)}</div>`}
-      <div class="sc-first"><span class="muted small">첫 문제</span> ${esc(labelOf(problems[0], 0))}. ${esc(snippet(problems[0]?.body, 30))}</div>
-      <p class="sc-q">들고 있는 학습지와 <strong>같은 차시</strong>인가요?</p>
-      <div class="sc-btns">
-        <button type="button" id="sc-no">아니요, 목록으로</button>
-        <button type="button" class="primary" id="sc-yes">네, 같아요</button>
-      </div>
-    </div>`;
-  $('sc-no').addEventListener('click', showSets);
-  $('sc-yes').addEventListener('click', renderSheet);
-  show('view-solve');
-}
-function renderSheet() {
-  const { problems } = current;
-  $('btn-submit').classList.remove('hidden');
-  $('problem-list').innerHTML = `<p class="muted small">번호 옆 글이 종이 학습지 문제와 같은지 보며 답을 입력하세요.</p>` + problems.map((p, i) => {
-    const lb = labelOf(p, i);
-    return `
-      <div class="sheet-row" data-pid="${esc(p.id)}">
-        <span class="qno">${esc(lb)}</span>
-        <div class="sheet-main">
-          <div class="sheet-snip">${esc(snippet(p.body))}</div>
-          ${p.kind === 'choice'
-            ? `<div class="choices">${CHOICE_MARKS.map((mk, k) => `<button type="button" class="choice" aria-pressed="${String(current.answers[p.id]) === String(k + 1)}" aria-label="${esc(lb)}번 ${k + 1}" data-val="${k + 1}">${mk}</button>`).join('')}</div>`
-            : `<input type="text" class="short-input" inputmode="text" maxlength="50" placeholder="답 입력" aria-label="${esc(lb)}번 답" value="${esc(current.answers[p.id] ?? '')}">`}
-        </div>
-      </div>`;
-  }).join('');
-  updateProgress();
-  window.scrollTo(0, 0);
-}
-function renderSolve() {
-  const { set, problems } = current;
-  $('solve-title').textContent = set.title;
-  $('solve-error').textContent = '';
-  $('btn-submit').classList.remove('hidden');
-  if (current.mode === 'sheet') { renderSheetConfirm(); return; }
-  $('problem-list').innerHTML = problems.map((p, i) => problemHtml(p, i + 1, current.answers[p.id])).join('');
-  updateProgress();
-  show('view-solve');
-}
-
-for (const id of ['problem-list', 'timed-problem', 'cl-problem']) {
-  $(id).addEventListener('click', (ev) => {
-    const b = ev.target.closest('.choice');
-    if (!b) return;
-    const box = b.closest('[data-pid]');
-    box.querySelectorAll('.choice').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    current.answers[box.dataset.pid] = b.dataset.val;
-    if (id === 'problem-list') updateProgress();
-    if (id === 'cl-problem') classTouched();
-    saveDraft();
-  });
-  $(id).addEventListener('input', (ev) => {
-    if (!ev.target.classList.contains('short-input')) return;
-    current.answers[ev.target.closest('[data-pid]').dataset.pid] = ev.target.value;
-    if (id === 'problem-list') updateProgress();
-    if (id === 'cl-problem') classTouched();
-    saveDraft();
-  });
-}
+$('cl-problem').addEventListener('click', (ev) => {
+  const b = ev.target.closest('.choice');
+  if (!b) return;
+  const box = b.closest('[data-pid]');
+  box.querySelectorAll('.choice').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  current.answers[box.dataset.pid] = b.dataset.val;
+  classTouched();
+  saveDraft();
+});
+$('cl-problem').addEventListener('input', (ev) => {
+  if (!ev.target.classList.contains('short-input')) return;
+  current.answers[ev.target.closest('[data-pid]').dataset.pid] = ev.target.value;
+  classTouched();
+  saveDraft();
+});
 
 function answeredCount() {
   return current.problems.filter((p) => String(current.answers[p.id] ?? '').trim() !== '').length;
 }
-function updateProgress() {
-  $('solve-progress').textContent = `${answeredCount()} / ${current.problems.length} 문항 답함`;
-}
-
-$('btn-back').addEventListener('click', () => {
-  if (answeredCount() > 0 && !confirm('입력한 답이 사라집니다. 목록으로 돌아갈까요?')) return;
-  showSets();
-});
-
-$('btn-submit').addEventListener('click', async () => {
-  const left = current.problems.length - answeredCount();
-  if (left > 0 && !confirm(`아직 ${left}문항을 풀지 않았습니다. 그래도 제출할까요?`)) return;
-  if (left === 0 && !confirm('제출하면 수정할 수 없습니다. 제출할까요?')) return;
-  $('btn-submit').disabled = true;
-  try { await submitNow($('solve-error')); } finally { $('btn-submit').disabled = false; }
-});
-
 async function submitNow(errEl) {
   try {
-    const res = await api.submitAttempt(current.set.id, student.no, student.name, student.pin, current.answers, current.times, !!current.onlyWrong);
+    const res = await api.submitAttempt(current.set.id, student.no, student.name, student.pin, current.answers, roundTimes(current.times), !!current.onlyWrong);
     current.done = true;
     clearDraft(current.set.id);
-    if (current.mode === 'class') leaveClass();
+    leaveClass();
     renderResult(res);
   } catch (e) {
     // 비밀번호 문제면 답은 그대로 두고 다시 로그인하도록 안내
@@ -473,7 +396,7 @@ async function submitNow(errEl) {
 
 // ---------------- 풀던 답 자동 저장 ----------------
 // 문제지마다 이 기기(localStorage)에 저장 → 창을 닫거나 전화가 와도 다시 [풀기]를 누르면 이어서 풀 수 있음.
-// 제출에 성공하면 지움. 7일 지난 것은 버림. 시간 재며 풀기는 남은 순서 · 패스 · 쓴 시간도 저장(자리를 비운 시간은 안 셈)
+// 제출에 성공하면 지움. 7일 지난 것은 버림. 보던 번호 · 문제마다 쓴 시간 · 펜 풀이도 저장(자리를 비운 시간은 안 셈)
 const DRAFT_DAYS = 7;
 const draftKey = (setId) => `math-quiz-draft:${student?.no}:${setId}`;
 function loadDraft(setId) {
@@ -484,16 +407,12 @@ function loadDraft(setId) {
 }
 function clearDraft(setId) { localStorage.removeItem(draftKey(setId)); }
 function saveDraft() {
-  if (!current || current.done || !current.problems || !student) return;
-  const timedOn = !$('timed-box').classList.contains('hidden') && current.queue;
-  const times = { ...(current.times || {}) };
-  if (timedOn && current.queue.length && current.startAt) {   // 지금 보고 있는 문제에 쓴 시간까지
-    const p = current.problems[current.queue[0]];
-    times[p.id] = (times[p.id] || 0) + Math.round((performance.now() - current.startAt) / 1000);
-  }
-  const d = { pids: current.problems.map((p) => p.id), mode: current.mode, onlyWrong: !!current.onlyWrong, answers: current.answers, savedAt: Date.now() };
-  if (current.mode === 'class') Object.assign(d, { classLive: current.classLive, works: current.works, idx: current.idx });
-  if (timedOn) Object.assign(d, { queue: current.queue.map((i) => current.problems[i].id), passed: [...current.passed], times });
+  if (!current || current.done || !current.problems || !current.times || !student) return;
+  const times = {};   // 지금 보고 있는 문제에 쓴 시간까지
+  for (const p of current.problems) { const v = curSec(p); if (v) times[p.id] = Math.round(v * 10) / 10; }
+  const d = { pids: current.problems.map((p) => p.id), mode: current.mode, onlyWrong: !!current.onlyWrong, answers: current.answers,
+    works: current.works, idx: current.idx, times, savedAt: Date.now() };
+  if (current.mode === 'class') d.classLive = current.classLive;
   try { localStorage.setItem(draftKey(current.set.id), JSON.stringify(d)); } catch { /* 저장 공간 부족 등은 무시 */ }
 }
 // 화면을 내리거나 다른 앱으로 갈 때도 저장
@@ -508,6 +427,10 @@ const sameTime = (a, b) => !!a && !!b && Math.abs(Date.parse(a) - Date.parse(b))
 const IDLE_WARN_MS = 3 * 60e3;   // 들어와서 3분 동안 아무것도 안 하면 경고
 let pad = null, classTimer = null, workTimer = null;
 const workDirty = new Set();
+const PEN_DEVICE = Math.min(screen.width, screen.height) >= 600;   // 태블릿(짧은 쪽 600px 이상)만 펜 풀이 칸, 폰은 답만
+document.body.classList.toggle('no-pen', !PEN_DEVICE);
+let clockTimer = null;
+const inSolve = () => !!current && !current.done && !!current.problems && !$('view-class').classList.contains('hidden');
 function getPad() {
   if (!pad) {
     pad = new Pad($('pad-wrap'), $('pad'), () => {
@@ -539,21 +462,40 @@ async function enterClass(s) {
   const resume = d && sameTime(d.classLive, s.live_at) && d.pids.every((id) => problems.some((p) => p.id === id)) ? d : null;
   if (!resume && d) clearDraft(s.id);
   current = { set: { id: s.id, title: s.title }, mode: 'class', problems, answers: { ...(resume?.answers || {}) }, works: { ...(resume?.works || {}) },
-    times: null, done: false, onlyWrong: false, classLive: s.live_at, idx: Math.min(resume?.idx || 0, problems.length - 1), enteredAt: Date.now(), touched: false };
-  document.body.classList.add('in-class');
-  $('cl-title').textContent = s.title;
-  $('cl-who').textContent = `${student.no} ${student.name}`;
-  $('cl-error').textContent = '';
-  show('view-class');
-  showClassProblem();
-  // 서버에 없을 수도 있는 풀이(전에 저장 실패)도 다시 보냄
-  for (const [pid, w] of Object.entries(current.works)) if (w) workDirty.add(pid);
-  flushWork();
+    times: { ...(resume?.times || {}) }, done: false, onlyWrong: false, classLive: s.live_at, idx: Math.min(resume?.idx || 0, problems.length - 1), enteredAt: Date.now(), touched: false };
+  openSolve();
   classPing();
   clearInterval(classTimer); classTimer = setInterval(classPing, 15000);
 }
+// 풀기 화면 열기 (수업 · 혼자 풀기 같이)
+function openSolve() {
+  const cls = current.mode === 'class';
+  document.body.classList.add('in-class');
+  $('cl-tag').classList.toggle('hidden', !cls);
+  $('cl-title').textContent = current.set.title;
+  $('cl-who').textContent = `${student.no} ${student.name}`;
+  $('cl-error').textContent = '';
+  $('cl-warn').classList.add('hidden');
+  $('cl-warn').textContent = PEN_DEVICE ? '아직 아무것도 쓰지 않았어요. 풀이를 아래 칸에 쓰고 답을 고르세요. (선생님 화면에도 보여요)'
+    : '아직 아무것도 하지 않았어요. 문제를 풀고 답을 고르거나 입력하세요. (선생님 화면에도 보여요)';
+  $('cl-save').classList.toggle('hidden', !cls && !PEN_DEVICE);   // 폰 혼자 풀기는 서버에 보낼 것이 없음
+  setSaveState('saved');
+  show('view-class');
+  showClassProblem();
+  // 서버에 없을 수도 있는 풀이(전에 저장 실패)도 다시 보냄
+  for (const [pid, w] of Object.entries(current.works || {})) if (w) workDirty.add(pid);
+  flushWork();
+  clearInterval(clockTimer);
+  let lastSave = performance.now();
+  clockTimer = setInterval(() => {
+    tickClock();
+    if (performance.now() - lastSave > 10000) { lastSave = performance.now(); saveDraft(); }   // 10초마다 저장
+  }, 500);
+}
 function leaveClass() {
+  tStop();
   clearInterval(classTimer); classTimer = null;
+  clearInterval(clockTimer); clockTimer = null;
   clearTimeout(workTimer);
   document.body.classList.remove('in-class');
 }
@@ -561,12 +503,13 @@ function showClassProblem() {
   const i = current.idx, p = current.problems[i];
   $('cl-problem').innerHTML = problemHtml(p, p.label, current.answers[p.id]);
   $('cl-problem').scrollTop = 0;
-  getPad().load(current.works[p.id] || '');
+  if (PEN_DEVICE) getPad().load(current.works[p.id] || '');
   $('cl-prev').disabled = i === 0;
   $('cl-next').disabled = i === current.problems.length - 1;
   $('cl-pos').textContent = `${i + 1} / ${current.problems.length}`;
   renderClassNav();
   idleCheck();
+  tStart(); tickClock();
 }
 // 번호 줄: 답함(진하게) · 풀이 씀(밑줄 점) · 지금 문제(테두리)
 function renderClassNav() {
@@ -578,12 +521,14 @@ function renderClassNav() {
   $('cl-count').textContent = `답 ${answeredCount()} / ${current.problems.length}`;
 }
 function idleCheck() {
+  if (current.mode !== 'class') return;
   const idle = !answeredCount() && !wroteCount() && Date.now() - current.enteredAt > IDLE_WARN_MS;
   $('cl-warn').classList.toggle('hidden', !idle);
 }
 function goClass(i) {
   if (i < 0 || i >= current.problems.length || i === current.idx) return;
   flushWork();
+  tStop();
   current.idx = i;
   saveDraft();
   showClassProblem();
@@ -592,8 +537,9 @@ $('cl-nav').addEventListener('click', (e) => { const b = e.target.closest('[data
 $('cl-prev').addEventListener('click', () => goClass(current.idx - 1));
 $('cl-next').addEventListener('click', () => goClass(current.idx + 1));
 $('cl-list').addEventListener('click', () => {
-  if (!confirm('목록으로 나갈까요?\n쓴 답과 풀이는 저장돼요. 다시 들어오면 이어서 풀 수 있어요.')) return;
-  flushWork(); saveDraft(); leaveClass(); showSets();
+  if (!confirm(current.mode === 'class' ? '목록으로 나갈까요?\n쓴 답과 풀이는 저장돼요. 다시 들어오면 이어서 풀 수 있어요.'
+    : '목록으로 나갈까요?\n쓴 답 · 풀이 · 시간은 이 기기에 저장돼요. 다시 [풀기]를 누르면 이어서 풀 수 있어요.')) return;
+  tStop(); flushWork(); saveDraft(); leaveClass(); showSets();
 });
 // 펜 도구 (수업 화면 · 수행평가 화면이 같이 씀)
 function wirePadTools(bar, padOf) { bar.addEventListener('click', (e) => {
@@ -664,6 +610,7 @@ async function classEnded() {
   }
   await flushWork();
   current.autoNote = '수업이 끝나서 쓴 데까지 자동으로 제출했어요.';
+  tStop();
   await submitNow($('cl-error'));
   if (!current.done) { show('view-class'); document.body.classList.add('in-class'); }
 }
@@ -672,10 +619,10 @@ $('cl-submit').addEventListener('click', async () => {
   if (!confirm(left ? `아직 ${left}문항에 답을 쓰지 않았어요. 그래도 제출할까요?\n(제출하면 고칠 수 없어요)` : '제출하면 고칠 수 없어요. 제출할까요?')) return;
   $('cl-submit').disabled = true;
   try {
+    tStop();
     await flushWork();
     await submitNow($('cl-error'));
-    if (current.done) leaveClass();
-  } finally { $('cl-submit').disabled = false; }
+  } finally { $('cl-submit').disabled = false; if (!current.done) tStart(); }
 });
 // 수업이 끝난 뒤 처음 목록을 열 때: 그 수업에서 풀던 것이 남아 있으면 자동 제출
 async function submitLeftovers(sets) {
@@ -688,7 +635,7 @@ async function submitLeftovers(sets) {
     if (!hasAns && !hasWork) { clearDraft(s.id); continue; }
     try {
       for (const [pid, w] of Object.entries(d.works || {})) if (w) await api.saveWork(s.id, pid, student.no, student.name, student.pin, w);
-      const res = await api.submitAttempt(s.id, student.no, student.name, student.pin, d.answers || {}, null, false);
+      const res = await api.submitAttempt(s.id, student.no, student.name, student.pin, d.answers || {}, roundTimes(d.times), false);
       clearDraft(s.id);
       notes.push(`수업 때 풀던 ‘${s.title}’을(를) 자동으로 제출했어요. (${res.score} / ${res.total})`);
     } catch (e) { notes.push(`‘${s.title}’ 자동 제출 실패: ${e.message}`); }
@@ -853,110 +800,26 @@ $('tk-submit').addEventListener('click', async () => {
   }
 });
 
-// ---------------- 시간 재며 한 문제씩 ----------------
-let clockTimer = null;
-function startTimedIntro() {
-  $('timed-title').textContent = current.set.title;
-  $('timed-progress').textContent = current.resume?.queue?.length
-    ? `이어서 풀기 · 남은 ${current.resume.queue.length} / ${current.problems.length}문항` : `${current.problems.length}문항`;
-  $('timed-error').textContent = '';
-  $('timed-intro').classList.remove('hidden');
-  $('timed-box').classList.add('hidden');
-  show('view-timed');
+// ---------------- 문제마다 시간 ----------------
+// 모든 문제지를 한 문제씩 풀며 문제마다 시간을 잼(사용자 요청). 그 문제를 보고 있는 동안만 더함
+// (다른 번호로 가거나 화면을 내리면 멈춤, 다시 오면 이어서). 서버는 한 문제 3600초까지 저장
+function tStop() {
+  if (!current?.viewAt) return;
+  const p = current.problems[current.idx];
+  current.times[p.id] = (current.times[p.id] || 0) + (performance.now() - current.viewAt) / 1000;
+  current.viewAt = null;
 }
-$('btn-timed-cancel').addEventListener('click', showSets);
-$('btn-timed-start').addEventListener('click', () => {
-  // queue: 앞으로 풀 문제 순서(문제 번호 0부터). 패스하면 맨 뒤로 보낸다.
-  const r = current.resume, idx = new Map(current.problems.map((p, i) => [p.id, i]));
-  if (r?.queue?.length) {   // 이어서 풀기: 남은 순서 · 패스 · 쓴 시간 그대로
-    current.queue = r.queue.map((id) => idx.get(id)).filter((i) => i != null);
-    current.passed = new Set(r.passed || []);
-    current.times = { ...(r.times || {}) };
-  } else {
-    current.queue = current.problems.map((_, i) => i);
-    current.passed = new Set();   // 한 번이라도 패스한 문제
-    current.times = {};           // 문제별 누적 시간(초)
-  }
-  $('timed-intro').classList.add('hidden');
-  $('timed-box').classList.remove('hidden');
-  showTimedProblem();
-});
+function tStart() { if (inSolve() && document.visibilityState === 'visible' && !current.viewAt) current.viewAt = performance.now(); }
+const curSec = (p) => (current.times?.[p.id] || 0) + (current.viewAt && current.problems[current.idx] === p ? (performance.now() - current.viewAt) / 1000 : 0);
 const fmtClock = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
-function timedBlank(p) { return String(current.answers[p.id] ?? '').trim() === ''; }
-function showTimedProblem() {
-  const i = current.queue[0], p = current.problems[i], total = current.problems.length;
-  const doneCnt = total - current.queue.length;
-  const waiting = current.queue.filter((k) => current.passed.has(current.problems[k].id)).length;
-  const revisit = current.passed.has(p.id);
-  const before = current.times[p.id] || 0;   // 패스 전에 쓴 시간
-  const saved = current.answers[p.id];
-  $('timed-progress').textContent = `완료 ${doneCnt} / ${total}` + (waiting ? ` · 패스 ${waiting}` : '');
-  $('timed-problem').innerHTML = problemHtml(p, i + 1, saved,
-    revisit ? `<div class="revisit-note">↩ 패스했던 문제예요. 앞에서 쓴 시간 ${fmtClock(before)}에 이어서 잽니다.</div>` : '');
-  const last = current.queue.length === 1;
-  $('btn-timed-next').textContent = last ? '제출하기' : '다음 문제 →';
-  $('btn-timed-next').disabled = false;
-  // 남은 문제가 이것 하나면 패스할 곳이 없음
-  $('btn-timed-pass').classList.toggle('hidden', last);
-  $('btn-timed-pass').disabled = false;
-  // 남은 문제가 모두 패스했던 문제(두 바퀴째)면 '그만 풀고 제출' 보이기
-  const allPassed = current.queue.every((k) => current.passed.has(current.problems[k].id));
-  $('btn-timed-stop').classList.toggle('hidden', !(allPassed && !last));
-  current.startAt = performance.now();
-  clearInterval(clockTimer);
-  let lastSave = performance.now();
-  const tick = () => {
-    $('timed-clock').textContent = fmtClock(before + Math.floor((performance.now() - current.startAt) / 1000));
-    if (performance.now() - lastSave > 10000) { lastSave = performance.now(); saveDraft(); }   // 10초마다 저장
-  };
-  tick();
-  clockTimer = setInterval(tick, 250);
-  window.scrollTo(0, 0);
+function tickClock() { if (inSolve()) $('cl-clock').textContent = fmtClock(Math.floor(curSec(current.problems[current.idx]))); }
+function roundTimes(t) {
+  if (!t) return null;
+  const o = {};
+  for (const [k, v] of Object.entries(t)) if (v >= 0.5) o[k] = Math.round(v);
+  return o;
 }
-// 지금 문제에 쓴 시간을 누적
-function addTime(p) {
-  current.times[p.id] = (current.times[p.id] || 0) + Math.round((performance.now() - current.startAt) / 1000);
-}
-$('btn-timed-pass').addEventListener('click', () => {
-  const p = current.problems[current.queue[0]];
-  addTime(p);
-  current.passed.add(p.id);
-  current.queue.push(current.queue.shift());
-  showTimedProblem();
-  saveDraft();
-});
-$('btn-timed-next').addEventListener('click', async () => {
-  const p = current.problems[current.queue[0]], last = current.queue.length === 1;
-  if (timedBlank(p) && !confirm(last
-    ? '답을 입력하지 않았습니다. 이대로 제출할까요? (틀린 것으로 처리됩니다)'
-    : '답을 입력하지 않았습니다. 이대로 넘어갈까요?\n(틀린 것으로 처리되고 다시 돌아올 수 없습니다. 나중에 풀려면 ‘패스’를 누르세요)')) return;
-  if (last && !timedBlank(p) && !confirm('제출하면 수정할 수 없습니다. 제출할까요?')) return;
-  addTime(p);
-  current.queue.shift();
-  if (!last) { showTimedProblem(); saveDraft(); return; }
-  await finishTimed();
-});
-$('btn-timed-stop').addEventListener('click', async () => {
-  const n = current.queue.length;
-  if (!confirm(`패스한 ${n}문항이 남았습니다. 그만 풀고 제출할까요?\n(남은 문제에 입력해 둔 답은 그대로 채점되고, 빈칸은 틀린 것으로 처리됩니다)`)) return;
-  addTime(current.problems[current.queue[0]]);
-  current.queue = [];
-  await finishTimed();
-});
-async function finishTimed() {
-  clearInterval(clockTimer);
-  for (const id of ['btn-timed-next', 'btn-timed-pass', 'btn-timed-stop']) $(id).disabled = true;
-  $('timed-error').textContent = '';
-  // 답이 확정됐으니 화면을 잠가 고치지 못하게
-  $('timed-problem').querySelectorAll('button, input').forEach((el) => { el.disabled = true; });
-  await submitNow($('timed-error'));
-  for (const id of ['btn-timed-next', 'btn-timed-pass', 'btn-timed-stop']) $(id).disabled = false;
-}
-// 풀이 중에 창을 닫으려 하면 경고
-window.addEventListener('beforeunload', (e) => {
-  const busy = current && !current.done && (!$('view-solve').classList.contains('hidden') || !$('timed-box').classList.contains('hidden'));
-  if (busy) { e.preventDefault(); e.returnValue = ''; }
-});
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') tStop(); else tStart(); });
 
 function paperBody(body) {
   const b = bodyHtml(body);
@@ -1043,10 +906,11 @@ async function showRecord() {
   $('global-error').textContent = '';
   show('view-record');
   $('rec-summary').innerHTML = '<p class="muted">불러오는 중…</p>';
-  for (const id of ['rec-bars', 'rec-weak', 'rec-wrong', 'rec-attempts']) $(id).innerHTML = '';
+  for (const id of ['rec-bars', 'rec-weak', 'rec-wrong', 'rec-attempts', 'rec-time']) $(id).innerHTML = '';
   let rec;
   try {
-    rec = await api.getMyRecord(student.no, student.name, student.pin);
+    [rec, lastTime] = await Promise.all([api.getMyRecord(student.no, student.name, student.pin),
+      api.getTimeStats(student.no, student.name, student.pin).catch(() => null)]);
   } catch (e) {
     if (isAuthError(e.message)) { authFailed(e.message); return; }
     $('rec-summary').innerHTML = ''; fail(e); return;
@@ -1056,7 +920,7 @@ async function showRecord() {
 }
 // 정답률 기준: '★4개까지'(기본, ★5 고난도는 따로) 또는 '★3개까지'(★4·★5를 따로). 기기에 기억
 const REC_LEVEL_KEY = 'math-quiz-rec-level';
-let lastRec = null;
+let lastRec = null, lastTime = null;
 $('f-rec-level').value = localStorage.getItem(REC_LEVEL_KEY) === '3' ? '3' : '4';
 $('f-rec-level').addEventListener('change', (ev) => {
   localStorage.setItem(REC_LEVEL_KEY, ev.target.value);
@@ -1064,6 +928,7 @@ $('f-rec-level').addEventListener('change', (ev) => {
 });
 function renderRecord() {
   const rec = lastRec;
+  renderTimeStats(lastTime);
   const th = DEFAULT_THRESHOLD;
   const hardFrom = Number($('f-rec-level').value) + 1;   // 이 별 개수부터 고난도
   const items = rec.items || [];
@@ -1147,6 +1012,46 @@ function renderRecord() {
         ${diff == null ? '' : `<span class="tr-diff ${diff > 0 ? 'up' : diff < 0 ? 'down' : ''}">${diff > 0 ? '▲' : diff < 0 ? '▼' : ''}${Math.abs(diff)}%p</span>`}</div>
     </li>`;
   }).join('');
+}
+// 풀이 시간: 문항마다 내가 처음 푼 시간 vs 그 문항을 맞힌 학생 중 상위 4% · 평균 (처음 푼 기록 기준)
+const TIME_MIN_N = 3;   // 맞힌 학생이 이보다 적으면 비교 안 함
+const fmtGap = (d) => (Math.abs(d) < 1 ? '같음' : `${d > 0 ? '+' : '−'}${fmtSec(Math.round(Math.abs(d)))}`);
+const gapCls = (d) => (d > 0 ? 'slow' : d < 0 ? 'fast' : '');
+function renderTimeStats(rows) {
+  const card = $('rec-time-card');
+  if (!rows) { card.classList.add('hidden'); return; }
+  card.classList.remove('hidden');
+  if (!rows.length) { $('rec-time').innerHTML = '<p class="muted small">아직 시간을 잰 문제가 없어요. 문제지를 풀면 문제마다 시간이 기록돼요.</p>'; return; }
+  const cmp = rows.filter((r) => r.my_ok && !r.fast && r.n >= TIME_MIN_N);
+  const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  const myAvg = cmp.length ? mean(cmp.map((r) => r.my_sec)) : null;
+  const dTop = cmp.length ? mean(cmp.map((r) => r.my_sec - r.top_sec)) : null;
+  const dAvg = cmp.length ? mean(cmp.map((r) => r.my_sec - r.avg_sec)) : null;
+  const sum = cmp.length ? `
+    <div class="kpi-strip rec-kpis time-kpis">
+      <div><span>내 시간 (1문제)</span><b>${fmtSec(Math.round(myAvg))}</b><small>맞힌 ${cmp.length}문항 평균</small></div>
+      <div><span>상위 4%보다</span><b class="${gapCls(dTop)}">${fmtGap(dTop)}</b><small>1문제마다</small></div>
+      <div><span>평균보다</span><b class="${gapCls(dAvg)}">${fmtGap(dAvg)}</b><small>1문제마다</small></div>
+    </div>` : '<p class="muted small">비교할 수 있는 문제가 아직 없어요. (내가 맞히고, 같은 문제를 맞힌 학생이 3명 이상일 때 비교해요)</p>';
+  // 문제지마다 묶기 (최근에 푼 것부터)
+  const sets = new Map();
+  for (const r of rows) { const k = r.set_id || r.set_title; if (!sets.has(k)) sets.set(k, { title: r.set_title, at: r.at, fast: r.fast, list: [] }); sets.get(k).list.push(r); }
+  const body = [...sets.values()].map((g, gi) => `
+    <details class="time-set"${gi === 0 ? ' open' : ''}>
+      <summary>${esc(g.title || '문제지')} <span class="muted small">${(d => `${d.getMonth() + 1}/${d.getDate()}`)(new Date(g.at))}</span></summary>
+      ${g.fast ? '<p class="muted small time-note">문제를 너무 빨리 지나가서(모두 10초 이하) 답만 입력한 것으로 보고 비교에서 뺐어요.</p>' : ''}
+      <table class="time-tbl"><thead><tr><th>번호</th><th>내 시간</th><th>상위 4%</th><th>평균</th></tr></thead><tbody>
+      ${g.list.sort((a, b) => (a.position ?? 0) - (b.position ?? 0)).map((r, i) => {
+        const ok = r.n >= TIME_MIN_N && !g.fast;
+        return `<tr><td>${esc(r.label || String(i + 1))}${r.my_ok ? '' : ' <span class="bad small">✗</span>'}</td>
+          <td><b>${fmtSec(r.my_sec)}</b></td>
+          ${ok ? `<td>${fmtSec(r.top_sec)}<small class="${gapCls(r.my_sec - r.top_sec)}">${fmtGap(r.my_sec - r.top_sec)}</small></td>
+                  <td>${fmtSec(r.avg_sec)}<small class="${gapCls(r.my_sec - r.avg_sec)}">${fmtGap(r.my_sec - r.avg_sec)}</small></td>`
+               : `<td colspan="2" class="muted small">${g.fast ? '비교 안 함' : `맞힌 학생 ${r.n}명 · 비교하기엔 적어요`}</td>`}</tr>`;
+      }).join('')}
+      </tbody></table>
+    </details>`).join('');
+  $('rec-time').innerHTML = sum + body + '<p class="muted small time-foot">상위 4% · 평균은 그 문제를 <b>맞힌 학생</b>들이 <b>처음 풀 때</b> 쓴 시간이에요. ✗는 내가 틀린 문제(위 요약에서는 빼요).</p>';
 }
 // 해설 '이해했어요 / 모르겠어요': 누른 것을 다시 누르면 표시 지움. 선생님 대시보드 문항별로 모임
 $('result-list').addEventListener('click', async (ev) => {

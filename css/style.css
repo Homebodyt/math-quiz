@@ -1299,3 +1299,25 @@ dialog.dlg-pick { width: min(380px, 94vw); }
 .sc-wins .sc-row { align-items: center; padding: 10px 16px; }
 .sc-row span { line-height: 1.45; }
 .sc-row span strong { font-size: 15px; }
+
+/* 한 문제씩 풀기 (모든 문제지): 폰은 답만 → 문제가 화면 전체, 시간 표시 */
+body.no-pen .cl-padbox { display: none; }
+body.no-pen .cl-problem { flex: 1; max-height: none; border-bottom: 0; padding: 14px 16px 24px; background: #fffefb; }
+.cl-clock { font-variant-numeric: tabular-nums; font-size: .85rem; color: var(--text-2); white-space: nowrap; padding: 2px 9px; border-radius: 999px; background: var(--bg); }
+.cl-clock::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #b9895a; margin-right: 5px; vertical-align: 2px; }
+
+/* 내 기록: 풀이 시간 */
+.time-kpis { grid-template-columns: repeat(3, 1fr); }
+.time-kpis b.slow, .time-tbl small.slow { color: #b4532a; }
+.time-kpis b.fast, .time-tbl small.fast { color: #3f7d55; }
+.time-set { border-top: 1px solid var(--border); padding: 8px 0; }
+.time-set summary { cursor: pointer; font-weight: 700; }
+.time-note { margin: 6px 0 0; }
+.time-tbl { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: .88rem; font-variant-numeric: tabular-nums; }
+.time-tbl th { font-size: .72rem; font-weight: 500; color: var(--text-2); text-align: right; padding: 4px 6px; border-bottom: 1px solid var(--border); }
+.time-tbl td { text-align: right; padding: 6px; border-bottom: 1px dotted var(--border); vertical-align: top; }
+.time-tbl th:first-child, .time-tbl td:first-child { text-align: left; white-space: nowrap; }
+.time-tbl td small { display: block; font-size: .74rem; }
+.time-foot { margin: 10px 0 0; line-height: 1.5; }
+.cl-nav { padding: 3px 3px; }
+.time-kpis b { font-size: 1.2rem; white-space: nowrap; letter-spacing: -.02em; }

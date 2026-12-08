@@ -62,7 +62,7 @@ export function makeDemoData() {
       const ok = answersMatch(given, p.answer);
       if (ok) score++;
       // 시간 재며 풀기 문제지만 풀이 시간(초)을 가상으로 넣음: 어려운 유형일수록 오래 걸림
-      const seconds = set.mode === 'timed' ? Math.round(30 + (1 - BASE[p.category]) * 200 + rand() * 60) : null;
+      const seconds = Math.round(30 + (1 - BASE[p.category]) * 200 + rand() * 60);
       responses.push({ id: responses.length + 1, attempt_id: a.id, problem_id: pid, given, is_correct: ok, seconds });
     }
     a.score = score; a.total = set.problem_ids.length;

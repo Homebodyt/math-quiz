@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>수학 한 걸음</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=90">
+  <link rel="stylesheet" href="css/style.css?v=92">
   <!-- 주소가 …/math-quiz/ 로 끝나면 …/index.html 로 (설치한 앱 범위가 index.html 이라서) -->
   <script>if (location.pathname.endsWith('/')) history.replaceState(null, '', location.pathname + 'index.html' + location.search + location.hash);</script>
   <link rel="manifest" href="manifest-student.webmanifest?v=4">
@@ -74,59 +74,12 @@
       <p id="set-empty" class="muted hidden">지금 풀 수 있는 문제지가 없습니다.</p>
     </section>
 
-    <!-- 3. 풀이 -->
-    <section id="view-solve" class="hidden">
-      <div class="card paper" id="solve-card">
-        <div class="card-head">
-          <h1 id="solve-title"></h1>
-          <span id="solve-progress" class="progress"></span>
-        </div>
-        <div id="problem-list"></div>
-      </div>
-      <div class="solve-btns">
-        <button id="btn-back" class="auto" type="button">목록으로</button>
-        <button id="btn-submit" class="primary auto" type="button">제출하기</button>
-      </div>
-      <div id="solve-error" class="error"></div>
-    </section>
-
-    <!-- 3-2. 시간 재며 한 문제씩 -->
-    <section id="view-timed" class="hidden">
-      <div class="card paper">
-        <div class="card-head"><h1 id="timed-title"></h1><span id="timed-progress" class="progress"></span></div>
-        <div id="timed-intro">
-          <p><strong>문제마다 풀이 시간을 잽니다.</strong></p>
-          <ul class="intro-list">
-            <li>문제가 한 개씩 나옵니다.</li>
-            <li><strong>‘다음’을 누르면 그 문제는 끝</strong>이고 다시 돌아올 수 없습니다.</li>
-            <li>어려운 문제는 <strong>‘패스’</strong>하세요. 한 바퀴를 다 돌면 패스한 문제가 다시 나옵니다.</li>
-            <li>패스했던 문제를 다시 풀면 <strong>앞에서 쓴 시간에 이어서</strong> 잽니다.</li>
-            <li>시간 제한은 없어요. 침착하게 풀고 답을 입력하세요.</li>
-            <li>풀다가 화면을 닫아도 <strong>이 폰에 저장</strong>돼요. 다시 [풀기]를 누르면 이어서 풀 수 있어요.</li>
-          </ul>
-          <div class="solve-btns">
-            <button id="btn-timed-cancel" class="auto" type="button">목록으로</button>
-            <button id="btn-timed-start" class="primary auto" type="button">시작하기</button>
-          </div>
-        </div>
-        <div id="timed-box" class="hidden">
-          <div class="stopwatch" aria-live="off"><span class="sw-dot" aria-hidden="true"></span><span id="timed-clock">0:00</span></div>
-          <div id="timed-problem"></div>
-          <div class="timed-actions">
-            <button id="btn-timed-pass" class="auto" type="button">패스 ↷</button>
-            <button id="btn-timed-next" class="primary auto" type="button">다음 문제 →</button>
-          </div>
-          <p class="timed-stop"><button id="btn-timed-stop" class="link hidden" type="button">패스한 문제는 그만 풀고 제출하기</button></p>
-        </div>
-        <div id="timed-error" class="error"></div>
-      </div>
-    </section>
-
-    <!-- 3-3. 수업 모드: 한 문제씩 + 펜 풀이 -->
+    <!-- 3. 풀기: 모든 문제지 한 문제씩 + 문제마다 시간 (태블릿은 펜 풀이 칸, 폰은 답만). 수업 모드도 같은 화면 -->
     <section id="view-class" class="hidden">
       <div class="cl-head">
-        <span class="live-tag"><span class="live-dot"></span>수업</span>
+        <span id="cl-tag" class="live-tag"><span class="live-dot"></span>수업</span>
         <strong id="cl-title" class="cl-title"></strong>
+        <span id="cl-clock" class="cl-clock" aria-live="off" title="이 문제에 쓴 시간"></span>
         <span id="cl-save" class="cl-save" data-state="saved">저장됨 ✓</span>
         <span id="cl-who" class="muted small cl-who"></span>
         <button id="cl-list" type="button" class="link small">목록</button>
@@ -242,6 +195,10 @@
         <div class="card-head"><h2>유형별 내 정답률</h2><span class="muted small">낮은 순 · 점선은 기준</span></div>
         <div id="rec-bars" class="bars"></div>
       </div>
+      <div class="card" id="rec-time-card">
+        <div class="card-head"><h2>풀이 시간</h2><span class="muted small">처음 푼 기록 · 맞힌 학생과 비교</span></div>
+        <div id="rec-time"></div>
+      </div>
       <div class="card" id="rec-weak-card">
         <h2>⚠ 더 공부할 유형</h2>
         <div id="rec-weak"></div>
@@ -288,6 +245,6 @@
       <p class="muted small">틀린 문제만 풀어도 다시 풀기 1번을 써요. 다음 다시 풀기는 3일 뒤부터 할 수 있어요. 점수는 전에 맞힌 문제까지 합쳐서 계산해요.</p>
     </div>
   </dialog>
-  <script type="module" src="js/student.js?v=46"></script>
+  <script type="module" src="js/student.js?v=47"></script>
 </body>
 </html>

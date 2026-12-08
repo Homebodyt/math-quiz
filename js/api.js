@@ -42,6 +42,10 @@ const supabaseApi = {
   async getMyRecord(no, name, pin) {
     return unwrap(ok(await (await client()).rpc('get_my_record', { p_student_no: no, p_student_name: name, p_pin: pin })));
   },
+  // 풀이 시간 비교: 문항마다 내가 처음 푼 시간 · 맞힌 학생 중 상위 4% · 평균 (처음 푼 기록 기준)
+  async getTimeStats(no, name, pin) {
+    return unwrap(ok(await (await client()).rpc('get_time_stats', { p_student_no: no, p_student_name: name, p_pin: pin })));
+  },
   // 해설: 이미 제출한 문제지의 가장 최근 응시 (내 답 · 정답 · 해설)
   async getReview(setId, no, name, pin) {
     return unwrap(ok(await (await client()).rpc('get_review', { p_set_id: setId, p_student_no: no, p_student_name: name, p_pin: pin })));
@@ -297,6 +301,29 @@ const demoApi = {
       }
     }
     return delay({ attempts: mine.map((a) => ({ set_id: a.set_id, set_title: setTitle.get(a.set_id), created_at: a.created_at, score: a.score, total: a.total })), items });
+  },
+  async getTimeStats(no, name, pin) {
+    if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('아직 등록되지 않은 학생입니다.');
+    const db = load(); no = String(no).trim();
+    const setOf = new Map(db.sets.map((s) => [s.id, s])), prob = new Map(db.problems.map((p) => [p.id, p]));
+    const atts = new Map(db.attempts.map((a) => [a.id, a]));
+    const rs = db.responses.filter((r) => !r.carried && atts.has(r.attempt_id)).map((r) => ({ ...r, a: atts.get(r.attempt_id) }))
+      .sort((x, y) => x.a.created_at.localeCompare(y.a.created_at));
+    const byAtt = new Map(); for (const r of rs) (byAtt.get(r.attempt_id) || byAtt.set(r.attempt_id, []).get(r.attempt_id)).push(r);
+    const fast = new Set([...byAtt].filter(([, xs]) => xs.some((r) => r.seconds != null) && xs.every((r) => r.seconds == null || r.seconds <= 10)).map(([id]) => id));
+    const first = new Map();   // 학생/문항 → 처음 푼 기록
+    for (const r of rs) { const k = r.a.student_no + '/' + r.problem_id; if (!first.has(k)) first.set(k, r); }
+    const out = [];
+    for (const r of first.values()) {
+      if (r.a.student_no !== no || r.seconds == null || !prob.has(r.problem_id)) continue;
+      const pool = [...first.values()].filter((x) => x.problem_id === r.problem_id && x.is_correct && x.seconds != null && !fast.has(x.attempt_id)).map((x) => x.seconds).sort((a, b) => a - b);
+      const q = (arr, f) => { if (!arr.length) return null; const pos = (arr.length - 1) * f, lo = Math.floor(pos); return Math.round(arr[lo] + (arr[Math.min(lo + 1, arr.length - 1)] - arr[lo]) * (pos - lo)); };
+      const p = prob.get(r.problem_id), st = setOf.get(r.a.set_id);
+      out.push({ problem_id: r.problem_id, set_id: r.a.set_id, set_title: st?.title || '', label: p.label || null, category: p.category, difficulty: p.difficulty || 2,
+        at: r.a.created_at, position: st ? st.problem_ids.indexOf(r.problem_id) : 0, my_sec: r.seconds, my_ok: r.is_correct, fast: fast.has(r.attempt_id),
+        n: pool.length, avg_sec: pool.length ? Math.round(pool.reduce((a, b) => a + b, 0) / pool.length) : null, top_sec: q(pool, 0.04) });
+    }
+    return delay(out.sort((x, y) => y.at.localeCompare(x.at) || x.position - y.position));
   },
   async resetStudentPin(no) { const db = load(); if (db.students?.[no]) db.students[no].pin = null; save(db); },
   async deleteStudent(no) { const db = load(); if (db.students) delete db.students[no]; save(db); },

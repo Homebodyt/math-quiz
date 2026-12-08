@@ -1,4 +1,4 @@
-import { api, isDemo } from './api.js?v=17';
+import { api, isDemo } from './api.js?v=18';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=1';
@@ -18,7 +18,6 @@ function toast(msg) {
 }
 function fail(e) { $('global-error').textContent = e?.message || String(e); console.error(e); }
 const pct = (ok, n) => (n ? Math.round((ok / n) * 100) : 0);
-const MODE_LABEL = { all: '전체 보기', timed: '시간 재며 풀기', sheet: '답만 입력' };
 function fmtSec(sec) {
   if (sec == null || !Number.isFinite(sec)) return '';
   sec = Math.round(sec);
@@ -663,7 +662,7 @@ function renderSets() {
     <li class="tset">
       <div class="tset-1"><strong class="tset-title">${s.live_on ? '<span class="live-tag"><span class="live-dot"></span>수업 중</span> ' : ''}${esc(s.title)}</strong>
         <button class="sw ${s.is_open ? 'on' : ''}" data-toggle="${esc(s.id)}" aria-pressed="${!!s.is_open}" title="눌러서 공개/비공개 바꾸기"><span class="sw-knob"></span>${s.is_open ? '공개' : '비공개'}</button></div>
-      <div class="tset-2"><span class="muted small grow">${selS === 'all' ? esc(subj(s)) + ' · ' : ''}${esc(kindOf(s))} · ${s.problem_ids.length}문항 · 응시 ${takers.get(s.id)?.size || 0}명 · ${MODE_LABEL[s.mode] || MODE_LABEL.all}</span>
+      <div class="tset-2"><span class="muted small grow">${selS === 'all' ? esc(subj(s)) + ' · ' : ''}${esc(kindOf(s))} · ${s.problem_ids.length}문항 · 응시 ${takers.get(s.id)?.size || 0}명</span>
         <button class="link small${s.live_on ? ' live-link' : ''}" data-live="${esc(s.id)}">${s.live_on ? '수업 화면' : '수업'}</button><button class="link small" data-edit="${esc(s.id)}">수정</button><button class="link small danger" data-del="${esc(s.id)}">삭제</button></div></li>`).join('')
     || `<li class="muted">${state.sets.length ? '조건에 맞는 문제지가 없습니다.' : '문제지가 없습니다.'}</li>`;
 }
@@ -880,7 +879,6 @@ function openSetDialog(set, suppCategory) {
   $('dlg-set-title').textContent = set ? '문제지 수정' : suppCategory ? `보충 문제지 만들기 · ${suppCategory}` : '문제지 만들기';
   $('s-title').value = set?.title || (suppCategory ? `[보충] ${suppCategory}` : '');
   $('s-open').checked = set ? set.is_open : true;
-  $('s-mode').value = set?.mode || 'all';
   // 과목: 기존 문제지는 그 과목, 새 문제지는 마지막으로 고른 과목
   const subj = set?.subject || localStorage.getItem('math-quiz-teacher-subject') || '확률과 통계';
   $('s-subject').innerHTML = [...new Set([...SUBJECTS, subj])].map((x) => `<option>${esc(x)}</option>`).join('');
@@ -917,7 +915,7 @@ $('form-set').addEventListener('submit', async (e) => {
     localStorage.setItem('math-quiz-teacher-subject', $('s-subject').value);
     const kind = $('s-kind').value.trim() || '실전 점검';
     if (!editingSet) localStorage.setItem('math-quiz-teacher-kind', kind);
-    await api.saveSet({ id: editingSet?.id, title: $('s-title').value.trim(), is_open: $('s-open').checked, mode: $('s-mode').value, subject: $('s-subject').value, kind, problem_ids: ids });
+    await api.saveSet({ id: editingSet?.id, title: $('s-title').value.trim(), is_open: $('s-open').checked, mode: 'timed', subject: $('s-subject').value, kind, problem_ids: ids });
     await loadAll(); fillFilters();
     $('dlg-set').close();
     setTab('sets');

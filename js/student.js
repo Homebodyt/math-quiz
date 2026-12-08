@@ -909,7 +909,7 @@ async function showRecord() {
   $('global-error').textContent = '';
   show('view-record');
   $('rec-summary').innerHTML = '<p class="muted">불러오는 중…</p>';
-  for (const id of ['rec-bars', 'rec-weak', 'rec-wrong', 'rec-attempts', 'rec-time']) $(id).innerHTML = '';
+  for (const id of ['rec-weak', 'rec-wrong', 'rec-attempts', 'rec-time']) $(id).innerHTML = '';
   let rec;
   try {
     [rec, lastTime] = await Promise.all([api.getMyRecord(student.no, student.name, student.pin),
@@ -931,7 +931,7 @@ $('f-rec-level').addEventListener('change', (ev) => {
 });
 function renderRecord() {
   const rec = lastRec;
-  renderTimeStats(lastTime);
+  renderTypes();
   const th = DEFAULT_THRESHOLD;
   const hardFrom = Number($('f-rec-level').value) + 1;   // 이 별 개수부터 고난도
   const items = rec.items || [];
@@ -967,14 +967,6 @@ function renderRecord() {
       <div><span>더 공부할 유형</span><b class="${weak.length ? 'bad' : ''}">${weak.length}개</b><small>정답률 ${th}% 미만</small></div>
     </div>
     ${hard.length ? `<p class="rec-hard"><span class="diff-pill pill">★${hardFrom}${hardFrom < 5 ? '~5' : ''}</span> 고난도 <b>${hardOk} / ${hard.length}</b> 맞음 <span class="muted">(정답률에서 제외)</span></p>` : ''}`;
-
-  $('rec-bars').innerHTML = list.map((c) => `
-    <div class="bar-row">
-      <div class="name" title="${esc(c.name)}">${esc(c.name)}</div>
-      <div class="bar-track"><div class="bar-fill" style="width:${c.acc}%"></div><div class="bar-thresh" style="left:${th}%"></div></div>
-      <div class="val"><span class="pct">${c.acc}%</span> <span class="muted small">(${c.ok}/${c.n})</span> ${c.acc < th ? '<span class="flag">⚠ <span class="flag-text">보충</span></span>' : ''}</div>
-    </div>`).join('') + `
-    <div class="axis"><span></span><div class="ticks"><span>0%</span><span>50%</span><span>100%</span></div><span></span></div>`;
 
   $('rec-weak-card').classList.remove('hidden');
   $('rec-weak').innerHTML = weak.length
@@ -1065,45 +1057,64 @@ const trendHtml = (prev, now, label) => {
   const d = now - prev;
   return `<span class="tg-trend">${label} ${fmtX(prev)} → ${fmtX(now)} ${Math.abs(d) < 0.05 ? '<span class="muted">그대로</span>' : d < 0 ? '<b class="fast">▼ 빨라짐</b>' : '<b class="slow">▲ 느려짐</b>'}</span>`;
 };
-function renderTimeStats(rows) {
-  const card = $('rec-time-card');
-  $('rec-seg').classList.toggle('hidden', !rows);
-  if (!rows) { card.classList.add('hidden'); $('rec-bars-card').classList.remove('hidden'); return; }
-  setRecTab(recTab);
-  if (!rows.length) { $('rec-time').innerHTML = '<p class="muted small">아직 시간을 잰 문제가 없어요. 문제지를 풀면 문제마다 시간이 기록돼요.</p>'; return; }
-  const g = targetGrade, P = timePeriod, plabel = PERIODS[P][0];
-  const m = timeModel(rows, g, P);
+// 내 기록 '유형별' 카드 (사용자 요청: 정답률 · 풀이 시간을 한 카드로)
+// 정답률 = 문제지마다 가장 최근 응시(★ 고난도 빼기, '더 공부할 유형'과 같음), 시간 = 처음 푼 기록의 목표 등급 지수
+// 기간 상자는 둘 다에 적용(정답률은 그 기간에 마지막으로 푼 문제지만)
+function renderTypes() {
+  const rows = lastTime, items = lastRec?.items || [];
+  const th = DEFAULT_THRESHOLD, g = targetGrade, P = timePeriod, plabel = PERIODS[P][0];
+  const hardFrom = Number($('f-rec-level').value) + 1;
+  const days = PERIODS[P][1], from = days ? new Date(Date.now() - days * 864e5).toISOString() : '';
+  const accMap = new Map();
+  for (const it of items) {
+    if ((it.difficulty || 2) >= hardFrom || (from && it.created_at < from)) continue;
+    const c = accMap.get(it.category) || { ok: 0, n: 0 }; c.n++; if (it.is_correct) c.ok++; accMap.set(it.category, c);
+  }
+  const m = rows?.length ? timeModel(rows, g, P) : null;
+  const tMap = new Map((m?.types || []).map((t) => [t.c, t]));
   const head = `<div class="tg-head">
     <label class="sel-box"><span>기간</span><select id="f-time-period">${Object.entries(PERIODS).map(([k, [t]]) => `<option value="${k}"${k === P ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
-    <label class="sel-box"><span>목표 등급</span><select id="f-target-grade">${[1, 2, 3, 4, 5, 6, 7, 8].map((k) => `<option value="${k}"${k === g ? ' selected' : ''}>${k}등급</option>`).join('')}</select></label></div>`;
-  const allCls = m.all == null ? '' : isSlow(m.all) ? 'slow' : 'fast';
-  const sum = m.idxRows.length ? `
+    ${rows ? `<label class="sel-box"><span>목표 등급 (시간)</span><select id="f-target-grade">${[1, 2, 3, 4, 5, 6, 7, 8].map((k) => `<option value="${k}"${k === g ? ' selected' : ''}>${k}등급</option>`).join('')}</select></label>` : ''}</div>`;
+  const allCls = m?.all == null ? '' : isSlow(m.all) ? 'slow' : 'fast';
+  const sum = !m ? '' : m.idxRows.length ? `
     <div class="kpi-strip rec-kpis time-kpis">
       <div><span>내 시간 (1문제)</span><b>${fmtSec(Math.round(idxOf(m.idxRows.map((r) => r.my_sec))))}</b><small>맞힌 ${m.idxRows.length}문항 평균</small></div>
       <div><span>목표 달성</span><b>${m.reach} / ${m.idxRows.length}</b><small>${g}등급 시간 안</small></div>
       <div><span>목표보다</span><b class="${allCls}">${fmtX(m.all)}</b><small>${m.prevAll != null ? `그 전 ${fmtX(m.prevAll)}${m.all < m.prevAll - 0.05 ? ' <span class="fast">▼</span>' : m.all > m.prevAll + 0.05 ? ' <span class="slow">▲</span>' : ''}` : '×1.0 = 목표와 같음'}</small></div>
-    </div>` : `<p class="muted small">${P === 'all' ? '' : `${plabel} 동안 `}비교할 문제가 없어요. (내가 맞히고, 그 문제를 푼 학생이 ${TIME_MIN_TAKERS}명 이상일 때 비교해요)</p>`;
-  const MAXX = 2.5, tlabel = P === 'all' ? '지난번 → 이번' : '그 전 → ' + plabel;
-  const types = m.types.length ? `<div class="tg-types">
-    <div class="tg-sub">유형별 <span class="muted small">정답률 · 목표 대비 시간${P === 'all' ? '' : ` · ${plabel}`}</span></div>
-    ${m.types.map((t) => `<div class="tg-row">
-      <div class="tg-top"><b class="tg-name">${esc(t.c)}</b>${t.q ? `<span class="tg-q ${QUAD[t.q][1]}">${QUAD[t.q][0]}</span>` : ''}</div>
-      <div class="tg-mid"><span class="tg-acc${t.acc < DEFAULT_THRESHOLD ? ' bad' : ''}">정답 ${t.acc}%</span>
-        ${t.idx == null ? `<span class="muted small tg-none">시간: 비교할 문항 ${t.ixN}개 (${P === 'all' ? 2 : 1}개부터)</span>` : `<span class="tg-bar"><i style="width:${Math.min(t.idx / MAXX, 1) * 100}%" class="${isSlow(t.idx) ? 'slow' : 'fast'}"></i><em style="left:${100 / MAXX}%"></em></span><b class="tg-x ${isSlow(t.idx) ? 'slow' : 'fast'}">${fmtX(t.idx)}</b>`}${t.idx != null && t.ixN === 1 ? '<small class="muted tg-one">1문항</small>' : ''}</div>
-      ${t.prev != null ? trendHtml(t.prev, t.now, tlabel.split(' → ')[0]) : ''}
+    </div>` : `<p class="muted small">${P === 'all' ? '' : `${plabel} 동안 `}시간을 비교할 문제가 아직 없어요. (내가 맞히고, 그 문제를 푼 학생이 ${TIME_MIN_TAKERS}명 이상일 때 비교해요)</p>`;
+  // 유형 목록: 정답률이 있는 유형 + 시간만 있는 유형(★ 고난도만 푼 경우 등)
+  const names = [...new Set([...accMap.keys(), ...tMap.keys()])];
+  const list = names.map((c) => {
+    const a = accMap.get(c), t = tMap.get(c), acc = a ? pct(a.ok, a.n) : null, idx = t?.idx ?? null;
+    const q = acc == null ? null : idx == null ? (acc < th ? '보충' : null) : acc >= th ? (isSlow(idx) ? '연습' : '완성') : (isSlow(idx) ? '개념' : '실수');
+    return { c, a, acc, t, idx, q };
+  }).sort((x, y) => ((x.q === '보충' ? 0.5 : x.q ? QUAD_ORDER.indexOf(x.q) : 9) - (y.q === '보충' ? 0.5 : y.q ? QUAD_ORDER.indexOf(y.q) : 9)) || (x.acc ?? 101) - (y.acc ?? 101) || x.c.localeCompare(y.c, 'ko'));
+  const tlabel = P === 'all' ? '지난번' : '그 전';
+  const chip = (q) => (q === '보충' ? '<span class="tg-q q-bad">보충</span>' : q ? `<span class="tg-q ${QUAD[q][1]}">${QUAD[q][0]}</span>` : '');
+  const types = list.length ? `<div class="tg-types">
+    ${list.map((x) => `<div class="tg-row">
+      <div class="tg-top"><b class="tg-name">${esc(x.c)}</b>${chip(x.q)}</div>
+      <div class="tg-mid">
+        ${x.acc == null ? '<span class="muted small tg-none">정답률: ★ 고난도 문제만 풀었어요</span>'
+          : `<span class="tg-bar acc"><i style="width:${x.acc}%" class="${x.acc < th ? 'low' : ''}"></i><em class="th" style="left:${th}%"></em></span><span class="tg-acc${x.acc < th ? ' bad' : ''}"><b>${x.acc}%</b> <small class="muted">${x.a.ok}/${x.a.n}</small></span>`}
+        ${!rows ? '' : x.idx == null ? `<span class="tg-x none" title="시간을 비교할 문항이 부족해요">시간 –</span>` : `<b class="tg-x ${isSlow(x.idx) ? 'slow' : 'fast'}" title="${g}등급 기준 시간 대비">${fmtX(x.idx)}</b>`}
+      </div>
+      ${x.t?.prev != null ? trendHtml(x.t.prev, x.t.now, tlabel) : ''}
     </div>`).join('')}
-    <p class="muted small time-foot">완성: 맞히고 빠름 · 연습 필요: 맞히지만 느림 · 실수 주의: 빠르지만 자주 틀림 · 개념 부족: 틀리고 느림. 정답 ${DEFAULT_THRESHOLD}%와 목표 시간(×1.0, 막대의 세로선)으로 나눠요. 변화: ${P === 'all' ? '가장 최근 문제지 vs 그 전 문제지들' : `${plabel} vs 그 전`}.</p>
-  </div>` : `<p class="muted small">${plabel} 동안 푼 문제가 없어요.</p>`;
-  // 문제지마다 표 (최근에 푼 것부터, 고른 기간만)
-  const sets = new Map();
-  const curIds = new Set(m.cur.map((r) => r.set_id));
-  for (const r of rows) {
-    if (P !== 'all' && !curIds.has(r.set_id) && !r.fast) continue;
-    if (P !== 'all' && r.fast && r.at < new Date(Date.now() - PERIODS[P][1] * 864e5).toISOString()) continue;
-    const k = r.set_id || r.set_title; if (!sets.has(k)) sets.set(k, { title: r.set_title, at: r.at, fast: r.fast, list: [] }); sets.get(k).list.push(r);
-  }
-  const cell = (t) => (t == null ? '<td class="small">맞히면 달성</td>' : `<td>${fmtSec(t)}</td>`);
-  const body = [...sets.values()].map((s, si) => `
+  </div>` : `<p class="muted small">${P === 'all' ? '아직 푼 문제지가 없어요.' : `${plabel} 동안 푼 문제지가 없어요.`}</p>`;
+  const legend = `<p class="muted small time-foot">막대: 정답률(점선 ${th}%) · <b>×1.4</b>: ${g}등급 학생보다 1.4배 걸림(맞힌 문제, ×1.0 = 목표).<br>
+    연습 필요 → 시간 재며 다시 풀기 · 실수 주의 → 검토 습관 · 개념 부족 → 개념부터 · 변화: ${P === 'all' ? '가장 최근 문제지 vs 그 전' : `${plabel} vs 그 전`}</p>`;
+  // 문제지별 풀이 시간 (접어 둠)
+  let detail = '';
+  if (m && rows.length) {
+    const sets = new Map(), curIds = new Set(m.cur.map((r) => r.set_id));
+    for (const r of rows) {
+      if (days && !curIds.has(r.set_id) && r.at < from) continue;
+      const k = r.set_id || r.set_title; if (!sets.has(k)) sets.set(k, { title: r.set_title, at: r.at, fast: r.fast, list: [] }); sets.get(k).list.push(r);
+    }
+    const cell = (t) => (t == null ? '<td class="small">맞히면 달성</td>' : `<td>${fmtSec(t)}</td>`);
+    detail = `<details class="time-all"><summary>문제지별 풀이 시간 <span class="muted small">${sets.size}개</span></summary>
+    ${[...sets.values()].map((s, si) => `
     <details class="time-set"${si === 0 ? ' open' : ''}>
       <summary>${esc(s.title || '문제지')} <span class="muted small">${(d => `${d.getMonth() + 1}/${d.getDate()}`)(new Date(s.at))}</span></summary>
       ${s.fast ? '<p class="muted small time-note">문제를 너무 빨리 지나가서(모두 10초 이하) 답만 입력한 것으로 보고 비교에서 뺐어요.</p>' : ''}
@@ -1118,28 +1129,17 @@ function renderTimeStats(rows) {
         return `<tr><td>${esc(r.label || String(i + 1))}${r.my_ok ? '' : ' <span class="bad small">✗</span>'}</td>${mine}${rest}</tr>`;
       }).join('')}
       </tbody></table>
-    </details>`).join('');
-  $('rec-time').innerHTML = head + sum + types + body +
-    `<p class="muted small time-foot">목표 시간: 그 문제를 <b>처음 푼</b> 학생 모두를 맞힌 학생(빠른 순) → 틀린 학생 순으로 세웠을 때 ${g}등급(상위 ${Math.round(GRADE_CUTS[g - 1] * 100)}%) 끝자리 학생의 시간이에요. '맞히면 달성'은 그 자리까지 틀린 학생이라 맞히기만 하면 된다는 뜻. 5초 이하로 맞힌 답 · 모두 10초 이하로 넘긴 응시는 뺍니다. ✗는 내가 틀린 문제.</p>`;
+    </details>`).join('')}
+    <p class="muted small time-foot">목표 시간: 그 문제를 <b>처음 푼</b> 학생 모두를 맞힌 학생(빠른 순) → 틀린 학생 순으로 세웠을 때 ${g}등급(상위 ${Math.round(GRADE_CUTS[g - 1] * 100)}%) 끝자리 학생의 시간. '맞히면 달성'은 그 자리까지 틀린 학생이라 맞히기만 하면 된다는 뜻. 5초 이하로 맞힌 답 · 모두 10초 이하로 넘긴 응시는 뺍니다. ✗는 내가 틀린 문제.</p>
+    </details>`;
+  }
+  $('rec-time').innerHTML = head + sum + types + legend + detail;
 }
 $('rec-time').addEventListener('change', (ev) => {
   if (ev.target.id === 'f-target-grade') { targetGrade = Number(ev.target.value); localStorage.setItem(TARGET_KEY, String(targetGrade)); }
   else if (ev.target.id === 'f-time-period') { timePeriod = ev.target.value; localStorage.setItem(PERIOD_KEY, timePeriod); }
   else return;
-  renderTimeStats(lastTime);
-});
-// 내 기록: [유형별 정답률 | 풀이 시간] 탭 (기기에 기억)
-const REC_TAB_KEY = 'math-quiz-rec-tab';
-let recTab = localStorage.getItem(REC_TAB_KEY) === 'time' ? 'time' : 'acc';
-function setRecTab(t) {
-  recTab = t;
-  document.querySelectorAll('#rec-seg button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.rt === t)));
-  $('rec-bars-card').classList.toggle('hidden', t !== 'acc');
-  $('rec-time-card').classList.toggle('hidden', t !== 'time');
-}
-$('rec-seg').addEventListener('click', (ev) => {
-  const b = ev.target.closest('[data-rt]'); if (!b) return;
-  localStorage.setItem(REC_TAB_KEY, b.dataset.rt); setRecTab(b.dataset.rt);
+  renderTypes();
 });
 // 목록 위 알림: 유형별 풀이 속도가 빨라졌으면(가장 최근 문제지 vs 그 전) 내 기록을 안 열어도 보이게. 닫으면 새 변화가 생길 때까지 안 뜸
 const speedSeenKey = () => `math-quiz-speed-seen:${student.no}`;
@@ -1161,7 +1161,7 @@ $('speed-note').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-sp]'); if (!b) return;
   localStorage.setItem(speedSeenKey(), $('speed-note').dataset.sig || '');
   $('speed-note').classList.add('hidden');
-  if (b.dataset.sp === 'open') { localStorage.setItem(REC_TAB_KEY, 'time'); recTab = 'time'; timePeriod = 'all'; showRecord(); }
+  if (b.dataset.sp === 'open') { timePeriod = 'all'; localStorage.setItem(PERIOD_KEY, 'all'); showRecord().then(() => $('rec-time-card').scrollIntoView({ behavior: 'smooth' })); }
 });
 // 해설 '이해했어요 / 모르겠어요': 누른 것을 다시 누르면 표시 지움. 선생님 대시보드 문항별로 모임
 $('result-list').addEventListener('click', async (ev) => {

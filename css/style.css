@@ -1332,10 +1332,18 @@ body.no-pen .cl-problem { flex: 1; max-height: none; border-bottom: 0; padding: 
 .tg-head .sel-box { flex: 1; flex-direction: column; align-items: stretch; gap: 0; padding: 5px 0 0 10px; border-radius: 14px; }
 .tg-head .sel-box > span { font-size: .7rem; line-height: 1.1; }
 .tg-head .sel-box select { padding: 2px 4px 7px 0; font-size: .92rem; }
-/* 내 기록 탭 [유형별 정답률 | 풀이 시간] */
-.rec-seg { border: none; background: #f1e8da; border-radius: 999px; padding: 4px; gap: 4px; margin: 0 0 12px; }
-.rec-seg button, .rec-seg button + button { font-family: inherit; border: none; border-radius: 999px; background: transparent; color: var(--text-2); padding: 9px 4px; margin: 0; font-size: .95rem; }
-.rec-seg button[aria-selected=true] { background: #fff; color: var(--accent); font-weight: 700; box-shadow: 0 2px 8px -3px rgba(90, 60, 20, .4); }
+/* 유형별 카드: 정답률 막대 + 시간 지수 */
+.tg-bar.acc i { background: #b9895a; }
+.tg-bar.acc i.low { background: #c46a55; }
+.tg-bar.acc em.th { width: 0; background: none; border-left: 2px dashed #6b5a48; top: -3px; bottom: -3px; }
+.tg-mid .tg-acc { width: 5.4em; flex: none; text-align: right; color: var(--text); white-space: nowrap; }
+.tg-mid .tg-acc.bad b { color: #a43d2f; }
+.tg-mid .tg-acc small { font-size: .72rem; }
+.tg-mid .tg-x { width: 46px; flex: none; text-align: right; white-space: nowrap; }
+.tg-mid .tg-none { flex: 1; min-width: 0; }
+.tg-x.none { color: #b3a796; font-size: .78rem; text-align: right; }
+.time-all { margin-top: 10px; border-top: 1px solid #eee5d8; padding-top: 8px; }
+.time-all > summary { font-weight: 700; cursor: pointer; padding: 4px 0; }
 /* 목록 위 '풀이 속도가 빨라지고 있어요' */
 .speed-note { background: #e9f1e9; border-left: 4px solid #8fb59a; padding: 10px 14px 8px; }
 .sp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: #2f5d3d; }

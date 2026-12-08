@@ -6,7 +6,9 @@
   <title>수학 한 걸음</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
   <link rel="stylesheet" href="css/style.css?v=75">
-  <link rel="manifest" href="manifest-student.webmanifest?v=2">
+  <!-- 주소가 …/math-quiz/ 로 끝나면 …/index.html 로 (설치한 앱 범위가 index.html 이라서) -->
+  <script>if (location.pathname.endsWith('/')) history.replaceState(null, '', location.pathname + 'index.html' + location.search + location.hash);</script>
+  <link rel="manifest" href="manifest-student.webmanifest?v=3">
   <link rel="icon" href="icons/student-192.png?v=2">
   <link rel="apple-touch-icon" href="icons/student-192.png?v=2">
   <meta name="theme-color" content="#ffa766">

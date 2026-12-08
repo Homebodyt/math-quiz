@@ -3,7 +3,7 @@
   "name": "수학 한 걸음",
   "short_name": "수학 한 걸음",
   "start_url": "./index.html",
-  "scope": "./",
+  "scope": "./index.html",
   "display": "standalone",
   "background_color": "#fff6ef",
   "theme_color": "#ffa766",

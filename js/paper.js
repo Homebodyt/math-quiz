@@ -24,8 +24,29 @@ const conv = (s, map, italic) => [...s].map((c) => {
   return /[a-z]/.test(v) && italic ? `<i>${v}</i>` : esc(v);
 }).join('');
 
+// 분수 a/b → 위아래 분수 (2026-12 사용자 요청: 1/3 대신 시험지 같은 분수)
+// 위·아래는 숫자 · 문자 · 첨자 · √ 덩어리 또는 괄호 하나 (괄호는 벗김: (n+1)/2 → n+1 위, 2 아래)
+const ATOM = String.raw`(?:\([^()]*\)|[√−-]?[0-9A-Za-zσμπ.\u0304⁰¹²³⁴⁵⁶⁷⁸⁹ⁿₙᵣₖ₀₁₂₃₄₅₆₇₈₉]+)`;
+const FRAC = new RegExp(`(${ATOM})/(${ATOM})`, 'g');
+const unwrap = (t) => (/^\(.*\)$/.test(t) ? t.slice(1, -1) : t);
+function fracWith(str, inner) {
+  const s = String(str ?? '');
+  let out = '', at = 0;
+  for (const m of s.matchAll(FRAC)) {
+    if (!/[0-9A-Za-zσμπ]/.test(m[1]) || !/[0-9A-Za-zσμπ]/.test(m[2])) continue;   // 숫자나 문자가 있어야 분수
+    out += inner(s.slice(at, m.index))
+      + `<span class="frac"><span class="fn">${inner(unwrap(m[1]))}</span><span class="fd">${inner(unwrap(m[2]))}</span></span>`;
+    at = m.index + m[0].length;
+  }
+  return out + inner(s.slice(at));
+}
+// 시험지 글씨(문자 기울임 · 첨자) + 분수
+export const mathText = (str) => fracWith(str, plainMath);
+// 분수만 (교사 화면 · 답 표시처럼 보통 글씨인 곳)
+export const fracText = (str) => fracWith(str, esc);
+
 // 한 줄의 글을 수식처럼 꾸민 HTML로 (입력은 날 글자, 출력은 안전한 HTML)
-export function mathText(str) {
+function plainMath(str) {
   const parts = String(str ?? '').split(TOKEN);
   let out = '';
   for (let k = 0; k < parts.length; k++) {

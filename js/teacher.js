@@ -2,7 +2,8 @@ import { api, isDemo, demoByUrl } from './api.js?v=26';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
-import { setupBack } from './back.js?v=4';
+import { setupBack } from './back.js?v=5';
+import { fracText } from './paper.js?v=9';
 import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars, DEFAULT_TARGET_GRADE, SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=14';
 
 const $ = (id) => document.getElementById(id);
@@ -367,7 +368,7 @@ function itemHtml(it, th) {
       </summary>
       <div class="acc-body">
         <p class="muted small" style="margin:0 0 4px">유형: ${esc(it.p.category)}</p>
-        <p class="item-body">${esc(it.p.body)}</p>
+        <p class="item-body">${fracText(it.p.body)}</p>
         <p class="small">정답 <b>${esc(answerText(it.p, it.p.answer))}</b></p>
         ${it.secN ? `<p class="small item-time">풀이 시간: 전체 평균 <b>${avgT(it)}</b>${it.okTimes.length >= 3
           ? `<br>맞힌 학생 ${it.okTimes.length}명: 평균 <b>${fmtSec(it.okTimes.reduce((t, v) => t + v, 0) / it.okTimes.length)}</b> · 상위 4% <b>${fmtSec(topPct(it.okTimes))}</b>`
@@ -514,7 +515,7 @@ async function openStudent(no) {
   const wline = (r) => { const p = pmap.get(r.problem_id), st = setById.get(r.set_id);
     return `<details class="wr-item"><summary><span class="wr-where">${esc(smap.get(r.set_id) || '(삭제된 문제지)')} · <b>${esc(st ? probLabel(st, r.problem_id) : (p.label || '?'))}번</b>${twChip(r.problem_id)}</span>
       <span class="wr-ans">학생 답 ${esc(answerText(p, r.given) || '빈칸')} / 정답 <b>${esc(answerText(p, p.answer))}</b></span></summary>
-      <div class="wr-body"><p class="item-body">${esc(p.body)}</p></div></details>`; };
+      <div class="wr-body"><p class="item-body">${fracText(p.body)}</p></div></details>`; };
   const attList = [...atts.values()].sort((x, y) => y.at.localeCompare(x.at));
   const attLine = (t) => `<li><span class="grow">${esc(t.set)}</span><span class="muted small">${fmtDate(t.at)}</span><strong>${t.ok}/${t.n}</strong></li>`;
   const cats = [...s.cats].map(([name, c]) => ({ name, acc: pct(c.ok, c.n), ...c })).sort((x, y) => x.acc - y.acc);
@@ -642,9 +643,9 @@ function renderBank() {
   $('bank-list').innerHTML = list.map((p) => `
     <li class="problem-li"><div class="grow">
       <div class="meta"><span class="pill blue">${esc(p.category)}</span><span class="pill">${p.kind === 'choice' ? '객관식' : '단답형'}</span>${p.label ? `<span class="pill">학습지 ${esc(p.label)}번</span>` : ''}<span class="pill diff-pill" title="난이도">${stars(p.difficulty)}</span></div>
-      <div class="body">${esc(p.body)}</div>
+      <div class="body">${fracText(p.body)}</div>
       ${imgHtml(p.image_url, 'thumb')}
-      ${p.kind === 'choice' ? `<div class="small muted">${(p.choices || []).map((c, i) => `${CHOICE_MARKS[i]} ${esc(c)}`).join('&nbsp;&nbsp; ')}</div>` : ''}
+      ${p.kind === 'choice' ? `<div class="small muted">${(p.choices || []).map((c, i) => `${CHOICE_MARKS[i]} ${fracText(c)}`).join('&nbsp;&nbsp; ')}</div>` : ''}
       <div class="small">정답: <strong>${esc(answerText(p, p.answer))}</strong></div>
       ${twinLine(p)}</div>
       <div class="li-actions"><button data-edit="${esc(p.id)}">수정</button><button class="danger" data-del="${esc(p.id)}">삭제</button></div></li>`).join('')

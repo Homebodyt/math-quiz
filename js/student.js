@@ -1,7 +1,7 @@
 import { api, isDemo, demoByUrl } from './api.js?v=26';
-import { problemHtml, bodyHtml, mathText } from './paper.js?v=8';
+import { problemHtml, bodyHtml, mathText, fracText } from './paper.js?v=9';
 import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=3';
-import { setupBack } from './back.js?v=4';
+import { setupBack } from './back.js?v=5';
 import { resizeImage } from './image.js?v=2';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
 import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay, GRADE_CUTS, DEFAULT_TARGET_GRADE, TIME_MIN_TAKERS, timeRatio } from './config.js?v=14';
@@ -873,9 +873,9 @@ function fmtAnswer(r, val) {
   if (val === '' || val == null) return '(답 없음)';
   if (r.kind === 'choice') {
     const k = Number(val) - 1;
-    return `${CHOICE_MARKS[k] ?? val} ${esc(r.choices?.[k] ?? '')}`;
+    return `${CHOICE_MARKS[k] ?? val} ${fracText(r.choices?.[k] ?? '')}`;
   }
-  return esc(String(val).split('|').join(' 또는 '));
+  return fracText(String(val).split('|').join(' 또는 '));
 }
 
 // 해설: 이미 제출한 문제지의 가장 최근 응시 (내 답 · 정답 · 해설)

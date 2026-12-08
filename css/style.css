@@ -1638,8 +1638,16 @@ details.acc[hidden] { display: none; }
   #view-notes > .card { margin-top: 0; }
 }
 /* 뒤로 버튼: 앱 종료 확인 창 */
-.exit-dlg { border: none; border-radius: 20px; padding: 22px 20px 16px; width: min(320px, 86vw); background: var(--surface, #fff); color: var(--text); box-shadow: 0 24px 50px -20px rgba(60, 40, 20, .5); }
-.exit-dlg::backdrop { background: rgba(40, 30, 20, .35); }
-.exit-q { margin: 0 0 18px; font-size: 1.05rem; font-weight: 700; text-align: center; }
+.exit-box { position: fixed; inset: 0; z-index: 9998; display: flex; align-items: center; justify-content: center; background: rgba(40, 30, 20, .35); }
+.exit-box[hidden] { display: none; }
+.exit-card { border-radius: 20px; padding: 22px 20px 16px; width: min(320px, 86vw); background: var(--surface, #fff); color: var(--text); box-shadow: 0 24px 50px -20px rgba(60, 40, 20, .5); }
+.exit-q { margin: 0 0 6px; font-size: 1.05rem; font-weight: 700; text-align: center; }
+.exit-hint { margin: 0 0 18px; font-size: .9rem; text-align: center; color: var(--muted, #7a6a58); }
 .exit-btns { display: flex; gap: 8px; }
 .exit-btns button { flex: 1; margin: 0; }
+
+/* 위아래 분수 (paper.js mathText, 2026-12 사용자 요청) */
+.frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 .12em; line-height: 1.15; font-size: .92em; }
+.frac > .fn { padding: 0 .18em .06em; border-bottom: 1px solid currentColor; }
+.frac > .fd { padding: .06em .18em 0; }
+.frac sup, .frac sub { line-height: 0; }

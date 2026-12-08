@@ -650,9 +650,6 @@ $('form-bulk').addEventListener('submit', async (e) => {
 });
 
 // ---------------- 문제지 ----------------
-const studentUrl = new URL('index.html', location.href).href;
-$('student-url').textContent = studentUrl;
-$('btn-copy-url').addEventListener('click', async () => { try { await navigator.clipboard.writeText(studentUrl); toast('주소를 복사했습니다'); } catch { prompt('학생 접속 주소', studentUrl); } });
 
 function renderSets() {
   const takers = new Map();

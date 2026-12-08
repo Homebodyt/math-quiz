@@ -1242,3 +1242,6 @@ body:has(#view-sets:not(.hidden)) #who { color: var(--text); background: rgba(25
 #tab-sets > .card:first-child .url-line { margin-bottom: 0; }
 .t-filters-out { margin: 14px 0 10px; }
 #tab-sets #set-list > li:first-child { border-top: none; padding-top: 0; }
+#tab-sets > .card:first-child .card-head, #tab-bank > .card:first-child .card-head { margin-bottom: 0; }
+#tab-bank #bank-list > li:first-child { border-top: none; padding-top: 0; }
+#tab-bank .card-head { flex-wrap: nowrap; gap: 8px; } #tab-bank .card-head h2 { white-space: nowrap; } #tab-bank .bank-tools { flex-wrap: nowrap; }

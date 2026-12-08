@@ -114,17 +114,18 @@ function analyze(src, setId = 'all') {
     cats.set(r.category, c);
 
     let s = students.get(r.student_no);
-    if (!s) { s = { no: r.student_no, name: r.student_name, at: r.created_at, ok: 0, n: 0, cats: new Map() }; students.set(r.student_no, s); }
+    if (!s) { s = { no: r.student_no, name: r.student_name, at: r.created_at, ok: 0, n: 0, sec: 0, secN: 0, cats: new Map() }; students.set(r.student_no, s); }
     if (r.created_at >= s.at) { s.name = r.student_name; s.at = r.created_at; }
-    s.n += r.n; s.ok += r.ok;
+    s.n += r.n; s.ok += r.ok; s.sec += r.sec; s.secN += r.secN;
     const sc = s.cats.get(r.category) || { ok: 0, n: 0 };
     sc.n += r.n; sc.ok += r.ok;
     s.cats.set(r.category, sc);
 
     if (!r.problem_id) continue;   // 문항별은 자세한 기록에만
-    const it = items.get(r.problem_id) || { id: r.problem_id, ok: 0, n: 0, wrong: new Map(), sec: 0, secN: 0, who: [] };
+    const it = items.get(r.problem_id) || { id: r.problem_id, ok: 0, n: 0, wrong: new Map(), sec: 0, secN: 0, okTimes: [], who: [] };
     it.n++;
     it.sec += r.sec; it.secN += r.secN;
+    if (r.is_correct && r.secN) it.okTimes.push(r.seconds);
     if (r.is_correct) it.ok++; else { it.wrong.set(r.given ?? '', (it.wrong.get(r.given ?? '') || 0) + 1); it.who.push({ no: r.student_no, name: r.student_name, given: r.given }); }
     items.set(r.problem_id, it);
   }
@@ -234,6 +235,15 @@ async function renderDash() {
   $('dash-content').innerHTML = html;
 }
 
+// 문항당 평균 풀이 시간 (찍은 답 · 빨리 입력한 응시는 이미 빠짐)
+const avgT = (x) => (x.secN ? fmtSec(x.sec / x.secN) : '');
+const timeTag = (x) => (x.secN ? `<span class="acc-tm" title="문항당 평균 풀이 시간">${avgT(x)}</span>` : '');
+// 맞힌 학생 시간 중 빠른 순 4% (학생 '내 기록'과 같은 계산)
+function topPct(times, f = 0.04) {
+  if (!times.length) return null;
+  const a = [...times].sort((x, y) => x - y), pos = (a.length - 1) * f, lo = Math.floor(pos);
+  return a[lo] + (a[Math.min(lo + 1, a.length - 1)] - a[lo]) * (pos - lo);
+}
 // 학생 이름 칸 (왼쪽 색 띠: 빨강 = 미도달/틀림, 초록 = 도달). 누르면 학생별로 이동
 const whoList = (arr, kind) => `<ul class="who-list">${arr.map(({ st, v, extra }) => {
   const low = kind ? kind === 'low' : v < threshold();
@@ -245,18 +255,18 @@ const subH = (kind, label, n, note = '') => `<div class="sub-h ${kind}"><span cl
 function setSummaryHtml(all, th) {
   const per = new Map();
   for (const r of all.rows) {
-    let m = per.get(r.set_id); if (!m) { m = { ok: 0, n: 0, stu: new Map() }; per.set(r.set_id, m); }
-    m.n += r.n; m.ok += r.ok;
+    let m = per.get(r.set_id); if (!m) { m = { ok: 0, n: 0, sec: 0, secN: 0, stu: new Map() }; per.set(r.set_id, m); }
+    m.n += r.n; m.ok += r.ok; m.sec += r.sec; m.secN += r.secN;
     const sc = m.stu.get(r.student_no) || { ok: 0, n: 0 }; sc.n += r.n; sc.ok += r.ok; m.stu.set(r.student_no, sc);
   }
   const rows = state.sets.filter((x) => per.has(x.id)).map((x) => {
     const m = per.get(x.id), acc = pct(m.ok, m.n);
     const low = [...m.stu.values()].filter((sc) => pct(sc.ok, sc.n) < th).length;
     return `<button class="acc-row" data-pick-set="${esc(x.id)}">
-      <div class="acc-1"><span class="acc-name">${esc(x.title)}</span><span class="acc-val${acc < th ? ' bad' : ''}">${acc}%</span></div>
+      <div class="acc-1"><span class="acc-name">${esc(x.title)}</span>${timeTag(m)}<span class="acc-val${acc < th ? ' bad' : ''}">${acc}%</span></div>
       <div class="acc-2">${mbar(acc, th)}<span class="acc-meta">${low ? `<b class="bad">미도달 ${low}명</b>` : '<span class="good">모두 도달</span>'} / ${m.stu.size}명</span></div></button>`;
   });
-  return `<p class="muted small view-hint">차시를 누르면 그 학습지의 <strong>문항별 정답률</strong>과 <strong>미도달 학생</strong>이 보여요.</p>
+  return `<p class="muted small view-hint">차시를 누르면 그 학습지의 <strong>문항별 정답률</strong>과 <strong>미도달 학생</strong>이 보여요. 시간은 문항당 평균 풀이 시간.</p>
     <div class="acc-list">${rows.join('') || '<p class="muted">아직 푼 학습지가 없어요.</p>'}</div>`;
 }
 
@@ -297,13 +307,16 @@ function itemHtml(it, th) {
   return `
     <details class="acc">
       <summary>
-        <div class="acc-1"><span class="acc-name item-name">${it.p.label ? `<b>${esc(it.p.label)}</b> ` : ''}${esc(short(it.p.body, 40))}</span><span class="acc-val${it.acc < th ? ' bad' : ''}">${it.acc}%</span></div>
+        <div class="acc-1"><span class="acc-name item-name">${it.p.label ? `<b>${esc(it.p.label)}</b> ` : ''}${esc(short(it.p.body, 40))}</span>${timeTag(it)}<span class="acc-val${it.acc < th ? ' bad' : ''}">${it.acc}%</span></div>
         <div class="acc-2">${mbar(it.acc, th)}<span class="acc-meta">${it.acc < th ? '<b class="bad">미도달</b>' : '<span class="good">도달</span>'} · 틀린 학생 ${it.n - it.ok}명 / ${it.n}명${it.fb?.no.length ? ` <br><b class="fb-no">해설 보고도 모르겠다 ${it.fb.no.length}명</b>` : ''}</span></div>
       </summary>
       <div class="acc-body">
         <p class="muted small" style="margin:0 0 4px">유형: ${esc(it.p.category)}</p>
         <p class="item-body">${esc(it.p.body)}</p>
-        <p class="small">정답 <b>${esc(answerText(it.p, it.p.answer))}</b>${it.secN ? ` · 평균 ${fmtSec(it.sec / it.secN)}` : ''}</p>
+        <p class="small">정답 <b>${esc(answerText(it.p, it.p.answer))}</b></p>
+        ${it.secN ? `<p class="small item-time">풀이 시간: 전체 평균 <b>${avgT(it)}</b>${it.okTimes.length >= 3
+          ? `<br>맞힌 학생 ${it.okTimes.length}명: 평균 <b>${fmtSec(it.okTimes.reduce((t, v) => t + v, 0) / it.okTimes.length)}</b> · 상위 4% <b>${fmtSec(topPct(it.okTimes))}</b>`
+          : it.okTimes.length ? ` <span class="muted">(맞힌 학생 ${it.okTimes.length}명 · 3명부터 상위 4% 계산)</span>` : ''}</p>` : ''}
         <p class="small">많이 쓴 오답: ${tops.length ? tops.map(([g, n]) => `${esc(answerText(it.p, g) || '(빈칸)')} <span class="muted">${n}명</span>`).join(' · ') : '<span class="muted">없음</span>'}</p>
         ${it.who.length ? `${subH('low', '틀린 학생', it.who.length)}
         ${whoList([...it.who].sort(byNo).map((w) => ({ st: w, extra: `<span class="who-v ans">${esc(answerText(it.p, w.given) || '빈칸')}</span>` })), 'low')}
@@ -327,7 +340,7 @@ function catHtml(a, th) {
     return `
     <details class="acc" data-cat="${esc(c.name)}"${one ? ' open' : ''}>
       <summary>
-        <div class="acc-1"><span class="acc-name">${esc(c.name)}</span><span class="acc-val${c.acc < th ? ' bad' : ''}">${c.acc}%</span></div>
+        <div class="acc-1"><span class="acc-name">${esc(c.name)}</span>${timeTag(c)}<span class="acc-val${c.acc < th ? ' bad' : ''}">${c.acc}%</span></div>
         <div class="acc-2">${mbar(c.acc, th)}<span class="acc-meta">${low.length ? `<b class="bad">미도달 ${low.length}명</b>` : '<span class="good">모두 도달</span>'} / ${allS.length}명</span></div>
       </summary>
       <div class="acc-body">
@@ -360,7 +373,7 @@ function stuHtml(a, th) {
     return `
     <details class="acc" data-stu="${esc(st.no)}"${one ? ' open' : ''}>
       <summary>
-        <div class="acc-1"><span class="acc-name"><b>${esc(st.no)}</b> ${esc(st.name)}</span><span class="acc-val${v < th ? ' bad' : ''}">${v}%</span></div>
+        <div class="acc-1"><span class="acc-name"><b>${esc(st.no)}</b> ${esc(st.name)}</span>${timeTag(st)}<span class="acc-val${v < th ? ' bad' : ''}">${v}%</span></div>
         <div class="acc-2">${mbar(v, th)}<span class="acc-meta">${st.weak ? `<b class="bad">미도달 ${st.weak}개 유형</b>` : '<span class="good">모든 유형 도달</span>'}</span></div>
       </summary>
       <div class="acc-body">

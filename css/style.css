@@ -1321,3 +1321,8 @@ body.no-pen .cl-problem { flex: 1; max-height: none; border-bottom: 0; padding: 
 .time-foot { margin: 10px 0 0; line-height: 1.5; }
 .cl-nav { padding: 3px 3px; }
 .time-kpis b { font-size: 1.2rem; white-space: nowrap; letter-spacing: -.02em; }
+
+/* 대시보드: 문항당 평균 풀이 시간 */
+.acc-tm { flex: none; font-size: .74rem; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; margin-left: auto; padding: 1px 7px; border-radius: 999px; background: var(--bg); }
+.acc-tm + .acc-val { margin-left: 8px; }
+.item-time { line-height: 1.6; }

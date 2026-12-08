@@ -1129,3 +1129,11 @@ body:has(#view-sets:not(.hidden)) .topbar svg.logo, .topbar:has(.top-links) svg.
 body:has(#view-sets:not(.hidden)) { background: linear-gradient(180deg, #ffa766 0, rgba(255, 167, 102, 0) 70px) top / 100% 236px no-repeat, var(--sunset) top / 100% 236px no-repeat; }
 html:root:has(#view-login:not(.hidden)) { background: linear-gradient(180deg, #ffa766 0, rgba(255, 167, 102, 0) 90px) fixed, var(--sunset) fixed; }
 .topbar:has(.top-links) { background: linear-gradient(180deg, #ffa766 0, rgba(255, 167, 102, 0) 60px), var(--sunset); }
+/* 학생 윗줄: 학번 5자리 + 이름 4자까지는 다 보이게 (사용자 요청) */
+@media (max-width: 640px) {
+  .topbar:has(#who) { gap: 6px; padding: 12px 12px; }
+  .topbar:has(#who) .brand { font-size: .95rem; gap: 6px; }
+  .topbar:has(#who) #who { flex: none; overflow: visible; text-overflow: clip; font-size: .78rem; padding: 2px 8px !important; }
+  .topbar:has(#who) button.link { font-size: .82rem; padding: 4px 4px; white-space: nowrap; flex: none; }
+}
+@media (max-width: 385px) { .topbar:has(#who) .brand { font-size: 0; gap: 0; } }   /* 아주 좁은 폰: 로고만 */

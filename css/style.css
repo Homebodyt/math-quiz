@@ -1238,3 +1238,7 @@ body:has(#view-sets:not(.hidden)) #who { color: var(--text); background: rgba(25
 .open-until { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); display: grid; gap: 8px; }
 .open-until .field { margin: 0; }
 .open-until input { width: 100%; box-sizing: border-box; font: inherit; }
+/* 교사 문제지 탭: 만들기 카드 / 거르기 상자 / 목록 카드를 따로 */
+#tab-sets > .card:first-child .url-line { margin-bottom: 0; }
+.t-filters-out { margin: 14px 0 10px; }
+#tab-sets #set-list > li:first-child { border-top: none; padding-top: 0; }

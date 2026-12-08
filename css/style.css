@@ -1518,3 +1518,34 @@ details.acc[hidden] { display: none; }
 .time-foot-d > summary { cursor: pointer; list-style: none; }
 .time-foot-d > summary::-webkit-details-marker { display: none; }
 .al-txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 교사 대시보드 설정 줄: 예전 모양 그대로 한 줄에 (사용자 요청 — 두 줄로 넘어가지 않게) */
+.dash-sub { flex-wrap: nowrap !important; gap: 8px; white-space: nowrap; }
+.dash-sub > * { flex: none; }
+.dash-sub .mini-select, .dash-sub .th-inline, .dash-sub .ex-box { font-size: .8rem; }
+.dash-sub .mini-select { padding-left: 0; padding-right: 0; }
+@media (max-width: 400px) {
+  .dash-sub { gap: 5px; }
+  .dash-sub .mini-select, .dash-sub .th-inline, .dash-sub .ex-box { font-size: .76rem; }
+  .dash-sub .th-inline input { width: 2.6em; font-size: .8rem; padding: 3px 2px; }
+  .dash-sub .ex-box { gap: 3px; }
+}
+.dash-sub .mini-select { -webkit-appearance: none; appearance: none; padding-right: 11px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%238a7a68'/%3E%3C/svg%3E") no-repeat right center; }
+.dash-sub #btn-refresh { padding-left: 2px; padding-right: 2px; }
+@media (max-width: 400px) {
+  .dash-sub { gap: 4px; justify-content: space-between; }
+  .dash-sub .mini-select, .dash-sub .th-inline, .dash-sub .ex-box { font-size: .74rem; }
+  .dash-sub .th-inline input { width: 2.3em; }
+}
+@media (max-width: 350px) { .dash-sub .mini-select, .dash-sub .th-inline, .dash-sub .ex-box { font-size: .7rem; } .dash-sub .ex-box input { width: 12px; height: 12px; } }
+#btn-refresh .rf-tx { display: none !important; }
+#btn-refresh .rf-ic { display: inline !important; font-size: 1.15rem; line-height: 1; text-decoration: none; }
+#btn-refresh { text-decoration: none; }
+.dash-sub .th-inline { gap: 1px; }
+@media (max-width: 380px) { .dash-sub .th-inline input { width: 2.1em; margin-left: 2px; } .dash-sub { gap: 3px; } .dash-sub .ex-box input { margin-right: -1px; } }
+/* 기준 칸: 테두리 상자 대신 밑줄 (한 줄에 들어가게) */
+.dash-sub .th-inline input { width: 1.9em !important; padding: 1px 0 !important; margin: 0 1px 0 3px !important; border: none; border-bottom: 1.5px solid #cbbfae; border-radius: 0; background: transparent; box-shadow: none; text-align: center; font-size: .82rem; font-weight: 700; color: var(--text); -moz-appearance: textfield; }
+.dash-sub .th-inline input::-webkit-outer-spin-button, .dash-sub .th-inline input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.dash-sub .th-inline input:focus { outline: none; border-bottom-color: var(--accent); }
+@media (max-width: 400px) { .dash-sub { gap: 7px; } }
+@media (max-width: 370px) { .dash-sub { gap: 5px; } }
+@media (max-width: 350px) { .dash-sub { gap: 3px; } }

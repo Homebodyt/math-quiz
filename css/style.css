@@ -1399,3 +1399,4 @@ b.fast, small.fast { color: #3d7a4f; }
 .todo-done { margin: 4px 0; }
 .tg-row.flash { animation: tgflash 1.4s ease-out; }
 @keyframes tgflash { 0% { background: #f6ead3; } 100% { background: transparent; } }
+#brand-home { cursor: pointer; -webkit-tap-highlight-color: transparent; }

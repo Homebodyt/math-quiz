@@ -544,6 +544,17 @@ $('cl-list').addEventListener('click', () => {
     : '목록으로 나갈까요?\n쓴 답 · 풀이 · 시간은 이 기기에 저장돼요. 다시 [풀기]를 누르면 이어서 풀 수 있어요.')) return;
   tStop(); flushWork(); saveDraft(); leaveClass(); showSets();
 });
+// 왼쪽 위 '수학 한 걸음'을 누르면 처음 화면(문제지 목록)으로 (사용자 요청). 풀기 · 수행평가 화면에서는 [목록] 버튼과 같게 물어봄
+function goHome() {
+  if (!student) return;
+  const cur = VIEWS.find((v) => !$(v).classList.contains('hidden'));
+  if (cur === 'view-login') return;
+  if (cur === 'view-class') { $('cl-list').click(); return; }
+  if (cur === 'view-task') { $('tk-back').click(); return; }
+  showSets();
+}
+$('brand-home').addEventListener('click', goHome);
+$('brand-home').addEventListener('keydown', (e) => { if (e.key === 'Enter') goHome(); });
 // 펜 도구 (수업 화면 · 수행평가 화면이 같이 씀)
 function wirePadTools(bar, padOf) { bar.addEventListener('click', (e) => {
   const b = e.target.closest('button');

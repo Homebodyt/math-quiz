@@ -1,4 +1,4 @@
-import { api, isDemo } from './api.js?v=16';
+import { api, isDemo } from './api.js?v=17';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=1';
@@ -933,7 +933,18 @@ const whenK = (s) => { let d = new Date(s); const midnight = d.getHours() === 0 
   const today = d.toDateString() === new Date().toDateString();
   if (midnight) return `${today ? '오늘' : `${d.getMonth() + 1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]})`} 밤 12시`;
   return `${today ? '오늘' : `${d.getMonth() + 1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]})`} ${d.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })}`; };
-const tkOpen = (t) => !!t.is_open && (!t.open_until || new Date(t.open_until) > new Date());
+const SCHOOL_END = [16, 40];   // 하교 시간 (오후 4:40)
+const tkNowWins = (t) => (t.windows || []).filter((w) => new Date(w.s) <= new Date() && new Date(w.e) > new Date());
+const tkLater = (t) => (t.windows || []).filter((w) => new Date(w.s) > new Date());   // 아직 시작 안 한 예약
+const tkManual = (t) => !!t.is_open && (!t.open_until || new Date(t.open_until) > new Date());
+const tkOpen = (t) => tkManual(t) || tkNowWins(t).length > 0;
+const tkEnd = (t) => {   // 지금 열린 것이 닫히는 때 (null = 닫을 때까지)
+  if (t.is_open && !t.open_until) return null;
+  const xs = [...(tkManual(t) ? [t.open_until] : []), ...tkNowWins(t).map((w) => w.e)];
+  return xs.length ? new Date(Math.max(...xs.map((x) => +new Date(x)))).toISOString() : null;
+};
+const tkUntilText = (t) => { const e = tkEnd(t); return e ? whenK(e) + '까지' : '닫을 때까지'; };
+const tkLaterText = (t) => { const l = tkLater(t); return l.length ? `예약 ${whenK(l[0].s)}부터${l.length > 1 ? ` 외 ${l.length - 1}번` : ''}` : ''; };
 const agoText = (s) => { const m = Math.round((Date.now() - new Date(s)) / 60e3); return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`; };
 
 async function renderTasks() {
@@ -942,11 +953,12 @@ async function renderTasks() {
   try {
     tkState.tasks = await api.listTasks();
     $('task-list').innerHTML = tkState.tasks.map((t) => {
-      const on = tkOpen(t);
+      const on = tkOpen(t), later = tkLaterText(t);
       return `<li class="tset">
         <div class="tset-1"><strong class="tset-title">${esc(t.title)}</strong>
-          <button class="sw ${on ? 'on' : ''}" data-tk-open="${esc(t.id)}" aria-pressed="${on}"><span class="sw-knob"></span>${on ? '받는 중' : '닫힘'}</button></div>
-        <div class="tset-2"><span class="muted small grow">${on ? `<b class="tk-on">${t.open_until ? esc(whenK(t.open_until)) + '까지' : '닫을 때까지'}</b> · ` : ''}${esc(t.subject)} · ${t.kinds.map((k) => TK_KIND[k]).join('·')} · 제출 ${t.sub_count}명</span>
+          <button class="sw ${on ? 'on' : ''}" data-tk-open="${esc(t.id)}" aria-pressed="${on}"><span class="sw-knob"></span>${on ? '받는 중' : later ? '예약' : '닫힘'}</button></div>
+        ${later ? `<div class="tk-later"><button class="link small" data-tk-sched="${esc(t.id)}">${esc(later)}</button></div>` : ''}
+        <div class="tset-2"><span class="muted small grow">${on ? `<b class="tk-on">${esc(tkUntilText(t))}</b> · ` : ''}${esc(t.subject)} · ${t.kinds.map((k) => TK_KIND[k]).join('·')} · 제출 ${t.sub_count}명</span>
           <button class="link small" data-tk-subs="${esc(t.id)}">제출 현황</button><button class="link small" data-tk-edit="${esc(t.id)}">수정</button><button class="link small danger" data-tk-del="${esc(t.id)}">삭제</button></div></li>`;
     }).join('') || '<li class="muted">아직 수행평가가 없어요. [+ 만들기]를 누르세요.</li>';
   } catch (e) { $('task-list').innerHTML = ''; fail(e); }
@@ -1007,7 +1019,7 @@ $('form-task').addEventListener('submit', async (e) => {
 });
 $('task-list').addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
-  const t = tkState.tasks.find((x) => x.id === (b.dataset.tkOpen || b.dataset.tkEdit || b.dataset.tkDel || b.dataset.tkSubs));
+  const t = tkState.tasks.find((x) => x.id === (b.dataset.tkOpen || b.dataset.tkEdit || b.dataset.tkDel || b.dataset.tkSubs || b.dataset.tkSched));
   if (!t) return;
   try {
     if (b.dataset.tkEdit) editTask(t);
@@ -1015,21 +1027,84 @@ $('task-list').addEventListener('click', async (e) => {
     else if (b.dataset.tkDel) {
       if (!confirm(`‘${t.title}’을(를) 지울까요?\n제출한 것(${t.sub_count}명)도 앱에서 모두 지워져요. 이미 드라이브로 옮긴 파일은 드라이브에 남아요.`)) return;
       await api.deleteTask(t.id); toast('지웠어요'); renderTasks();
-    } else if (b.dataset.tkOpen) {
+    } else if (b.dataset.tkSched) openDlgOpen(t);
+    else if (b.dataset.tkOpen) {
       if (tkOpen(t)) {
-        if (!confirm(`‘${t.title}’ 제출 받기를 닫을까요?\n학생들이 더 이상 낼 수 없어요.`)) return;
+        const later = tkLater(t).length;
+        if (!confirm(`‘${t.title}’ 제출 받기를 닫을까요?\n학생들이 더 이상 낼 수 없어요.${later ? `\n(앞으로의 예약 ${later}번은 남아요)` : ''}`)) return;
         await api.setTaskOpen(t.id, false); toast('닫았어요'); renderTasks();
-      } else {
-        tkState.opening = t; $('op-title').textContent = t.title; $('op-error').textContent = '';
-        // 기본값: 내일 이 시각(분은 0), 지금보다 앞은 못 고름
-        const pad = (n) => String(n).padStart(2, '0');
-        const local = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-        const def = new Date(Date.now() + 864e5); def.setMinutes(0, 0, 0);
-        $('op-until').value = local(def); $('op-until').min = local(new Date());
-        $('dlg-open').showModal();
-      }
+      } else openDlgOpen(t);
     }
   } catch (err) { fail(err); }
+});
+
+// 제출 받기 열기 창: 바로 열기 + 예약(시작 ~ 끝, 여러 개)
+const pad2 = (n) => String(n).padStart(2, '0');
+const toLocal = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+const schoolEnd = (d = new Date()) => { const x = new Date(d); x.setHours(SCHOOL_END[0], SCHOOL_END[1], 0, 0); return x; };
+function winRow(s, e) {
+  const li = document.createElement('li');
+  li.innerHTML = `<div class="ow-top"><b class="ow-n"></b><button type="button" class="link small danger ow-del">빼기</button></div>
+    <label class="ow-f"><span>시작</span><input type="datetime-local" class="ow-s" value="${toLocal(s)}"></label>
+    <label class="ow-f"><span>끝</span><input type="datetime-local" class="ow-e" value="${toLocal(e)}"></label>`;
+  $('op-wins').append(li); numberWins();
+}
+const numberWins = () => [...$('op-wins').children].forEach((li, i) => { li.querySelector('.ow-n').textContent = `${i + 1}번`; });
+function openDlgOpen(t) {
+  tkState.opening = t; $('op-title').textContent = t.title; $('op-error').textContent = '';
+  const past = new Date() >= schoolEnd();
+  $('op-school').disabled = past;
+  $('op-school').querySelector('small').textContent = past ? '(오늘은 지났어요)' : '(오후 4:40)';
+  $('op-wins').innerHTML = '';
+  const keep = (t.windows || []).filter((w) => new Date(w.e) > new Date());
+  if (keep.length) keep.forEach((w) => winRow(new Date(w.s), new Date(w.e)));
+  else {   // 처음: 내일 수업 시작(9시) ~ 하교 시간
+    const s = new Date(Date.now() + 864e5); s.setHours(9, 0, 0, 0);
+    winRow(s, schoolEnd(s));
+  }
+  $('dlg-open').showModal();
+}
+$('op-add').addEventListener('click', () => {
+  const last = $('op-wins').lastElementChild;
+  let s, e;
+  if (last) {   // 마지막 줄 다음 날, 같은 시각
+    s = new Date(last.querySelector('.ow-s').value); e = new Date(last.querySelector('.ow-e').value);
+    if (isNaN(s) || isNaN(e)) { s = new Date(); e = schoolEnd(); }
+    s = new Date(s.getTime() + 864e5); e = new Date(e.getTime() + 864e5);
+  } else { s = new Date(Date.now() + 864e5); s.setHours(9, 0, 0, 0); e = schoolEnd(s); }
+  winRow(s, e);
+  $('op-wins').lastElementChild.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+});
+$('op-wins').addEventListener('click', (e) => {
+  const b = e.target.closest('.ow-del'); if (!b) return;
+  b.closest('li').remove(); numberWins();
+});
+// 시작을 바꾸면 끝도 같은 길이만큼 따라감
+$('op-wins').addEventListener('focusin', (e) => { if (e.target.matches('.ow-s')) e.target.dataset.prev = e.target.value; });
+$('op-wins').addEventListener('change', (e) => {
+  if (!e.target.matches('.ow-s')) return;
+  const li = e.target.closest('li'), endIn = li.querySelector('.ow-e');
+  const prev = new Date(e.target.dataset.prev || ''), s = new Date(e.target.value), end = new Date(endIn.value);
+  if (isNaN(s)) return;
+  if (!isNaN(prev) && !isNaN(end) && end > prev) endIn.value = toLocal(new Date(s.getTime() + (end - prev)));
+  else if (isNaN(end) || end <= s) endIn.value = toLocal(s.getDate() === schoolEnd(s).getDate() && schoolEnd(s) > s ? schoolEnd(s) : new Date(s.getTime() + 50 * 60e3));
+  e.target.dataset.prev = e.target.value;
+});
+$('op-save').addEventListener('click', async () => {
+  $('op-error').textContent = '';
+  const wins = [];
+  for (const [i, li] of [...$('op-wins').children].entries()) {
+    const s = new Date(li.querySelector('.ow-s').value), e = new Date(li.querySelector('.ow-e').value);
+    if (isNaN(s) || isNaN(e)) { $('op-error').textContent = `${i + 1}번: 날짜와 시간을 모두 골라 주세요.`; return; }
+    if (e <= s) { $('op-error').textContent = `${i + 1}번: 끝 시각이 시작보다 뒤여야 해요.`; return; }
+    if (e <= new Date()) { $('op-error').textContent = `${i + 1}번: 이미 지난 시간이에요.`; return; }
+    if (e - Date.now() > 60 * 864e5) { $('op-error').textContent = `${i + 1}번: 60일 안으로 정해 주세요.`; return; }
+    wins.push({ s: s.toISOString(), e: e.toISOString() });
+  }
+  try {
+    await api.setTaskWindows(tkState.opening.id, wins);
+    $('dlg-open').close(); toast(wins.length ? `예약했어요 (${wins.length}번)` : '예약을 지웠어요'); renderTasks();
+  } catch (err) { $('op-error').textContent = err.message; }
 });
 async function openTaskFor(min) {
   try {
@@ -1037,23 +1112,12 @@ async function openTaskFor(min) {
     $('dlg-open').close(); toast('제출 받기를 열었어요'); renderTasks();
   } catch (err) { $('op-error').textContent = err.message; }
 }
-$('op-until-go').addEventListener('click', () => {
-  const v = $('op-until').value;
-  const end = v ? new Date(v) : null;
-  if (!end || isNaN(end)) { $('op-error').textContent = '날짜와 시간을 골라 주세요.'; return; }
-  const min = Math.ceil((end - Date.now()) / 60e3);
-  if (min < 1) { $('op-error').textContent = '지금보다 뒤의 시각을 골라 주세요.'; return; }
-  if (min > 60 * 24 * 60) { $('op-error').textContent = '60일 안으로 골라 주세요.'; return; }
-  openTaskFor(min);
-});
 $('dlg-open').addEventListener('click', async (e) => {
   const b = e.target.closest('button[data-min]'); if (!b) return;
-  const now = new Date();
   let min = null;
-  if (b.dataset.min === 'today' || b.dataset.min === 'week') {
-    const end = new Date(now); end.setHours(24, 0, 0, 0);
-    if (b.dataset.min === 'week') end.setDate(end.getDate() + ((7 - now.getDay()) % 7));
-    min = Math.max(1, Math.ceil((end - now) / 60e3));
+  if (b.dataset.min === 'school') {
+    min = Math.ceil((schoolEnd() - Date.now()) / 60e3);
+    if (min < 1) { $('op-error').textContent = '오늘 하교 시간이 지났어요.'; return; }
   } else if (b.dataset.min) min = Number(b.dataset.min);
   openTaskFor(min);
 });
@@ -1062,7 +1126,7 @@ $('dlg-open').addEventListener('click', async (e) => {
 async function openSubs(t) {
   tkState.subsTask = t; tkState.cls = 'all';
   $('sb-title').textContent = t.title;
-  $('sb-state').textContent = tkOpen(t) ? `제출 받는 중 · ${t.open_until ? whenK(t.open_until) + '까지' : '닫을 때까지'}` : '닫힘';
+  $('sb-state').textContent = tkOpen(t) ? `제출 받는 중 · ${tkUntilText(t)}` : (tkLaterText(t) || '닫힘');
   $('dlg-subs').showModal();
   await loadSubs();
 }

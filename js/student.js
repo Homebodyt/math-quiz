@@ -1,4 +1,4 @@
-import { api, isDemo } from './api.js?v=16';
+import { api, isDemo } from './api.js?v=17';
 import { problemHtml, bodyHtml, mathText } from './paper.js?v=8';
 import { Pad, drawWorkThumb, workIsEmpty } from './pad.js?v=1';
 import { resizeImage } from './image.js?v=2';

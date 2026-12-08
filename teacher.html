@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>수학 한 걸음 교무실</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=88">
+  <link rel="stylesheet" href="css/style.css?v=89">
   <link rel="manifest" href="manifest-teacher.webmanifest?v=7">
   <link rel="icon" href="icons/teacher-192.png?v=3">
   <link rel="apple-touch-icon" href="icons/teacher-192.png?v=3">
@@ -273,13 +273,14 @@
       <div class="open-choices">
         <button type="button" data-min="5">5분만 <small>(늦게 낸 학생 · 잠깐)</small></button>
         <button type="button" data-min="50">50분 동안 <small>(수업 한 시간)</small></button>
-        <button type="button" data-min="today">오늘 밤 12시까지</button>
-        <button type="button" data-min="week">이번 주 일요일 밤 12시까지</button>
+        <button type="button" data-min="school" id="op-school">하교 시간까지 <small>(오후 4:40)</small></button>
         <button type="button" data-min="">제가 닫을 때까지</button>
       </div>
-      <div class="open-until">
-        <label class="field"><span>마감 날짜 · 시간 직접 고르기</span><input id="op-until" type="datetime-local"></label>
-        <button type="button" id="op-until-go" class="primary">이때까지 열기</button>
+      <div class="open-sched">
+        <div class="os-head"><strong>날짜 · 시간 정해서 받기</strong><small class="muted">정한 시간에만 저절로 열리고 닫혀요. 띄엄띄엄 여러 번 넣을 수 있어요.</small></div>
+        <ol id="op-wins" class="op-wins"></ol>
+        <button type="button" id="op-add" class="soft">+ 날짜 추가</button>
+        <button type="button" id="op-save" class="primary">예약 저장</button>
       </div>
       <div id="op-error" class="error"></div>
     </div>
@@ -371,6 +372,6 @@
   </dialog>
 
   <div id="tooltip" class="tooltip hidden" role="tooltip"></div>
-  <script type="module" src="js/teacher.js?v=36"></script>
+  <script type="module" src="js/teacher.js?v=37"></script>
 </body>
 </html>

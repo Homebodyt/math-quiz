@@ -1250,3 +1250,19 @@ body:has(#view-sets:not(.hidden)) { background: var(--sunset) top / 100% 136px n
 .sets-hero { min-height: 64px; padding: 0 0 14px; align-items: center; }
 .hero-art { width: 84px; height: 64px; }
 @media (max-width: 440px) { .hero-art { width: 80px; height: 61px; } }
+
+/* 수행평가 예약 (시작 ~ 끝, 여러 개) */
+.open-sched { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); display: grid; gap: 8px; }
+.os-head { display: grid; gap: 2px; }
+.os-head small { font-size: 12.5px; line-height: 1.45; }
+.op-wins { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.op-wins li { border: 1px solid var(--border); border-radius: 14px; padding: 8px 12px 10px; display: grid; gap: 6px; background: #fffdf9; }
+.ow-top { display: flex; align-items: center; justify-content: space-between; }
+.ow-n { font-size: 13px; color: var(--accent); }
+.ow-f { display: grid; grid-template-columns: 34px 1fr; align-items: center; gap: 6px; margin: 0; }
+.ow-f span { font-size: 13px; color: var(--text-2); }
+.ow-f input { width: 100%; min-width: 0; box-sizing: border-box; font: inherit; font-size: 15px; padding: 7px 8px; }
+#op-add { justify-self: start; }
+.open-choices button:disabled { opacity: .5; }
+.tk-later { margin: -2px 0 2px; }
+.tk-later .link { color: var(--accent); padding: 0; }

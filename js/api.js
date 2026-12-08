@@ -177,6 +177,8 @@ const supabaseApi = {
   },
   async deleteTask(id) { ok(await (await client()).from('tasks').delete().eq('id', id)); },
   async setTaskOpen(id, open, minutes = null) { return ok(await (await client()).rpc('set_task_open', { p_task_id: id, p_open: open, p_minutes: minutes })); },
+  // 예약: [{s, e}, …] (ISO 시각)
+  async setTaskWindows(id, windows) { return ok(await (await client()).rpc('set_task_windows', { p_task_id: id, p_windows: windows })); },
   // 제출 목록 (파일 내용은 빼고)
   async listTaskSubs(taskId) {
     return ok(await (await client()).from('task_subs')
@@ -218,7 +220,13 @@ function demoRows(db) {
   });
 }
 
-const demoTaskOpen = (t) => !!t.is_open && (!t.open_until || new Date(t.open_until) > new Date());
+const demoInWin = (t) => (t.windows || []).filter((w) => new Date(w.s) <= new Date() && new Date(w.e) > new Date());
+const demoTaskOpen = (t) => (!!t.is_open && (!t.open_until || new Date(t.open_until) > new Date())) || demoInWin(t).length > 0;
+const demoTaskEnd = (t) => {   // 지금 열린 것이 닫히는 때 (null = 닫을 때까지)
+  if (t.is_open && !t.open_until) return null;
+  const xs = [...(t.is_open && new Date(t.open_until) > new Date() ? [t.open_until] : []), ...demoInWin(t).map((w) => w.e)];
+  return xs.length ? new Date(Math.max(...xs.map((x) => +new Date(x)))).toISOString() : null;
+};
 const demoApi = {
   async listOpenSets() {
     const db = load();
@@ -512,7 +520,7 @@ const demoApi = {
     const db = load(); no = String(no).trim();
     return delay((db.tasks || []).filter(demoTaskOpen).sort((a, b) => (b.opened_at || '').localeCompare(a.opened_at || '')).map((t) => {
       const s = (db.taskSubs || []).find((x) => x.task_id === t.id && x.student_no === no);
-      return { id: t.id, title: t.title, subject: t.subject, guide: t.guide, kinds: t.kinds, open_until: t.open_until,
+      return { id: t.id, title: t.title, subject: t.subject, guide: t.guide, kinds: t.kinds, open_until: demoTaskEnd(t),
         sub: s ? { submitted_at: s.submitted_at, complete: s.complete, body: s.body, version: s.version, files: s.task_files.map(({ kind, name, size }) => ({ kind, name, size })) } : null };
     }));
   },
@@ -542,7 +550,7 @@ const demoApi = {
   async listTasks() {
     const db = load();
     return delay((db.tasks || []).slice().sort((a, b) => b.created_at.localeCompare(a.created_at))
-      .map((t) => ({ ...t, is_open: demoTaskOpen(t), sub_count: (db.taskSubs || []).filter((s) => s.task_id === t.id).length })));
+      .map((t) => ({ ...t, windows: t.windows || [], sub_count: (db.taskSubs || []).filter((s) => s.task_id === t.id).length })));
   },
   async saveTask(t) {
     const db = load(); db.tasks ||= [];
@@ -556,8 +564,16 @@ const demoApi = {
   async setTaskOpen(id, open, minutes = null) {
     const db = load(); const t = db.tasks.find((x) => x.id === id);
     if (open) Object.assign(t, { is_open: true, opened_at: new Date().toISOString(), open_until: minutes ? new Date(Date.now() + minutes * 60e3).toISOString() : null });
-    else Object.assign(t, { is_open: false, open_until: null });
-    save(db); return delay({ is_open: demoTaskOpen(t), open_until: t.open_until });
+    else Object.assign(t, { is_open: false, open_until: null, windows: (t.windows || []).filter((w) => new Date(w.s) > new Date()) });
+    save(db); return delay({ is_open: demoTaskOpen(t), open_until: demoTaskEnd(t) });
+  },
+  async setTaskWindows(id, windows) {
+    const db = load(); const t = db.tasks.find((x) => x.id === id);
+    if (windows.some((w) => new Date(w.e) <= new Date(w.s))) throw new Error('끝 시각은 시작 시각보다 뒤여야 해요.');
+    if (windows.some((w) => new Date(w.e) > Date.now() + 60 * 864e5)) throw new Error('60일 안으로 정해 주세요.');
+    t.windows = windows.filter((w) => new Date(w.e) > new Date()).sort((a, b) => new Date(a.s) - new Date(b.s));
+    if (t.windows.length > 30) throw new Error('예약은 30개까지 넣을 수 있어요.');
+    save(db); return delay({ is_open: demoTaskOpen(t), open_until: demoTaskEnd(t), windows: t.windows });
   },
   async listTaskSubs(taskId) {
     const db = load();

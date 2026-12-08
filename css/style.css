@@ -1383,3 +1383,19 @@ b.fast, small.fast { color: #3d7a4f; }
 .tg-none { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .time-kpis small span.fast { color: #3d7a4f; } .time-kpis small span.slow { color: #a43d2f; }
 .tg-one { flex: none; font-size: .7rem; }
+/* 내 기록 '지금 할 일' */
+.todo-row { padding: 8px 0 8px 10px; border-left: 4px solid #e6dccb; margin: 6px 0; }
+.todo-concept { border-left-color: #c46a55; }
+.todo-speed { border-left-color: #d39a6a; }
+.todo-miss { border-left-color: #8e7cb3; }
+.todo-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.todo-h b { font-size: .95rem; }
+.todo-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
+.todo-chip { font-family: inherit; border: 1px solid #e6dccb; background: #fbf7f0; color: var(--text); border-radius: 999px; padding: 5px 11px; font-size: .88rem; margin: 0; width: auto; }
+.todo-chip small { color: var(--text-2); font-size: .75rem; margin-left: 2px; }
+.todo-concept .todo-chip small { color: #a43d2f; }
+.todo-speed .todo-chip small { color: #a43d2f; }
+.todo-wrong { padding: 4px 2px; }
+.todo-done { margin: 4px 0; }
+.tg-row.flash { animation: tgflash 1.4s ease-out; }
+@keyframes tgflash { 0% { background: #f6ead3; } 100% { background: transparent; } }

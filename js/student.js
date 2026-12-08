@@ -968,15 +968,9 @@ function renderRecord() {
     </div>
     ${hard.length ? `<p class="rec-hard"><span class="diff-pill pill">★${hardFrom}${hardFrom < 5 ? '~5' : ''}</span> 고난도 <b>${hardOk} / ${hard.length}</b> 맞음 <span class="muted">(정답률에서 제외)</span></p>` : ''}`;
 
-  $('rec-weak-card').classList.remove('hidden');
-  $('rec-weak').innerHTML = weak.length
-    ? `<p>아래 유형은 정답률이 ${th}% 미만이에요. 교과서 개념과 틀린 문제의 해설을 다시 보세요.</p>
-       <div>${weak.map((c) => `<span class="weak-chip">⚠ ${esc(c.name)} ${c.acc}%</span>`).join('')}</div>`
-    : `<p>모든 유형이 ${th}% 이상이에요. 지금처럼 꾸준히 풀어 보세요.</p>`;
-
   const groups = allCats.filter((c) => c.wrong.length);
   $('rec-wrong').innerHTML = groups.length ? groups.map((c, gi) => `
-    <details class="wrong-group" ${gi === 0 ? 'open' : ''}>
+    <details class="wrong-group" data-cat="${esc(c.name)}" ${gi === 0 ? 'open' : ''}>
       <summary>${esc(c.name)} <span class="pill bad">✗ ${c.wrong.length}문항</span></summary>
       ${c.wrong.map((r) => `
         <div class="result-item">
@@ -1092,7 +1086,7 @@ function renderTypes() {
   const tlabel = P === 'all' ? '지난번' : '그 전';
   const chip = (q) => (q === '보충' ? '<span class="tg-q q-bad">보충</span>' : q ? `<span class="tg-q ${QUAD[q][1]}">${QUAD[q][0]}</span>` : '');
   const types = list.length ? `<div class="tg-types">
-    ${list.map((x) => `<div class="tg-row">
+    ${list.map((x) => `<div class="tg-row" data-type="${esc(x.c)}">
       <div class="tg-top"><b class="tg-name">${esc(x.c)}</b>${chip(x.q)}</div>
       <div class="tg-mid">
         ${x.acc == null ? '<span class="muted small tg-none">정답률: ★ 고난도 문제만 풀었어요</span>'
@@ -1134,7 +1128,42 @@ function renderTypes() {
     </details>`;
   }
   $('rec-time').innerHTML = head + sum + types + legend + detail;
+  renderTodo(list, P, plabel);
 }
+// 지금 할 일 (유형별 카드 위): 진단을 할 일로 묶어 한눈에. 기간 · 목표 등급 상자를 따라감
+// 맨 위 요약의 '더 공부할 유형 N개'는 그대로 정답률 기준 미만만 셈(교사 '미도달'과 같은 기준)
+function renderTodo(list, P, plabel) {
+  const card = $('rec-weak-card');
+  if (!list.length) { card.classList.add('hidden'); return; }
+  card.classList.remove('hidden');
+  $('rec-weak-sub').textContent = P === 'all' ? '' : plabel;
+  const chipT = (x, extra = '') => `<button type="button" class="todo-chip" data-goto-type="${esc(x.c)}">${esc(x.c)}${extra}</button>`;
+  const concept = list.filter((x) => x.q === '개념' || x.q === '보충').sort((a, b) => a.acc - b.acc);
+  const speed = list.filter((x) => x.q === '연습').sort((a, b) => b.idx - a.idx);
+  const miss = list.filter((x) => x.q === '실수').sort((a, b) => a.acc - b.acc);
+  const rows = [
+    ['concept', '개념부터', '개념 다시 보고 틀린 문제 해설 보기', concept.map((x) => chipT(x, ` <small>${x.acc}%</small>`)).join('')
+      + (concept.some((x) => x.a && x.a.ok < x.a.n) ? `<button type="button" class="link small todo-wrong" data-goto-wrong="${esc(concept.find((x) => x.a && x.a.ok < x.a.n).c)}">틀린 문제 보기 ›</button>` : '')],
+    ['speed', '속도 연습', `맞히지만 ${targetGrade}등급보다 느려요 · 시간 재며 다시 풀기`, speed.map((x) => chipT(x, ` <small>${fmtX(x.idx)}</small>`)).join('')],
+    ['miss', '실수 줄이기', '빠르지만 자주 틀려요 · 검토 습관', miss.map((x) => chipT(x, ` <small>${x.acc}%</small>`)).join('')],
+  ].filter((r, i) => [concept, speed, miss][i].length);
+  $('rec-weak').innerHTML = rows.length ? rows.map(([k, t, d, chips]) => `<div class="todo-row todo-${k}">
+      <div class="todo-h"><b>${t}</b><span class="muted small">${d}</span></div><div class="todo-chips">${chips}</div></div>`).join('')
+    : `<p class="todo-done"><b>지금은 따로 할 일이 없어요.</b> <span class="muted small">정답률 ${DEFAULT_THRESHOLD}% 이상${lastTime ? ` · ${targetGrade}등급 시간 안` : ''}</span></p>`;
+}
+$('rec-weak').addEventListener('click', (ev) => {
+  const t = ev.target.closest('[data-goto-type]');
+  if (t) {
+    const row = [...document.querySelectorAll('#rec-time .tg-row')].find((r) => r.dataset.type === t.dataset.gotoType);
+    if (row) { row.scrollIntoView({ behavior: 'smooth', block: 'center' }); row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); }
+    return;
+  }
+  const w = ev.target.closest('[data-goto-wrong]');
+  if (w) {
+    const g = [...document.querySelectorAll('#rec-wrong .wrong-group')].find((d) => d.dataset.cat === w.dataset.gotoWrong);
+    if (g) { g.open = true; g.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  }
+});
 $('rec-time').addEventListener('change', (ev) => {
   if (ev.target.id === 'f-target-grade') { targetGrade = Number(ev.target.value); localStorage.setItem(TARGET_KEY, String(targetGrade)); }
   else if (ev.target.id === 'f-time-period') { timePeriod = ev.target.value; localStorage.setItem(PERIOD_KEY, timePeriod); }

@@ -1,4 +1,4 @@
-import { api, isDemo } from './api.js?v=19';
+import { api, isDemo } from './api.js?v=20';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=1';
@@ -81,7 +81,9 @@ async function loadSummary() {
     ({ set_id, student_no, student_name, category, ok: +ok, n: +n, sec: +sec, secN: +secN, created_at, difficulty: +difficulty || 2 }));
 }
 // 자세한 기록(한 학습지 또는 한 학생): 한 줄 = 한 문항
-const w = (r) => ({ ...r, difficulty: +r.difficulty || 2, ok: r.is_correct ? 1 : 0, n: 1, sec: r.seconds ?? 0, secN: r.seconds != null ? 1 : 0 });
+// 시간은 믿을 수 있는 것만(time_ok: 찍은 답 · 답만 빨리 입력한 응시는 뺌, 024)
+const timeOk = (r) => r.seconds != null && (r.time_ok ?? true);
+const w = (r) => ({ ...r, difficulty: +r.difficulty || 2, ok: r.is_correct ? 1 : 0, n: 1, sec: timeOk(r) ? r.seconds : 0, secN: timeOk(r) ? 1 : 0 });
 async function getDetail(key, filter) {
   if (!detail.has(key)) detail.set(key, (await api.listResponses(filter)).map(w));
   return detail.get(key);
@@ -122,7 +124,7 @@ function analyze(src, setId = 'all') {
     if (!r.problem_id) continue;   // 문항별은 자세한 기록에만
     const it = items.get(r.problem_id) || { id: r.problem_id, ok: 0, n: 0, wrong: new Map(), sec: 0, secN: 0, who: [] };
     it.n++;
-    if (r.seconds != null) { it.sec += r.seconds; it.secN++; }
+    it.sec += r.sec; it.secN += r.secN;
     if (r.is_correct) it.ok++; else { it.wrong.set(r.given ?? '', (it.wrong.get(r.given ?? '') || 0) + 1); it.who.push({ no: r.student_no, name: r.student_name, given: r.given }); }
     items.set(r.problem_id, it);
   }

@@ -214,13 +214,21 @@ function save(db) { localStorage.setItem(KEY, JSON.stringify(db)); }
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
 const delay = (v) => new Promise((r) => setTimeout(() => r(v), 60));
 
+// 답만 빨리 입력한 응시 (시간이 잡힌 문항이 모두 10초 이하) — SQL attempt_is_fast 와 같음
+function demoFastAttempts(db) {
+  const by = new Map();
+  for (const r of db.responses) if (!r.carried) (by.get(r.attempt_id) || by.set(r.attempt_id, []).get(r.attempt_id)).push(r);
+  return new Set([...by].filter(([, xs]) => xs.some((r) => r.seconds != null) && xs.every((r) => r.seconds == null || r.seconds <= 10)).map(([id]) => id));
+}
 // 데모: response_view 와 같은 모양의 풀이 기록
 function demoRows(db) {
   const att = new Map(db.attempts.map((a) => [a.id, a]));
+  const fast = demoFastAttempts(db);
   const prob = new Map(db.problems.map((p) => [p.id, p]));
   return db.responses.filter((r) => att.has(r.attempt_id) && prob.has(r.problem_id)).map((r) => {
     const a = att.get(r.attempt_id);
-    return { id: r.id, attempt_id: a.id, set_id: a.set_id, student_no: a.student_no, student_name: a.student_name, created_at: a.created_at, problem_id: r.problem_id, category: prob.get(r.problem_id).category, given: r.given, is_correct: r.is_correct, seconds: r.seconds ?? null, difficulty: prob.get(r.problem_id).difficulty || 2, carried: !!r.carried };
+    return { id: r.id, attempt_id: a.id, set_id: a.set_id, student_no: a.student_no, student_name: a.student_name, created_at: a.created_at, problem_id: r.problem_id, category: prob.get(r.problem_id).category, given: r.given, is_correct: r.is_correct, seconds: r.seconds ?? null, difficulty: prob.get(r.problem_id).difficulty || 2, carried: !!r.carried,
+      time_ok: r.seconds != null && r.seconds > 5 && !fast.has(r.attempt_id) };
   });
 }
 
@@ -537,7 +545,7 @@ const demoApi = {
       if (r.created_at >= x[8]) { x[2] = r.student_name; x[8] = r.created_at; }
       if (r.is_correct) x[4]++;
       x[5]++;
-      if (r.seconds != null) { x[6] += r.seconds; x[7]++; }
+      if (r.time_ok) { x[6] += r.seconds; x[7]++; }
     }
     return delay({ rows: [...g.values()], items: [...it.values()] });
   },

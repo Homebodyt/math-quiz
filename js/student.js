@@ -18,7 +18,7 @@ function keptPin() {
   localStorage.removeItem(PIN_KEEP_KEY);
   return null;
 }             // 비밀번호는 이 창을 닫으면 사라짐 (sessionStorage)
-const VIEWS = ['view-login', 'view-sets', 'view-result', 'view-record', 'view-class', 'view-task', 'view-note'];
+const VIEWS = ['view-login', 'view-home', 'view-notes', 'view-sets', 'view-result', 'view-record', 'view-class', 'view-task', 'view-note'];
 let student = null; // { no, name, pin }
 let current = null; // { set, problems, answers, times, idx, done }
 
@@ -29,7 +29,6 @@ function show(view) {
 function setWho() {
   $('who').textContent = student ? `${student.no} ${student.name}` : '';
   $('btn-change').classList.toggle('hidden', !student);
-  $('btn-record').classList.toggle('hidden', !student);
 }
 function fail(e) { $('global-error').textContent = e?.message || String(e); }
 const pct = (ok, n) => (n ? Math.round((ok / n) * 100) : 0);
@@ -71,7 +70,7 @@ $('form-login').addEventListener('submit', async (ev) => {
     if ($('in-remember').checked) keepPin(pin); else localStorage.removeItem(PIN_KEEP_KEY);
     resetNewBox();
     setWho();
-    showSets();
+    showHome();
   } catch (e) {
     $('login-error').textContent = e.message;
   } finally {
@@ -91,6 +90,8 @@ function logout() {
   sessionStorage.removeItem(PIN_KEY);
   localStorage.removeItem(PIN_KEEP_KEY);
   student = null;
+  // 다른 학생이 들어올 수 있으니 앞 학생 자료를 비움
+  homeLoaded = false; lastRec = null; lastTime = null; lastNote = null; setCache = { sets: [], done: new Map(), tasks: [] };
   setWho();
   $('in-pin').value = ''; $('in-pin2').value = '';
   resetNewBox();
@@ -114,6 +115,7 @@ async function doneSets() {
   const m = new Map();
   try {
     const rec = await api.getMyRecord(student.no, student.name, student.pin);
+    lastRec = rec;
     for (const a of [...(rec.attempts || [])].reverse()) {
       if (!a.set_id) continue;
       if (!m.has(a.set_id)) m.set(a.set_id, []);
@@ -153,23 +155,25 @@ $('font-tip-close').addEventListener('click', () => {
   localStorage.setItem('math-quiz-fonttip-off', '1'); $('font-tip').classList.add('hidden');
 });
 
+// 문제지 · 기록 · 수행평가 · 시간 · 오답노트를 한 번에 받음 (처음 화면과 문제지 목록이 같이 씀)
+async function loadAll() {
+  const sets = await api.listOpenSets();
+  const notes = await submitLeftovers(sets);
+  const [done, tasks, times] = await Promise.all([doneSets(), api.listOpenTasks(student.no, student.name, student.pin).catch(() => []),
+    api.getTimeStats(student.no, student.name, student.pin).catch(() => null), loadNote()]);
+  setCache = { sets, done, tasks };
+  lastTime = times;
+  $('class-note').innerHTML = notes.map((n) => `<p>${esc(n)}</p>`).join('');
+  $('class-note').classList.toggle('hidden', !notes.length);
+}
 async function showSets() {
-  checkFontOverride();
   $('global-error').textContent = '';
   show('view-sets');
-  $('set-list').innerHTML = '<li class="muted">불러오는 중…</li>';
-  try {
-    const sets = await api.listOpenSets();
-    const notes = await submitLeftovers(sets);
-    const [done, tasks, times] = await Promise.all([doneSets(), api.listOpenTasks(student.no, student.name, student.pin).catch(() => []),
-      api.getTimeStats(student.no, student.name, student.pin).catch(() => null), loadNote()]);
-    setCache = { sets, done, tasks };
-    renderSetList();
-    lastTime = times; renderSpeedNote(times); renderNoteNotice(); renderAlerts();
-    $('class-note').innerHTML = notes.map((n) => `<p>${esc(n)}</p>`).join('');
-    $('class-note').classList.toggle('hidden', !notes.length);
-  } catch (e) { $('set-list').innerHTML = ''; fail(e); }
+  if (setCache.sets.length) renderSetList(); else $('set-list').innerHTML = '<li class="muted">불러오는 중…</li>';
+  try { await loadAll(); renderSetList(); }
+  catch (e) { $('set-list').innerHTML = ''; if (isAuthError(e.message)) { authFailed(e.message); return; } fail(e); }
 }
+$('sets-back').addEventListener('click', () => showHome());
 const subjOf = (s) => s.subject || '확률과 통계';
 // 목록 맨 위 그림: 고른 과목마다 다른 수학 그림 (흰 선, 노을색 바탕 위)
 const W = (o) => `rgba(122,92,60,${o})`;   // 위쪽 띠 그림 색 (아이보리 바탕 위 갈색 선)
@@ -219,9 +223,7 @@ function renderHero(live, inSubject, stateOf, canRetry, subject) {
   const retry = inSubject.filter(canRetry).length;
   const subj = subject === 'all' ? '모든 과목' : subject;
   let main, sub;
-  const taskTodo = (setCache.tasks || []).filter((t) => !t.sub?.complete).length;
   if (live.length) { main = '지금 수업 중이에요'; sub = '아래 [수업 들어가기]를 눌러요'; }
-  else if (taskTodo) { main = `낼 수행평가 <b>${taskTodo}</b>개`; sub = '아래 [제출하기]를 눌러요'; }
   else if (todo) { main = `안 푼 문제지 <b>${todo}</b>개`; sub = ''; }
   else if (retry) { main = `다시 풀 문제지 <b>${retry}</b>개`; sub = ''; }
   else if (inSubject.length) { main = '모두 풀었어요'; sub = ''; }
@@ -230,6 +232,28 @@ function renderHero(live, inSubject, stateOf, canRetry, subject) {
   $('hero-sub').innerHTML = esc(sub);   // 과목은 아래 과목 버튼 줄에 보이므로 뺌 (띠를 작게)
   $('hero-art').innerHTML = heroArt(subject);
 }
+// 상태: 안 푼 것 / 다시 풀 것(가장 최근 점수가 만점이 아니고 기회가 남음) / 다 맞음(가장 최근 만점) / 기회 끝
+function setState(s) {
+  const t = setCache.done.get(s.id) || [];
+  if (!t.length) return 'todo';
+  const last = t[t.length - 1];
+  if (last.score >= last.total) return 'perfect';
+  return t.length < MAX_TRIES ? 'retry' : 'over';
+}
+// 지금 바로 다시 풀 수 있는지 (다 맞지 않았고 · 기회가 남았고 · 기다리는 날이 지남)
+function setCanRetry(s) {
+  if (setState(s) !== 'retry') return false;
+  const t = setCache.done.get(s.id);
+  return kstDay(t[t.length - 1].created_at) + RETRY_DAYS <= kstDay(Date.now());
+}
+// 수업 중 카드 (처음 화면 · 문제지 목록 맨 위)
+function renderLive() {
+  const html = setCache.sets.filter((s) => s.live_on).map((s) => `
+    <div class="live-card"><div class="live-tag"><span class="live-dot"></span>수업 중</div>
+      <strong>${esc(s.title)}</strong><span class="muted small">${s.problem_count}문항 · 태블릿에 풀이를 쓰며 풀어요</span>
+      <button class="primary" data-live-set="${esc(s.id)}">수업 들어가기</button></div>`).join('');
+  $('live-sets').innerHTML = html; $('sets-live').innerHTML = html;
+}
 // 문제지 종류 (학습지 · 실전 점검 · 보충 …, 교사가 정함). 고른 것은 기억하지 않음
 let kindFilter = 'all';
 function renderSetList() {
@@ -237,10 +261,7 @@ function renderSetList() {
   const live = setCache.sets.filter((s) => s.live_on);
   const sets = setCache.sets.filter((s) => !s.live_on);
   // 수업 중인 문제지는 맨 위에 크게 (과목 · 종류 · 상태 상자와 상관없이)
-  $('live-sets').innerHTML = live.map((s) => `
-    <div class="live-card"><div class="live-tag"><span class="live-dot"></span>수업 중</div>
-      <strong>${esc(s.title)}</strong><span class="muted small">${s.problem_count}문항 · 태블릿에 풀이를 쓰며 풀어요</span>
-      <button class="primary" data-live-set="${esc(s.id)}">수업 들어가기</button></div>`).join('');
+  renderLive();
   const saved = localStorage.getItem(SUBJECT_KEY);
   const subjects = [...new Set([...SUBJECTS, ...sets.map(subjOf)])];
   const sel = saved && subjects.includes(saved) ? saved : 'all';
@@ -257,20 +278,7 @@ function renderSetList() {
     `<option value="${esc(k)}"${k === kindFilter ? ' selected' : ''}>${k === 'all' ? '전체' : esc(k)} (${bySubject.filter((s) => k === 'all' || kindOf(s) === k).length})</option>`).join('');
   const byKind = bySubject.filter((s) => kindFilter === 'all' || kindOf(s) === kindFilter);
   // 상태: 안 푼 것 / 다시 풀 것(가장 최근 점수가 만점이 아니고 기회가 남음) / 다 맞음(가장 최근 만점) / 기회 끝
-  const stateOf = (s) => {
-    const t = done.get(s.id) || [];
-    if (!t.length) return 'todo';
-    const last = t[t.length - 1];
-    if (last.score >= last.total) return 'perfect';
-    return t.length < MAX_TRIES ? 'retry' : 'over';
-  };
-  // 지금 바로 다시 풀 수 있는지 (다 맞지 않았고 · 기회가 남았고 · 기다리는 날이 지남)
-  const canRetry = (s) => {
-    if (stateOf(s) !== 'retry') return false;
-    const t = done.get(s.id);
-    return kstDay(t[t.length - 1].created_at) + RETRY_DAYS <= kstDay(Date.now());
-  };
-  renderTaskCards();
+  const stateOf = setState, canRetry = setCanRetry;
   renderHero(live, bySubject, stateOf, canRetry, sel);
   const STATES = [['all', '전체'], ['todo', '안 푼 것'], ['retry', '다시 풀 것'], ['perfect', '다 맞음'], ['over', '기회 끝']];
   if (!STATES.some(([v]) => v === doneFilter)) doneFilter = 'all';
@@ -311,14 +319,16 @@ $('f-subject').addEventListener('change', (ev) => {
 $('f-done').addEventListener('change', (ev) => { doneFilter = ev.target.value; renderSetList(); });
 $('f-kind').addEventListener('change', (ev) => { kindFilter = ev.target.value; renderSetList(); });
 
-$('live-sets').addEventListener('click', async (ev) => {
+async function onLiveClick(ev) {
   const b = ev.target.closest('[data-live-set]');
   if (!b) return;
   b.disabled = true;
   try { await enterClass(setCache.sets.find((s) => s.id === b.dataset.liveSet)); }
   catch (e) { if (isAuthError(e.message)) { authFailed(e.message); return; } fail(e); }
   finally { b.disabled = false; }
-});
+}
+$('live-sets').addEventListener('click', onLiveClick);
+$('sets-live').addEventListener('click', onLiveClick);
 $('set-list').addEventListener('click', async (ev) => {
   const rv = ev.target.closest('button[data-review]');
   if (rv) { showReview(rv.dataset.review, rv.dataset.title, rv); return; }
@@ -555,14 +565,14 @@ $('cl-list').addEventListener('click', () => {
     : '목록으로 나갈까요?\n쓴 답 · 풀이 · 시간은 이 기기에 저장돼요. 다시 [풀기]를 누르면 이어서 풀 수 있어요.')) return;
   tStop(); flushWork(); saveDraft(); leaveClass(); showSets();
 });
-// 왼쪽 위 '수학 한 걸음'을 누르면 처음 화면(문제지 목록)으로 (사용자 요청). 풀기 · 수행평가 화면에서는 [목록] 버튼과 같게 물어봄
+// 왼쪽 위 '수학 한 걸음'을 누르면 처음 화면으로 (사용자 요청). 풀기 · 수행평가 화면에서는 [목록] 버튼과 같게 물어봄
 function goHome() {
   if (!student) return;
   const cur = VIEWS.find((v) => !$(v).classList.contains('hidden'));
   if (cur === 'view-login') return;
   if (cur === 'view-class') { $('cl-list').click(); return; }
   if (cur === 'view-task') { $('tk-back').click(); return; }
-  showSets();
+  showHome();
 }
 $('brand-home').addEventListener('click', goHome);
 $('brand-home').addEventListener('keydown', (e) => { if (e.key === 'Enter') goHome(); });
@@ -634,7 +644,7 @@ async function classEnded() {
     current.done = true;
     clearDraft(current.set.id);
     alert('수업이 끝났어요.\n아무것도 쓰지 않아서 제출되지 않았어요.');
-    showSets();
+    showHome();
     return;
   }
   await flushWork();
@@ -672,18 +682,21 @@ async function submitLeftovers(sets) {
   return notes;
 }
 // 문제지 목록을 보고 있는 동안: 15초마다 수업 시작/끝을 확인
+const onList = () => !$('view-home').classList.contains('hidden') || !$('view-sets').classList.contains('hidden');
+const refreshList = () => (!$('view-home').classList.contains('hidden') ? showHome() : showSets());
 setInterval(async () => {
-  if ($('view-sets').classList.contains('hidden') || document.visibilityState !== 'visible' || !student) return;
+  if (!onList() || document.visibilityState !== 'visible' || !student) return;
   try {
     const [sets, tasks] = await Promise.all([api.listOpenSets(), api.listOpenTasks(student.no, student.name, student.pin).catch(() => setCache.tasks)]);
     const key = (xs) => xs.filter((x) => x.live_on).map((x) => x.id + x.live_at).join();
     const tkey = (xs) => (xs || []).map((x) => x.id + x.open_until).join();
-    if (key(sets) !== key(setCache.sets) || tkey(tasks) !== tkey(setCache.tasks)) showSets();
+    if (key(sets) !== key(setCache.sets)) showHome();   // 수업이 시작/끝나면 처음 화면(수업 카드)으로
+    else if (tkey(tasks) !== tkey(setCache.tasks)) refreshList();
   } catch { /* 무시 */ }
 }, 15000);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !student) return;
-  if (!$('view-sets').classList.contains('hidden')) showSets();
+  if (onList()) refreshList();
   else if (current?.mode === 'class' && !current.done && !$('view-class').classList.contains('hidden')) classPing();
 });
 
@@ -798,7 +811,7 @@ async function penPng(str) {
 }
 $('tk-back').addEventListener('click', () => {
   if ((task.photos.length || task.files.length) && !confirm('목록으로 나갈까요?\n고른 사진 · 파일은 다시 골라야 해요. (글 · 펜은 저장돼요)')) return;
-  task = null; showSets();
+  task = null; showHome();
 });
 $('tk-submit').addEventListener('click', async () => {
   const t = task.t;
@@ -820,7 +833,7 @@ $('tk-submit').addEventListener('click', async () => {
     localStorage.removeItem(taskDraftKey(t.id));
     $('tk-progress').textContent = '';
     alert('제출했어요!\n선생님이 열어 둔 동안에는 다시 낼 수 있어요.');
-    task = null; showSets();
+    task = null; showHome();
   } catch (e) {
     if (isAuthError(e.message)) { authFailed(e.message); return; }
     $('tk-progress').textContent = '';
@@ -919,16 +932,133 @@ function renderResult(res, review = false) {
 
 $('btn-home').addEventListener('click', showSets);
 
+// ---------------- 처음 화면 (2026-12 사용자 요청: 안내 + 메뉴로 들어가는 구조) ----------------
+// 맨 위 인사 · 급한 카드(수업 중 · 수행평가) · 오늘 할 일 · 메뉴(문제지 풀기 · 오답노트 · 내 기록)
+let homeLoaded = false;
+async function showHome() {
+  checkFontOverride();
+  $('global-error').textContent = '';
+  show('view-home');
+  if (homeLoaded) renderHome();
+  else { $('home-main').textContent = `${student.name}님, 오늘도 한 걸음`; $('home-sub').textContent = '불러오는 중…'; }
+  try { await loadAll(); homeLoaded = true; renderHome(); }
+  catch (e) { if (isAuthError(e.message)) { authFailed(e.message); return; } $('home-sub').textContent = ''; fail(e); }
+}
+// 유형별 풀이 속도가 빨라진 것(가장 최근 문제지 vs 그 전, 0.1 이상)
+function speedUps() {
+  return lastTime?.length ? timeModel(lastTime, targetGrade, 'all').types.filter((t) => t.prev != null && t.now <= t.prev - 0.1)
+    .sort((a, b) => (a.now - a.prev) - (b.now - b.prev)) : [];
+}
+const fewNames = (xs, n = 2) => xs.slice(0, n).map((x) => esc(x.c)).join(' · ') + (xs.length > n ? ` 외 ${xs.length - n}개` : '');
+function renderHome() {
+  renderLive();
+  renderTaskCards();
+  const live = setCache.sets.filter((s) => s.live_on), open = setCache.sets.filter((s) => !s.live_on);
+  const todo = open.filter((s) => setState(s) === 'todo'), retry = open.filter(setCanRetry);
+  const taskTodo = (setCache.tasks || []).filter((t) => !t.sub?.complete).length;
+  // 오늘 할 일: [종류, 이름표, 내용, 버튼, 누르면 할 일]
+  const lines = [];
+  if (todo.length) lines.push(['new', '새 문제지', `${esc(todo[0].title)}${todo.length > 1 ? ` 외 ${todo.length - 1}개` : ''}`, '풀기', 'go=todo']);
+  const q = lastNote ? noteQueue() : [], rv = q.filter(reviewDue).length, tw = q.length - rv;
+  if (q.length) lines.push(['note', '오답노트', [tw ? `비슷한 문제 ${tw}개` : '', rv ? `복습 ${rv}개` : ''].filter(Boolean).join(' · '), '풀기', 'go=twin']);
+  if (lastRec?.items?.length) {
+    const { list } = typeData();
+    const concept = list.filter((x) => x.q === '개념' || x.q === '보충').sort((a, b) => a.acc - b.acc);
+    const speed = list.filter((x) => x.q === '연습').sort((a, b) => b.idx - a.idx);
+    const miss = list.filter((x) => x.q === '실수').sort((a, b) => a.acc - b.acc);
+    if (concept.length) {
+      const w = concept.find((x) => (lastNote || []).some((it) => it.category === x.c));
+      lines.push(['concept', '개념부터', fewNames(concept), '보기', w ? `go=wrong&c=${encodeURIComponent(w.c)}` : `go=type&c=${encodeURIComponent(concept[0].c)}`]);
+    }
+    if (speed.length) lines.push(['speed', '속도 연습', fewNames(speed), '보기', `go=type&c=${encodeURIComponent(speed[0].c)}`]);
+    if (miss.length) lines.push(['miss', '실수 줄이기', fewNames(miss), '보기', `go=type&c=${encodeURIComponent(miss[0].c)}`]);
+  }
+  const ups = speedUps();
+  if (ups.length) lines.push(['up', `${ICON_SPARK}빨라졌어요`, `${esc(ups[0].c)} ${fmtX(ups[0].prev)} → ${fmtX(ups[0].now)}${ups.length > 1 ? ` 외 ${ups.length - 1}개` : ''}`, '보기', `go=type&c=${encodeURIComponent(ups[0].c)}`]);
+  $('today').classList.toggle('hidden', !homeLoaded);
+  $('today-body').innerHTML = lines.length ? lines.map(([k, tag, tx, btn, go]) => `
+    <button type="button" class="td-line" data-go="${go}"><span class="td-tag td-${k}">${tag}</span><span class="td-tx">${tx}</span><span class="td-go">${btn} ›</span></button>`).join('')
+    : '<p class="td-done">지금은 할 일을 다 했어요. <span class="muted small">새 문제지가 열리면 여기에 보여요.</span></p>';
+  // 인사 띠
+  $('home-main').textContent = `${student.name}님, 오늘도 한 걸음`;
+  $('home-sub').textContent = live.length ? '지금 수업 중이에요 · 아래 [수업 들어가기]를 눌러요'
+    : taskTodo ? `낼 수행평가가 ${taskTodo}개 있어요` : lines.length ? `오늘 할 일 ${lines.filter((l) => l[0] !== 'up').length || 1}가지가 있어요` : '오늘 할 일을 다 했어요';
+  const subj = localStorage.getItem(SUBJECT_KEY);
+  $('home-art').innerHTML = heroArt(subj && SUBJECTS.includes(subj) ? subj : 'all');
+  // 메뉴 안내 글
+  const em = (n) => `<em>${n}</em>`;
+  $('hm-sets-sub').innerHTML = !open.length ? '열린 문제지가 없어요'
+    : todo.length || retry.length ? [todo.length ? `안 푼 것 ${em(todo.length + '개')}` : '', retry.length ? `다시 풀 것 ${em(retry.length + '개')}` : ''].filter(Boolean).join(' · ')
+    : '모두 풀었어요';
+  const notes = lastNote || [];
+  $('hm-note-sub').innerHTML = !lastNote ? '' : notes.length ? `틀린 문제 ${notes.length}개 중 ${notes.filter(noteSolved).length}개 해결` : '아직 틀린 문제가 없어요';
+  $('hm-note-n').textContent = q.length; $('hm-note-n').classList.toggle('hidden', !q.length);
+  const items = lastRec?.items || [], hardFrom = Number($('f-rec-level').value) + 1;
+  const base = items.filter((it) => (it.difficulty || 2) < hardFrom);
+  const cats = new Map();
+  for (const it of base) { const c = cats.get(it.category) || { ok: 0, n: 0 }; c.n++; if (it.is_correct) c.ok++; cats.set(it.category, c); }
+  const weak = [...cats.values()].filter((c) => pct(c.ok, c.n) < DEFAULT_THRESHOLD).length;
+  $('hm-rec-sub').innerHTML = !items.length ? '아직 푼 문제지가 없어요'
+    : `전체 정답률 ${em(pct(base.filter((i) => i.is_correct).length, base.length) + '%')}${weak ? ` · 더 공부할 유형 ${weak}개` : ''}`;
+}
+// 내 기록의 그 유형 줄로 가서 잠깐 색칠
+function goRecType(cat) {
+  showRecord().then(() => {
+    const row = [...document.querySelectorAll('#rec-time .tg-row')].find((r) => r.dataset.type === cat);
+    if (row) { row.scrollIntoView({ behavior: 'smooth', block: 'center' }); row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); }
+  });
+}
+$('today-body').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-go]'); if (!b) return;
+  const p = new URLSearchParams(b.dataset.go), c = p.get('c');
+  if (p.get('go') === 'todo') { doneFilter = 'todo'; showSets(); }
+  else if (p.get('go') === 'twin') startTwins();
+  else if (p.get('go') === 'wrong') openGallery(c);
+  else goRecType(c);
+});
+$('hm-sets').addEventListener('click', () => { doneFilter = 'all'; showSets(); });
+$('hm-note').addEventListener('click', () => showNotes());
+$('hm-rec').addEventListener('click', () => showRecord());
+
+// ---------------- 오답노트 화면 (처음 화면 메뉴에서) ----------------
+async function showNotes() {
+  $('global-error').textContent = '';
+  show('view-notes');
+  if (lastNote) { renderNote(); renderNoteTypes(); } else $('note-body').innerHTML = '<p class="muted">불러오는 중…</p>';
+  await loadNote();
+  renderNote(); renderNoteTypes();
+}
+$('notes-back').addEventListener('click', () => showHome());
+// 유형별 틀린 문제: 해결 안 된 것이 많은 유형부터, 누르면 모아 보기(그 유형), 비슷한 문제가 남았으면 [비슷한 문제 N ›]
+function renderNoteTypes() {
+  const items = lastNote || [];
+  $('note-types-card').classList.toggle('hidden', !items.length);
+  const cats = new Map();
+  for (const it of items) {
+    const c = cats.get(it.category) || { c: it.category, n: 0, left: 0, q: 0 };
+    c.n++; if (!noteSolved(it)) c.left++; if (twinDue(it) || reviewDue(it)) c.q++;
+    cats.set(it.category, c);
+  }
+  const list = [...cats.values()].sort((a, b) => b.left - a.left || b.n - a.n || a.c.localeCompare(b.c, 'ko'));
+  $('note-types').innerHTML = list.map((x) => `<div class="nty-row">
+      <button type="button" class="nty-main" data-nty="${esc(x.c)}"><b>${esc(x.c)}</b><span class="muted small">${x.left ? `해결 안 됨 <b class="nty-left">${x.left}</b> / ${x.n}` : `<span class="good">모두 해결 ✓</span> · ${x.n}개`}</span></button>
+      ${x.q ? `<button type="button" class="link small nty-twin" data-nty-twin="${esc(x.c)}">비슷한 문제 ${x.q} ›</button>` : ''}</div>`).join('');
+}
+$('note-types').addEventListener('click', (ev) => {
+  const t = ev.target.closest('[data-nty-twin]'); if (t) { startTwins(t.dataset.ntyTwin); return; }
+  const b = ev.target.closest('[data-nty]'); if (b) openGallery(b.dataset.nty);
+});
+
 // ---------------- 내 기록 ----------------
 async function showRecord() {
   $('global-error').textContent = '';
   show('view-record');
   $('rec-summary').innerHTML = '<p class="muted">불러오는 중…</p>';
-  for (const id of ['rec-weak', 'note-body', 'rec-time']) $(id).innerHTML = '';
+  $('rec-time').innerHTML = '';
   let rec;
   try {
     [rec, lastTime] = await Promise.all([api.getMyRecord(student.no, student.name, student.pin),
-      api.getTimeStats(student.no, student.name, student.pin).catch(() => null), loadNote()]);
+      api.getTimeStats(student.no, student.name, student.pin).catch(() => null)]);
   } catch (e) {
     if (isAuthError(e.message)) { authFailed(e.message); return; }
     $('rec-summary').innerHTML = ''; fail(e); return;
@@ -952,8 +1082,6 @@ function renderRecord() {
   const items = rec.items || [];
   if (!items.length) {
     $('rec-summary').innerHTML = '<p>아직 푼 문제지가 없습니다. 문제지를 풀면 여기에 기록이 쌓입니다.</p>';
-    $('rec-weak-card').classList.add('hidden');
-    renderNote();
     return;
   }
   // 고난도(★5)는 정답률 · 더 공부할 유형에서 빼고 따로 한 줄로 보여 줌 (틀린 문제 목록에는 그대로 나옴)
@@ -981,8 +1109,6 @@ function renderRecord() {
       <div><span>더 공부할 유형</span><b class="${weak.length ? 'bad' : ''}">${weak.length}개</b><small>정답률 ${th}% 미만</small></div>
     </div>
     ${hard.length ? `<p class="rec-hard"><span class="diff-pill pill">★${hardFrom}${hardFrom < 5 ? '~5' : ''}</span> 고난도 <b>${hardOk} / ${hard.length}</b> 맞음 <span class="muted">(정답률에서 제외)</span></p>` : ''}`;
-
-  renderNote();
 }
 // ---------------- 오답노트 (028, 사용자와 의논) ----------------
 // 한 번이라도 틀린 문제를 누적(문제마다 한 줄). 버튼 두 개: [비슷한 문제 풀기](한 문제씩, 기회 1번) · [틀린 문제 모아 보기](유형 탭 + 카드 넘기기)
@@ -1015,11 +1141,10 @@ async function loadNote() {
 }
 function renderNote() {
   const items = lastNote;
-  if (!items) { $('note-sub').textContent = ''; $('note-body').innerHTML = '<p class="muted">오답노트를 불러오지 못했어요.</p>'; return; }
-  if (!items.length) { $('note-sub').textContent = ''; $('note-body').innerHTML = '<p class="muted">아직 틀린 문제가 없어요.</p>'; return; }
+  if (!items) { $('note-body').innerHTML = '<p class="muted">오답노트를 불러오지 못했어요.</p>'; return; }
+  if (!items.length) { $('note-body').innerHTML = '<p class="muted">아직 틀린 문제가 없어요.</p>'; return; }
   const solved = items.filter(noteSolved).length, q = noteQueue(), rv = q.filter(reviewDue).length;
   const wait = items.filter((it) => reviewWait(it) && !reviewDue(it)).map((it) => it.review_from).sort();
-  $('note-sub').textContent = '';
   $('note-body').innerHTML = `
     <div class="note-stat"><span>${q.length ? `지금 풀 것 <b class="note-big">${q.length}</b>개` : '지금 풀 것 없음'}</span><span class="muted small">틀린 문제 ${items.length}개 중 ${solved}개 해결</span></div>
     <div class="note-btns">
@@ -1034,37 +1159,9 @@ $('note-body').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-note]'); if (!b) return;
   if (b.dataset.note === 'twin') startTwins(); else openGallery();
 });
-// 목록 위 알림: 풀 것이 있으면 (닫으면 개수가 바뀔 때까지 안 뜸)
-const noteSeenKey = () => `math-quiz-note-seen:${student.no}`;
-function renderNoteNotice() {
-  const box = $('note-note'), q = lastNote ? noteQueue() : [];
-  const rv = q.filter(reviewDue).length, tw = q.length - rv, sig = `${tw}/${rv}`;
-  if (!q.length || localStorage.getItem(noteSeenKey()) === sig) { box.classList.add('hidden'); return; }
-  box.dataset.sig = sig;
-  box.innerHTML = `<div class="sp-head"><b>오답노트에서 기다리고 있어요</b><button type="button" class="link small" data-nn="close">닫기</button></div>
-    <p class="sp-line">${tw ? `비슷한 문제 <b>${tw}개</b>` : ''}${tw && rv ? ' · ' : ''}${rv ? `복습 <b>${rv}개</b>` : ''}</p>
-    <button type="button" class="link small" data-nn="go">풀러 가기 ›</button>`;
-  box.classList.remove('hidden');
-}
-$('note-note').addEventListener('click', (ev) => {
-  const b = ev.target.closest('[data-nn]'); if (!b) return;
-  if (b.dataset.nn === 'close') { localStorage.setItem(noteSeenKey(), $('note-note').dataset.sig || ''); $('note-note').classList.add('hidden'); renderAlerts(); return; }
-  startTwins();
-});
-
-// 목록 위 알림(오답노트 · 풀이 속도)은 한 줄로 접어 둠, 누르면 펼침 (사용자와 의논: 상자가 쌓여 문제지가 밀려남)
-function renderAlerts() {
-  const nn = !$('note-note').classList.contains('hidden'), sp = !$('speed-note').classList.contains('hidden');
-  const parts = [];
-  if (nn) parts.push(`오답노트 <b>${noteQueue().length}</b>개`);
-  if (sp) parts.push('풀이 속도 <b class="good">빨라짐</b>');
-  $('alerts').classList.toggle('hidden', !parts.length);
-  if (!parts.length) $('alerts').open = false;
-  $('alerts-sum').innerHTML = `<span class="al-dot"></span><span class="al-txt">${parts.join(' · ')}</span><span class="al-more"></span>`;
-}
 // 오답노트 화면 (view-note): 비슷한 문제 풀기(mode 'twin') · 모아 보기(mode 'all')
 let ns = null;
-$('nt-back').addEventListener('click', () => showRecord());
+$('nt-back').addEventListener('click', () => showNotes());
 function startTwins(cat = null, only = null) {
   const list = only ? [only] : noteQueue(cat);
   if (!list.length) { alert('지금 풀 비슷한 문제가 없어요.'); return; }
@@ -1132,7 +1229,7 @@ function ntEnd() {
   $('nt-main').innerHTML = `<div class="card nt-end"><h2 style="margin-top:0">${ns.done.length}문제 중 <span class="good">${ok}개 해결 ✓</span></h2>
     <ul class="nt-end-list">${ns.done.map((d) => `<li><span>${d.review ? '복습 · ' : ''}${esc(d.it.category)} <span class="muted small">${whereOf(d.it)}</span></span>
       ${d.ok ? '<span class="tw-chip ok">해결 ✓</span>' : `<span class="tw-chip no">${d.review ? '복습 못 함' : `복습 ${md(d.it.review_from)}부터`}</span>`}</li>`).join('')}</ul>
-    <div class="note-btns"><button type="button" class="soft" data-nt-end="all">틀린 문제 모아 보기</button><button type="button" class="primary" data-nt-end="rec">내 기록으로</button></div></div>`;
+    <div class="note-btns"><button type="button" class="soft" data-nt-end="all">틀린 문제 모아 보기</button><button type="button" class="primary" data-nt-end="rec">오답노트로</button></div></div>`;
 }
 // 모아 보기: 유형 탭 + 카드 한 장씩(◀ ▶ · 옆으로 밀기). 해결 안 된 것부터, 최근 것부터
 function openGallery(cat = '', pid = null) {
@@ -1176,7 +1273,7 @@ $('nt-main').addEventListener('click', async (ev) => {
   if (t.closest('.nt-submit')) { ntSubmit(t.closest('.nt-submit')); return; }
   if (t.closest('.nt-next')) { ns.i++; if (ns.i < ns.list.length) ntShow(); else ntEnd(); return; }
   const e = t.closest('[data-nt-end]');
-  if (e) { if (e.dataset.ntEnd === 'all') openGallery(); else showRecord(); return; }
+  if (e) { if (e.dataset.ntEnd === 'all') openGallery(); else showNotes(); return; }
   const tb = t.closest('.nt-tab'); if (tb) { ns.cat = tb.dataset.tab; ns.i = 0; galRender(); return; }
   if (t.closest('.nt-prev')) { ns.i--; galRender(); return; }
   if (t.closest('.nt-nextc')) { ns.i++; galRender(); return; }
@@ -1263,7 +1360,8 @@ const trendHtml = (prev, now, label) => {
 // 내 기록 '유형별' 카드 (사용자 요청: 정답률 · 풀이 시간을 한 카드로)
 // 정답률 = 문제지마다 가장 최근 응시(★ 고난도 빼기, '더 공부할 유형'과 같음), 시간 = 처음 푼 기록의 목표 등급 지수
 // 기간 상자는 둘 다에 적용(정답률은 그 기간에 마지막으로 푼 문제지만)
-function renderTypes() {
+// 유형별 정답률 × 시간 진단 (내 기록 '유형별' 카드와 처음 화면 '오늘 할 일'이 같이 씀)
+function typeData() {
   const rows = lastTime, items = lastRec?.items || [];
   const th = DEFAULT_THRESHOLD, g = targetGrade, P = timePeriod, plabel = PERIODS[P][0];
   const hardFrom = Number($('f-rec-level').value) + 1;
@@ -1275,6 +1373,17 @@ function renderTypes() {
   }
   const m = rows?.length ? timeModel(rows, g, P) : null;
   const tMap = new Map((m?.types || []).map((t) => [t.c, t]));
+  // 유형 목록: 정답률이 있는 유형 + 시간만 있는 유형(★ 고난도만 푼 경우 등)
+  const names = [...new Set([...accMap.keys(), ...tMap.keys()])];
+  const list = names.map((c) => {
+    const a = accMap.get(c), t = tMap.get(c), acc = a ? pct(a.ok, a.n) : null, idx = t?.idx ?? null;
+    const q = acc == null ? null : idx == null ? (acc < th ? '보충' : null) : acc >= th ? (isSlow(idx) ? '연습' : '완성') : (isSlow(idx) ? '개념' : '실수');
+    return { c, a, acc, t, idx, q };
+  }).sort((x, y) => ((x.q === '보충' ? 0.5 : x.q ? QUAD_ORDER.indexOf(x.q) : 9) - (y.q === '보충' ? 0.5 : y.q ? QUAD_ORDER.indexOf(y.q) : 9)) || (x.acc ?? 101) - (y.acc ?? 101) || x.c.localeCompare(y.c, 'ko'));
+  return { rows, items, th, g, P, plabel, hardFrom, days, from, m, tMap, list };
+}
+function renderTypes() {
+  const { rows, th, g, P, plabel, days, from, m, list } = typeData();
   const head = `<div class="tg-head">
     <label class="sel-box"><span>기간</span><select id="f-time-period">${Object.entries(PERIODS).map(([k, [t]]) => `<option value="${k}"${k === P ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
     ${rows ? `<label class="sel-box"><span>목표 등급 (시간)</span><select id="f-target-grade">${[1, 2, 3, 4, 5, 6, 7, 8].map((k) => `<option value="${k}"${k === g ? ' selected' : ''}>${k}등급</option>`).join('')}</select></label>` : ''}</div>`;
@@ -1285,13 +1394,6 @@ function renderTypes() {
       <div><span>목표 달성</span><b>${m.reach} / ${m.idxRows.length}</b><small>${g}등급 시간 안</small></div>
       <div><span>목표보다</span><b class="${allCls}">${fmtX(m.all)}</b><small>${m.prevAll != null ? `${speedWord(m.all)} · 그 전 ${fmtX(m.prevAll)}${m.all < m.prevAll - 0.05 ? ` <span class="trend-ic up" title="빨라졌어요">${ICON_SPARK}</span>` : m.all > m.prevAll + 0.05 ? ` <span class="trend-ic down" title="다음엔 더 빠르게">${ICON_CLIMB}</span>` : ''}` : speedWord(m.all)}</small></div>
     </div>` : `<p class="muted small">${P === 'all' ? '' : `${plabel} 동안 `}시간을 비교할 문제가 아직 없어요. (내가 맞히고, 그 문제를 푼 학생이 ${TIME_MIN_TAKERS}명 이상일 때 비교해요)</p>`;
-  // 유형 목록: 정답률이 있는 유형 + 시간만 있는 유형(★ 고난도만 푼 경우 등)
-  const names = [...new Set([...accMap.keys(), ...tMap.keys()])];
-  const list = names.map((c) => {
-    const a = accMap.get(c), t = tMap.get(c), acc = a ? pct(a.ok, a.n) : null, idx = t?.idx ?? null;
-    const q = acc == null ? null : idx == null ? (acc < th ? '보충' : null) : acc >= th ? (isSlow(idx) ? '연습' : '완성') : (isSlow(idx) ? '개념' : '실수');
-    return { c, a, acc, t, idx, q };
-  }).sort((x, y) => ((x.q === '보충' ? 0.5 : x.q ? QUAD_ORDER.indexOf(x.q) : 9) - (y.q === '보충' ? 0.5 : y.q ? QUAD_ORDER.indexOf(y.q) : 9)) || (x.acc ?? 101) - (y.acc ?? 101) || x.c.localeCompare(y.c, 'ko'));
   const tlabel = P === 'all' ? '지난번' : '그 전';
   const chip = (q) => (q === '보충' ? '<span class="tg-q q-bad">보충</span>' : q ? `<span class="tg-q ${QUAD[q][1]}">${QUAD[q][0]}</span>` : '');
   const types = list.length ? `<div class="tg-types">
@@ -1337,79 +1439,12 @@ function renderTypes() {
     </details>`;
   }
   $('rec-time').innerHTML = head + sum + types + legend + detail;
-  renderTodo(list, P, plabel);
 }
-// 지금 할 일 (유형별 카드 위): 진단을 할 일로 묶어 한눈에. 기간 · 목표 등급 상자를 따라감
-// 맨 위 요약의 '더 공부할 유형 N개'는 그대로 정답률 기준 미만만 셈(교사 '미도달'과 같은 기준)
-// 개념부터: 비슷한 문제가 남은 유형이면 [비슷한 문제 풀기 ›], 틀린 문제가 있으면 [틀린 문제 보기 ›] (오답노트로)
-function todoNoteBtns(concept) {
-  const cats = new Set(concept.map((x) => x.c));
-  const q = noteQueue().filter((it) => cats.has(it.category));
-  const w = concept.find((x) => (lastNote || []).some((it) => it.category === x.c));
-  return (q.length ? `<button type="button" class="link small todo-wrong" data-goto-twin="${esc(q[0].category)}">비슷한 문제 풀기 ›</button>` : '')
-    + (w ? `<button type="button" class="link small todo-wrong" data-goto-wrong="${esc(w.c)}">틀린 문제 보기 ›</button>` : '');
-}
-function renderTodo(list, P, plabel) {
-  const card = $('rec-weak-card');
-  if (!list.length) { card.classList.add('hidden'); return; }
-  card.classList.remove('hidden');
-  $('rec-weak-sub').textContent = P === 'all' ? '' : plabel;
-  const chipT = (x, extra = '') => `<button type="button" class="todo-chip" data-goto-type="${esc(x.c)}">${esc(x.c)}${extra}</button>`;
-  const concept = list.filter((x) => x.q === '개념' || x.q === '보충').sort((a, b) => a.acc - b.acc);
-  const speed = list.filter((x) => x.q === '연습').sort((a, b) => b.idx - a.idx);
-  const miss = list.filter((x) => x.q === '실수').sort((a, b) => a.acc - b.acc);
-  const rows = [
-    ['concept', '개념부터', '개념 다시 보고 틀린 문제 해설 보기', concept.slice(0, 3).map((x) => chipT(x, ` <small>${x.acc}%</small>`)).join('')
-      + (concept.length > 3 ? `<span class="todo-more hidden">${concept.slice(3).map((x) => chipT(x, ` <small>${x.acc}%</small>`)).join('')}</span><button type="button" class="todo-chip todo-more-btn">외 ${concept.length - 3}개</button>` : '')
-      + todoNoteBtns(concept)],
-    ['speed', '속도 연습', `맞히지만 ${targetGrade}등급보다 느려요 · 시간 재며 다시 풀기`, speed.map((x) => chipT(x, ` <small>${fmtX(x.idx)}</small>`)).join('')],
-    ['miss', '실수 줄이기', '빠르지만 자주 틀려요 · 검토 습관', miss.map((x) => chipT(x, ` <small>${x.acc}%</small>`)).join('')],
-  ].filter((r, i) => [concept, speed, miss][i].length);
-  $('rec-weak').innerHTML = rows.length ? rows.map(([k, t, d, chips]) => `<div class="todo-row todo-${k}">
-      <div class="todo-h"><b>${t}</b><span class="muted small">${d}</span></div><div class="todo-chips">${chips}</div></div>`).join('')
-    : `<p class="todo-done"><b>지금은 따로 할 일이 없어요.</b> <span class="muted small">정답률 ${DEFAULT_THRESHOLD}% 이상${lastTime ? ` · ${targetGrade}등급 시간 안` : ''}</span></p>`;
-}
-$('rec-weak').addEventListener('click', (ev) => {
-  const mb = ev.target.closest('.todo-more-btn');
-  if (mb) { mb.previousElementSibling.classList.remove('hidden'); mb.remove(); return; }
-  const t = ev.target.closest('[data-goto-type]');
-  if (t) {
-    const row = [...document.querySelectorAll('#rec-time .tg-row')].find((r) => r.dataset.type === t.dataset.gotoType);
-    if (row) { row.scrollIntoView({ behavior: 'smooth', block: 'center' }); row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); }
-    return;
-  }
-  const tw = ev.target.closest('[data-goto-twin]');
-  if (tw) { startTwins(tw.dataset.gotoTwin); return; }
-  const w = ev.target.closest('[data-goto-wrong]');
-  if (w) openGallery(w.dataset.gotoWrong);
-});
 $('rec-time').addEventListener('change', (ev) => {
   if (ev.target.id === 'f-target-grade') { targetGrade = Number(ev.target.value); localStorage.setItem(TARGET_KEY, String(targetGrade)); }
   else if (ev.target.id === 'f-time-period') { timePeriod = ev.target.value; localStorage.setItem(PERIOD_KEY, timePeriod); }
   else return;
   renderTypes();
-});
-// 목록 위 알림: 유형별 풀이 속도가 빨라졌으면(가장 최근 문제지 vs 그 전) 내 기록을 안 열어도 보이게. 닫으면 새 변화가 생길 때까지 안 뜸
-const speedSeenKey = () => `math-quiz-speed-seen:${student.no}`;
-function renderSpeedNote(rows) {
-  const box = $('speed-note');
-  const g = targetGrade;
-  const ups = rows?.length ? timeModel(rows, g, 'all').types.filter((t) => t.prev != null && t.now <= t.prev - 0.1)
-    .sort((a, b) => (isSlow(a.now) ? 1 : 0) - (isSlow(b.now) ? 1 : 0) || (a.now - a.prev) - (b.now - b.prev)).slice(0, 2) : [];
-  const sig = ups.map((t) => t.c + '@' + t.key).join('|');
-  if (!ups.length || localStorage.getItem(speedSeenKey()) === sig) { box.classList.add('hidden'); return; }
-  box.dataset.sig = sig;
-  box.innerHTML = `<div class="sp-head"><b>풀이 속도가 빨라지고 있어요</b><button type="button" class="link small" data-sp="close">닫기</button></div>
-    ${ups.map((t) => `<p class="sp-line"><span class="sp-name">${esc(t.c)}</span> <span class="sp-x">${fmtX(t.prev)} → <b>${fmtX(t.now)}</b></span>
-      <span class="sp-goal">${isSlow(t.now) ? `${g}등급 목표까지 ${fmtX(t.now - 1).replace('×', '')} 남음` : `<b>${g}등급 목표 달성!</b>`}</span></p>`).join('')}
-    <button type="button" class="link small" data-sp="open">내 기록에서 보기 ›</button>`;
-  box.classList.remove('hidden');
-}
-$('speed-note').addEventListener('click', (ev) => {
-  const b = ev.target.closest('[data-sp]'); if (!b) return;
-  localStorage.setItem(speedSeenKey(), $('speed-note').dataset.sig || '');
-  $('speed-note').classList.add('hidden'); renderAlerts();
-  if (b.dataset.sp === 'open') { timePeriod = 'all'; localStorage.setItem(PERIOD_KEY, 'all'); showRecord().then(() => $('rec-time-card').scrollIntoView({ behavior: 'smooth' })); }
 });
 // 해설 '이해했어요 / 모르겠어요': 누른 것을 다시 누르면 표시 지움. 선생님 대시보드 문항별로 모임
 $('result-list').addEventListener('click', async (ev) => {
@@ -1460,9 +1495,8 @@ $('form-pin').addEventListener('submit', async (ev) => {
 const REC_GUIDE_KEY = 'math-quiz-rec-guide-off';
 $('rec-guide').classList.toggle('hidden', localStorage.getItem(REC_GUIDE_KEY) === '1');
 $('rec-guide-ok').addEventListener('click', () => { localStorage.setItem(REC_GUIDE_KEY, '1'); $('rec-guide').classList.add('hidden'); });
-$('btn-record').addEventListener('click', showRecord);
 $('btn-result-record').addEventListener('click', showRecord);
-$('btn-record-back').addEventListener('click', showSets);
+$('btn-record-back').addEventListener('click', () => showHome());
 
 // ---------------- 시작 ----------------
 $('demo-banner').classList.toggle('hidden', !isDemo);
@@ -1473,7 +1507,7 @@ const savedPin = sessionStorage.getItem(PIN_KEY) || keptPin();
 if (saved?.no && saved?.name && savedPin) {
   student = { ...saved, pin: savedPin };
   setWho();
-  showSets();
+  showHome();
 } else {
   if (saved) { $('in-no').value = saved.no || ''; $('in-name').value = saved.name || ''; }
   setWho();

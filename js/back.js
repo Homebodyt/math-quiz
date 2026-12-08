@@ -3,15 +3,15 @@
 // 방법: 방문 기록(history)에 칸(guard)을 몇 개 깔아 둠. 뒤로 버튼을 누르면 칸이 하나 빠지면서 popstate가 오고,
 //      그때 할 일(창 닫기 · 앞 화면)을 함.
 // 주의(크롬 규칙): 화면을 누르지 않은 상태에서 만든 칸은 뒤로 버튼이 건너뜀 → 앱이 바로 꺼짐.
-//      그래서 칸은 학생이 화면을 누를 때(click · touchend · keydown)만 만들고, 한 번에 여러 개(GUARDS) 깔아 둠
-//      → 화면을 안 누르고 뒤로 버튼을 여러 번 눌러도 칸이 남아 있음.
+//      또 한 번 누를 때 칸을 여러 개 만들면 첫 칸 말고는 건너뜀(뒤로 한 번에 다 빠지고 다음 뒤로에 꺼졌음).
+//      그래서 칸은 학생이 화면을 누를 때(click · keydown)마다 하나씩만 만들고, 최대 GUARDS개까지 쌓아 둠.
 // onBack(): 앞 화면으로 갔으면 true, 이미 맨 처음 화면이면 false
 const GUARDS = 3;
 const depth = () => history.state?.mqGuard || 0;
 export function setupBack(onBack) {
-  const arm = () => { for (let d = depth(); d < GUARDS; d++) history.pushState({ mqGuard: d + 1 }, ''); };
+  const arm = () => { const d = depth(); if (d < GUARDS) history.pushState({ mqGuard: d + 1 }, ''); };
   let leaving = false;
-  for (const t of ['click', 'touchend', 'keydown']) document.addEventListener(t, () => { if (!leaving) arm(); }, true);
+  for (const t of ['click', 'keydown']) document.addEventListener(t, () => { if (!leaving) arm(); }, true);
   window.addEventListener('popstate', () => {
     if (leaving) return;
     // 열린 창(확인 창 · 고르기 창 등)이 있으면 그 창만 닫음

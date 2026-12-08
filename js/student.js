@@ -1,7 +1,7 @@
 import { api, isDemo, demoByUrl } from './api.js?v=26';
 import { problemHtml, bodyHtml, mathText } from './paper.js?v=8';
 import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=3';
-import { setupBack } from './back.js?v=3';
+import { setupBack } from './back.js?v=4';
 import { resizeImage } from './image.js?v=2';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
 import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay, GRADE_CUTS, DEFAULT_TARGET_GRADE, TIME_MIN_TAKERS, timeRatio } from './config.js?v=14';

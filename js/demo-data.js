@@ -131,8 +131,14 @@ export function makeDemoData() {
   for (const a of [...attempts].sort((x, y) => y.created_at.localeCompare(x.created_at))) if (!latest.has(a.student_no + a.set_id)) latest.set(a.student_no + a.set_id, a);
   const twinTries = [];
   for (const a of latest.values()) {
-    if (a.student_no === '10111') continue;
+    const me = a.student_no === '10111';
     for (const r of responses.filter((x) => x.attempt_id === a.id && !x.is_correct && twinOf.has(x.problem_id))) {
+      if (me) {   // 데모 로그인용 10111: 하나만 4일 전에 틀려 둠 → 복습 차례
+        if (twinTries.some((t) => t.student_no === '10111')) continue;
+        const t = twinOf.get(r.problem_id);
+        twinTries.push({ student_no: '10111', problem_id: r.problem_id, twin_id: t.id, given: t.kind === 'choice' ? String((Number(t.answer) % 5) + 1) : String(Number(t.answer) + 1), is_correct: false, seconds: 75, created_at: new Date(Date.now() - 4 * 864e5).toISOString() });
+        continue;
+      }
       if (rand() < 0.5) continue;
       const t = twinOf.get(r.problem_id), ok = rand() < 0.65;
       twinTries.push({ student_no: a.student_no, problem_id: r.problem_id, twin_id: t.id, given: ok ? t.answer : (t.kind === 'choice' ? String((Number(t.answer) % 5) + 1) : String(Number(t.answer) + 1)), is_correct: ok, seconds: 40 + Math.floor(rand() * 90), created_at: new Date(+new Date(a.created_at) + 3600e3).toISOString() });

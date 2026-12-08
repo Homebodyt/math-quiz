@@ -1453,3 +1453,46 @@ b.fast, small.fast { color: #3d7a4f; }
 .tw-sum { margin: 8px 0 4px; }
 .who-chip.tw-ok { border-color: #8fb59a; background: #eef6ef; color: #2f6b3e; }
 .who-chip.tw-no { border-style: dashed; }
+/* 오답노트 2: 카드 + 버튼 두 개, 풀기 · 모아 보기 화면 */
+.note-stat { display: flex; justify-content: space-between; align-items: baseline; font-size: .95rem; }
+.note-stat b { font-size: 1.15rem; }
+.note-bar { height: 6px; background: #efe7da; border-radius: 99px; margin: 6px 0 12px; overflow: hidden; }
+.note-bar > div { height: 100%; background: #8fb59a; border-radius: 99px; }
+.note-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.note-btns button { width: 100%; margin: 0; padding: 11px 8px; }
+.note-n { display: inline-block; min-width: 1.5em; padding: 0 6px; margin-left: 4px; border-radius: 99px; background: #fff; color: var(--text); font-size: .85rem; }
+.note-hint { margin: 10px 0 0; font-size: .88rem; }
+.note-note { background: #f6ecdc; border-left-color: #b9895a; }
+.note-note > .link { color: #8a5a2b; }
+.tw-chip.due { background: #8a5a2b; color: #fff; }
+.tw-chip.bad { background: #f7e3de; color: #a43d2f; }
+.nt-top { margin-bottom: 12px; }
+.nt-top .card-head { margin-bottom: 4px; }
+.nt-cats { display: flex; flex-direction: column; gap: 8px; }
+.nt-cats button { width: 100%; margin: 0; display: flex; justify-content: space-between; }
+.nt-paper { padding-top: 16px; }
+.nt-tag { margin-bottom: 4px; }
+.nt-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 4px; }
+.nt-chips .tw-chip { margin-left: 0; }
+.nt-q .problem.q { padding: 8px 0 10px; }
+.nt-q .q-no { display: none; }
+.nt-q .q-main { display: block; }
+.nt-act { display: flex; justify-content: flex-end; margin-top: 10px; }
+.nt-act button { width: auto; padding: 10px 22px; }
+.nt-hint { margin-top: 8px; border-top: 1px dashed #e6dccb; padding-top: 8px; }
+.nt-hint > summary { cursor: pointer; color: var(--accent); font-size: .88rem; }
+.nt-orig { margin-top: 6px; color: #555; }
+.nt-ans { font-size: .92rem; margin: 4px 0 0; }
+.nt-end-list { list-style: none; padding: 0; margin: 0 0 14px; }
+.nt-end-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px dashed #e6dccb; font-size: .92rem; }
+.nt-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 8px; margin: 0 -2px; scrollbar-width: none; }
+.nt-tabs::-webkit-scrollbar { display: none; }
+.nt-tab { flex: none; width: auto; margin: 0; padding: 6px 12px; border-radius: 999px; border: 1px solid #e6dccb; background: #fff; color: var(--text); font-size: .88rem; white-space: nowrap; }
+.nt-tab small { color: var(--text-2); }
+.nt-tab[aria-pressed=true] { background: var(--text); color: #fff; border-color: var(--text); }
+.nt-tab[aria-pressed=true] small { color: #e6dccb; }
+.nt-nav { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 8px; }
+.nt-nav button { width: auto; margin: 0; padding: 6px 18px; }
+.note-btns button { white-space: nowrap; font-size: .92rem; padding: 11px 4px; }
+.note-btns .note-n { color: var(--accent); }
+@media (max-width: 360px) { .note-btns button { font-size: .84rem; } }

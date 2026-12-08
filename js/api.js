@@ -1,7 +1,7 @@
 // 데이터 저장소: Supabase(실제 운영) 또는 데모(브라우저 localStorage)
 import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, RETRY_DAYS, kstDay, kindOf, GRADE_CUTS, TIME_MIN_TAKERS, timeRatio } from './config.js?v=14';
 import { answersMatch, easyPinReason } from './grade.js';
-import { makeDemoData } from './demo-data.js?v=5';
+import { makeDemoData } from './demo-data.js?v=6';
 import { blobToDataUrl } from './image.js';
 
 // 주소 끝에 ?demo 를 붙이면 실제 사이트에서도 데모(가짜 학생 데이터, 이 브라우저에만 저장)로 봄. ?demo=0 이면 끝냄
@@ -56,6 +56,14 @@ const supabaseApi = {
   },
   async submitTwin(no, name, pin, problemId, given, seconds) {
     return unwrap(ok(await (await client()).rpc('submit_twin', { p_student_no: no, p_student_name: name, p_pin: pin, p_problem_id: problemId, p_given: given, p_seconds: seconds })));
+  },
+  // 오답노트: 한 번이라도 틀린 문제 (누적, 문제마다 한 줄) + 비슷한 문제 · 복습 상태
+  async getWrongNote(no, name, pin) {
+    return unwrap(ok(await (await client()).rpc('get_wrong_note', { p_student_no: no, p_student_name: name, p_pin: pin })));
+  },
+  // 3일 뒤 복습: 비슷한 문제를 틀린 원래 문제를 1번 다시
+  async submitReview(no, name, pin, problemId, given, seconds) {
+    return unwrap(ok(await (await client()).rpc('submit_review', { p_student_no: no, p_student_name: name, p_pin: pin, p_problem_id: problemId, p_given: given, p_seconds: seconds })));
   },
   // 풀이 시간 비교: 문항마다 내가 처음 푼 시간 · 맞힌 학생 중 상위 4% · 평균 (처음 푼 기록 기준)
   async getTimeStats(no, name, pin) {
@@ -156,7 +164,7 @@ const supabaseApi = {
   // 풀이 기록 하나하나: 한 학습지({set_id}) 또는 한 학생({student_no})만 (1000행씩 나눠 받기)
   // 오답노트 쌍둥이 문제 푼 기록 (교사): {student_no} 또는 {problem_ids: [...]}
   async listTwinTries(filter = {}) {
-    let q = (await client()).from('twin_tries').select('student_no, problem_id, twin_id, given, is_correct, seconds, created_at');
+    let q = (await client()).from('twin_tries').select('student_no, problem_id, twin_id, given, is_correct, seconds, created_at, review_ok, review_at');
     if (filter.student_no) q = q.eq('student_no', filter.student_no);
     if (filter.problem_ids) q = q.in('problem_id', filter.problem_ids);
     return ok(await q.order('created_at'));
@@ -228,7 +236,7 @@ const supabaseApi = {
 };
 
 // ===================== 데모 (localStorage) =====================
-const KEY = 'math-quiz-demo-v6';
+const KEY = 'math-quiz-demo-v7';
 function load() {
   let db = null;
   try { db = JSON.parse(localStorage.getItem(KEY)); } catch { /* ignore */ }
@@ -281,13 +289,12 @@ const demoTaskEnd = (t) => {   // 지금 열린 것이 닫히는 때 (null = 닫
   const xs = [...(t.is_open && new Date(t.open_until) > new Date() ? [t.open_until] : []), ...demoInWin(t).map((w) => w.e)];
   return xs.length ? new Date(Math.max(...xs.map((x) => +new Date(x)))).toISOString() : null;
 };
-// 데모: 그 학생이 이 문제를 (문제지마다 가장 최근 응시에서) 틀렸는지 — SQL twin_eligible 과 같음
+// 데모: 그 학생이 이 문제를 한 번이라도 틀렸는지 — SQL twin_eligible(028) 과 같음
 function demoTwinEligible(db, no, problemId) {
-  const latest = new Map();
-  for (const a of db.attempts.filter((x) => x.student_no === no).sort((x, y) => y.created_at.localeCompare(x.created_at))) if (!latest.has(a.set_id)) latest.set(a.set_id, a.id);
-  const ids = new Set(latest.values());
+  const ids = new Set(db.attempts.filter((x) => x.student_no === no).map((a) => a.id));
   return db.responses.some((r) => ids.has(r.attempt_id) && r.problem_id === problemId && !r.is_correct);
 }
+const demoReviewFrom = (t) => (t && t.is_correct === false ? new Date((kstDay(t.created_at) + RETRY_DAYS) * 864e5).toISOString().slice(0, 10) : null);
 const demoApi = {
   async listOpenSets() {
     const db = load();
@@ -385,6 +392,45 @@ const demoApi = {
     db.twinTries.push({ student_no: no, problem_id: problemId, twin_id: t.id, given, is_correct: ok, seconds: Math.min(3600, Math.max(0, seconds | 0)), created_at: new Date().toISOString() });
     save(db);
     return delay({ is_correct: ok, given, answer: t.answer, explanation: t.explanation });
+  },
+  async getWrongNote(no, name, pin) {
+    if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('아직 등록되지 않은 학생입니다.');
+    const db = load(); no = String(no).trim();
+    const setOf = new Map(db.sets.map((s) => [s.id, s])), prob = new Map(db.problems.map((p) => [p.id, p]));
+    const mine = db.attempts.filter((a) => a.student_no === no && setOf.has(a.set_id)).sort((x, y) => y.created_at.localeCompare(x.created_at));
+    const latestIds = new Set(); const seenSet = new Set();
+    for (const a of mine) if (!seenSet.has(a.set_id)) { seenSet.add(a.set_id); latestIds.add(a.id); }
+    const fixedNot = new Set(db.responses.filter((r) => latestIds.has(r.attempt_id) && !r.is_correct).map((r) => r.problem_id));
+    const inLatest = new Set(db.responses.filter((r) => latestIds.has(r.attempt_id)).map((r) => r.problem_id));
+    const by = new Map();
+    for (const a of mine) for (const r of db.responses.filter((x) => x.attempt_id === a.id && !x.is_correct && prob.has(x.problem_id))) {
+      const e = by.get(r.problem_id); if (e) { e.n_wrong++; continue; }
+      by.set(r.problem_id, { a, r, n_wrong: 1 });
+    }
+    const items = [...by.values()].map(({ a, r, n_wrong }) => {
+      const p = prob.get(r.problem_id), pos = setOf.get(a.set_id).problem_ids.indexOf(p.id);
+      const t = (db.twinTries || []).find((x) => x.student_no === no && x.problem_id === p.id);
+      return { problem_id: p.id, set_title: setOf.get(a.set_id).title, label: p.label || null, pos: pos < 0 ? null : pos, category: p.category, kind: p.kind, difficulty: p.difficulty || 2,
+        body: p.body, choices: p.choices, image_url: p.image_url || null, given: r.given, answer: p.answer, explanation: p.explanation,
+        wrong_at: a.created_at, n_wrong, fixed: inLatest.has(p.id) && !fixedNot.has(p.id),
+        has_twin: db.problems.some((x) => x.twin_of === p.id), twin_ok: t ? t.is_correct : null, twin_given: t?.given ?? null, twin_at: t?.created_at ?? null,
+        review_ok: t?.review_ok ?? null, review_given: t?.review_given ?? null, review_from: demoReviewFrom(t) };
+    });
+    return delay({ items });
+  },
+  async submitReview(no, name, pin, problemId, given, seconds) {
+    if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('아직 등록되지 않은 학생입니다.');
+    const db = load(); no = String(no).trim();
+    const t = (db.twinTries || []).find((x) => x.student_no === no && x.problem_id === problemId);
+    if (!t || t.is_correct) throw new Error('비슷한 문제를 틀린 문제만 복습할 수 있어요.');
+    if (t.review_ok != null) throw new Error('복습은 한 번만 할 수 있어요.');
+    const from = demoReviewFrom(t);
+    if (new Date(kstDay(Date.now()) * 864e5).toISOString().slice(0, 10) < from) throw new Error(`복습은 ${Number(from.slice(5, 7))}/${Number(from.slice(8))}부터 할 수 있어요.`);
+    const p = db.problems.find((x) => x.id === problemId);
+    given = String(given ?? '').slice(0, 100);
+    Object.assign(t, { review_given: given, review_ok: answersMatch(given, p.answer), review_seconds: Math.min(3600, Math.max(0, seconds | 0)), review_at: new Date().toISOString() });
+    save(db);
+    return delay({ is_correct: t.review_ok, given, answer: p.answer, explanation: p.explanation });
   },
   async listTwinTries(filter = {}) {
     const db = load();

@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=25';
+import { api, isDemo, demoByUrl } from './api.js?v=26';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=1';
@@ -327,7 +327,7 @@ function setDetailHtml(a, th) {
     if (f.understood) x.yes++; else x.no.push(names.get(f.student_no) || { no: f.student_no, name: '' });
   }
   const tw = new Map();   // 문항 → 학번 → 비슷한 문제 맞힘?
-  for (const t of detail.get('tw:' + picks.set) || []) { if (!tw.has(t.problem_id)) tw.set(t.problem_id, new Map()); tw.get(t.problem_id).set(t.student_no, t.is_correct); }
+  for (const t of detail.get('tw:' + picks.set) || []) { if (!tw.has(t.problem_id)) tw.set(t.problem_id, new Map()); tw.get(t.problem_id).set(t.student_no, t.is_correct || t.review_ok === true); }
   for (const it of items) { it.fb = fb.get(it.id); it.tw = tw.get(it.id) || new Map(); }
   return `
     <details class="acc">
@@ -483,7 +483,7 @@ async function openStudent(no) {
   let src;
   let tries;
   try { [src, tries] = await Promise.all([getDetail('stu:' + no, { student_no: no }), api.listTwinTries({ student_no: no }).catch(() => [])]); } catch (e) { fail(e); return; }
-  const tw = new Map(tries.map((t) => [t.problem_id, t.is_correct]));
+  const tw = new Map(tries.map((t) => [t.problem_id, t.is_correct || t.review_ok === true]));   // 비슷한 문제 또는 3일 뒤 복습으로 해결
   const a = analyze(src);
   const s = a.stuList.find((x) => x.no === no);
   if (!s) return;

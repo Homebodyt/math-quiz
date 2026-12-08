@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=25';
+import { api, isDemo, demoByUrl } from './api.js?v=26';
 import { problemHtml, bodyHtml, mathText } from './paper.js?v=8';
 import { Pad, drawWorkThumb, workIsEmpty } from './pad.js?v=1';
 import { resizeImage } from './image.js?v=2';
@@ -9,7 +9,7 @@ const $ = (id) => document.getElementById(id);
 // 데모(?demo)는 다른 이름으로 저장 → 실제 로그인 정보와 섞이지 않음
 const STUDENT_KEY = isDemo ? 'math-quiz-student-demo' : 'math-quiz-student';   // 학번·이름 (다음에 자동 입력)
 const PIN_KEY = isDemo ? 'math-quiz-pin-demo' : 'math-quiz-pin';             // 비밀번호는 이 창을 닫으면 사라짐 (sessionStorage)
-const VIEWS = ['view-login', 'view-sets', 'view-result', 'view-record', 'view-class', 'view-task'];
+const VIEWS = ['view-login', 'view-sets', 'view-result', 'view-record', 'view-class', 'view-task', 'view-note'];
 let student = null; // { no, name, pin }
 let current = null; // { set, problems, answers, times, idx, done }
 
@@ -151,10 +151,10 @@ async function showSets() {
     const sets = await api.listOpenSets();
     const notes = await submitLeftovers(sets);
     const [done, tasks, times] = await Promise.all([doneSets(), api.listOpenTasks(student.no, student.name, student.pin).catch(() => []),
-      api.getTimeStats(student.no, student.name, student.pin).catch(() => null)]);
+      api.getTimeStats(student.no, student.name, student.pin).catch(() => null), loadNote()]);
     setCache = { sets, done, tasks };
     renderSetList();
-    lastTime = times; renderSpeedNote(times);
+    lastTime = times; renderSpeedNote(times); renderNoteNotice();
     $('class-note').innerHTML = notes.map((n) => `<p>${esc(n)}</p>`).join('');
     $('class-note').classList.toggle('hidden', !notes.length);
   } catch (e) { $('set-list').innerHTML = ''; fail(e); }
@@ -909,11 +909,11 @@ async function showRecord() {
   $('global-error').textContent = '';
   show('view-record');
   $('rec-summary').innerHTML = '<p class="muted">불러오는 중…</p>';
-  for (const id of ['rec-weak', 'rec-wrong', 'rec-time']) $(id).innerHTML = '';
+  for (const id of ['rec-weak', 'note-body', 'rec-time']) $(id).innerHTML = '';
   let rec;
   try {
     [rec, lastTime] = await Promise.all([api.getMyRecord(student.no, student.name, student.pin),
-      api.getTimeStats(student.no, student.name, student.pin).catch(() => null)]);
+      api.getTimeStats(student.no, student.name, student.pin).catch(() => null), loadNote()]);
   } catch (e) {
     if (isAuthError(e.message)) { authFailed(e.message); return; }
     $('rec-summary').innerHTML = ''; fail(e); return;
@@ -938,7 +938,7 @@ function renderRecord() {
   if (!items.length) {
     $('rec-summary').innerHTML = '<p>아직 푼 문제지가 없습니다. 문제지를 풀면 여기에 기록이 쌓입니다.</p>';
     $('rec-weak-card').classList.add('hidden');
-    $('rec-wrong').innerHTML = '<p class="muted">없음</p>';
+    renderNote();
     return;
   }
   // 고난도(★5)는 정답률 · 더 공부할 유형에서 빼고 따로 한 줄로 보여 줌 (틀린 문제 목록에는 그대로 나옴)
@@ -967,116 +967,218 @@ function renderRecord() {
     </div>
     ${hard.length ? `<p class="rec-hard"><span class="diff-pill pill">★${hardFrom}${hardFrom < 5 ? '~5' : ''}</span> 고난도 <b>${hardOk} / ${hard.length}</b> 맞음 <span class="muted">(정답률에서 제외)</span></p>` : ''}`;
 
-  renderWrong();
+  renderNote();
 }
-// 틀린 문제 다시 보기 (사용자와 의논: 많아져도 보기 쉽게) — 유형별로 접어 둠, 펼치면 한 줄씩(문제지 · 번호 · 내 답 / 정답),
-// 줄을 누르면 그 문제와 해설. 최근 것부터 5개, 나머지는 [더 보기]. 유형별 카드의 기간 상자를 따라감
-// 문제지마다 가장 최근 응시 기준이라 다시 풀어 맞힌 문제는 빠짐
-const WRONG_SHOW = 5;
-let wrongList = [];
-function renderWrong(openCat = null) {
-  const items = lastRec?.items || [];
-  const days = PERIODS[timePeriod]?.[1] || 0, from = days ? new Date(Date.now() - days * 864e5).toISOString() : '';
-  wrongList = items.filter((it) => !it.is_correct && it.body != null && (!from || it.created_at >= from))
-    .sort((x, y) => y.created_at.localeCompare(x.created_at) || (x.pos ?? 0) - (y.pos ?? 0));
-  $('rec-wrong-sub').textContent = days ? PERIODS[timePeriod][0] : '';
-  const cats = new Map();
-  wrongList.forEach((r, i) => { if (!cats.has(r.category)) cats.set(r.category, []); cats.get(r.category).push(i); });
-  // 해결한 것(비슷한 문제를 맞힘)은 그 유형 맨 아래로
-  for (const idx of cats.values()) idx.sort((a, b) => (wrongList[a].twin_ok === true) - (wrongList[b].twin_ok === true) || a - b);
-  const groups = [...cats.entries()].sort((x, y) => y[1].length - x[1].length || x[0].localeCompare(y[0], 'ko'));
-  const line = (i) => { const r = wrongList[i];
-    return `<details class="wr-item" data-i="${i}"><summary><span class="wr-where">${esc(r.set_title || '')}${r.label || r.pos != null ? ` · <b>${esc(r.label || String(r.pos + 1))}번</b>` : ''}${twChip(r)}</span>
-      <span class="wr-ans">내 답 ${fmtAnswer(r, r.given)} / 정답 <b>${fmtAnswer(r, r.answer)}</b></span></summary><div class="wr-body"></div></details>`; };
-  $('rec-wrong').innerHTML = groups.length ? groups.map(([c, idx]) => `
-    <details class="wrong-group" data-cat="${esc(c)}"${c === openCat ? ' open' : ''}>
-      <summary>${esc(c)} <span class="pill bad">✗ ${idx.length}문항</span>${grpSolved(idx)}</summary>
-      <div class="wr-list">${idx.slice(0, WRONG_SHOW).map(line).join('')}</div>
-      ${idx.length > WRONG_SHOW ? `<div class="wr-more hidden">${idx.slice(WRONG_SHOW).map(line).join('')}</div><button type="button" class="link small wr-more-btn">더 보기 (${idx.length - WRONG_SHOW}문항 더)</button>` : ''}
-    </details>`).join('') : `<p class="muted">${days ? `${PERIODS[timePeriod][0]} 동안 ` : ''}틀린 문제가 없습니다.</p>`;
-  renderWrongSum();
+// ---------------- 오답노트 (028, 사용자와 의논) ----------------
+// 한 번이라도 틀린 문제를 누적(문제마다 한 줄). 버튼 두 개: [비슷한 문제 풀기](한 문제씩, 기회 1번) · [틀린 문제 모아 보기](유형 탭 + 카드 넘기기)
+// 비슷한 문제를 틀리면 3일 뒤 원래 문제 복습(1번). 해결 = 비슷한 문제 맞힘 · 복습 맞힘 · 문제지를 다시 풀어 맞힘. 정답률 · 시간에는 안 넣음
+let lastNote = null;
+const todayStr = () => new Date(kstDay(Date.now()) * 864e5).toISOString().slice(0, 10);
+const md = (d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+const noteSolved = (it) => it.twin_ok === true || it.review_ok === true || it.fixed;
+const twinDue = (it) => it.has_twin && it.twin_ok == null && !it.fixed;
+const reviewWait = (it) => it.twin_ok === false && it.review_ok == null && !it.fixed && !!it.review_from;
+const reviewDue = (it) => reviewWait(it) && it.review_from <= todayStr();
+const noteQueue = (cat = null) => (lastNote || []).filter((it) => (twinDue(it) || reviewDue(it)) && (!cat || it.category === cat))
+  .sort((a, b) => reviewDue(b) - reviewDue(a) || a.category.localeCompare(b.category, 'ko') || a.wrong_at.localeCompare(b.wrong_at));
+const whereOf = (it) => `${esc(it.set_title || '')}${it.label || it.pos != null ? ` · <b>${esc(it.label || String(it.pos + 1))}번</b>` : ''}`;
+function noteChips(it) {
+  const c = [];
+  if (it.fixed) c.push('<span class="tw-chip ok">다시 풀어 맞힘</span>');
+  if (it.twin_ok === true) c.push('<span class="tw-chip ok">해결 ✓</span>');
+  if (it.review_ok === true) c.push('<span class="tw-chip ok">복습으로 해결 ✓</span>');
+  if (it.review_ok === false) c.push('<span class="tw-chip no">복습 못 함</span>');
+  if (reviewDue(it)) c.push('<span class="tw-chip due">복습 차례</span>');
+  else if (reviewWait(it)) c.push(`<span class="tw-chip no">복습 ${md(it.review_from)}부터</span>`);
+  if (twinDue(it)) c.push('<span class="tw-chip new">비슷한 문제 남음</span>');
+  if (it.n_wrong > 1) c.push(`<span class="tw-chip bad">${it.n_wrong}번 틀림</span>`);
+  return c.join(' ');
 }
-// 오답노트: 비슷한 문제(쌍둥이) 결과 표시
-const twChip = (r) => (r.twin_ok === true ? ' <span class="tw-chip ok">해결 ✓</span>'
-  : r.twin_ok === false ? ' <span class="tw-chip no">해결 못 함</span>'
-  : r.has_twin ? ' <span class="tw-chip new">비슷한 문제</span>' : '');
-const grpSolved = (idx) => { const n = idx.filter((i) => wrongList[i].twin_ok === true).length; return n ? ` <span class="pill good">해결 ${n}</span>` : ''; };
-function renderWrongSum() {
-  const tw = wrongList.filter((r) => r.has_twin), ok = tw.filter((r) => r.twin_ok === true).length, left = tw.filter((r) => r.twin_ok == null).length;
-  $('rec-wrong-sum').innerHTML = tw.length ? `오답노트 해결 <b>${ok}</b> / ${tw.length}${left ? ` · 비슷한 문제 남음 <b>${left}</b>` : ''}` : '';
-  $('rec-wrong-sum').classList.toggle('hidden', !tw.length);
+async function loadNote() {
+  try { lastNote = (await api.getWrongNote(student.no, student.name, student.pin)).items || []; } catch { lastNote = null; }
+  return lastNote;
 }
-function twinBox(r) {
-  if (!r.has_twin) return '';
-  if (r.twin_ok == null) return `<div class="tw"><div class="tw-h">비슷한 문제로 확인하기</div>
-    <p class="muted small">해설을 이해했다면 숫자만 바뀐 비슷한 문제를 풀어 보세요. <b>기회는 1번</b>, 맞히면 '해결 ✓'.</p>
-    <button type="button" class="tw-start">비슷한 문제 풀기</button></div>`;
-  return `<div class="tw"><div class="tw-h">비슷한 문제 ${r.twin_ok ? '<span class="tw-chip ok">해결 ✓</span>' : '<span class="tw-chip no">해결 못 함</span>'}</div>
-    <button type="button" class="soft small tw-view">비슷한 문제와 해설 보기</button></div>`;
+function renderNote() {
+  const items = lastNote;
+  if (!items) { $('note-sub').textContent = ''; $('note-body').innerHTML = '<p class="muted">오답노트를 불러오지 못했어요.</p>'; return; }
+  if (!items.length) { $('note-sub').textContent = ''; $('note-body').innerHTML = '<p class="muted">아직 틀린 문제가 없어요.</p>'; return; }
+  const solved = items.filter(noteSolved).length, q = noteQueue(), rv = q.filter(reviewDue).length;
+  const wait = items.filter((it) => reviewWait(it) && !reviewDue(it)).map((it) => it.review_from).sort();
+  $('note-sub').textContent = '';
+  $('note-body').innerHTML = `
+    <div class="note-stat"><span>틀린 문제 <b>${items.length}</b>개 중 <b class="good">${solved}</b>개 해결</span><span class="muted small">${pct(solved, items.length)}%</span></div>
+    <div class="note-bar"><div style="width:${pct(solved, items.length)}%"></div></div>
+    <div class="note-btns">
+      <button type="button" class="primary note-go" data-note="twin"${q.length ? '' : ' disabled'}>비슷한 문제 풀기${q.length ? ` <b class="note-n">${q.length}</b>` : ''}</button>
+      <button type="button" class="soft note-go" data-note="all">틀린 문제 모아 보기</button>
+    </div>
+    ${rv ? `<p class="note-hint">복습 차례 <b>${rv}개</b> · 비슷한 문제를 틀린 지 3일이 지나 원래 문제를 다시 풀 수 있어요.</p>`
+      : wait.length ? `<p class="muted small note-hint">복습 ${wait.length}개는 ${md(wait[0])}부터 풀 수 있어요.</p>`
+      : q.length ? '' : '<p class="muted small note-hint">지금 풀 비슷한 문제가 없어요.</p>'}`;
 }
-function twinResult(res, t) {
-  const r = { kind: t.kind, choices: t.choices };
-  return `<div class="tw-res ${res.is_correct ? 'ok' : 'no'}">${res.is_correct ? '맞혔어요! 해결 ✓' : '아쉬워요. 해설을 다시 읽어 봐요.'}
-    <div class="small">내 답 ${fmtAnswer(r, res.given)} / 정답 <b>${fmtAnswer(r, res.answer)}</b></div></div>
-    ${res.explanation ? `<div class="exp"><div class="exp-h">해설</div><div class="paper-text exp-body">${expHtml(res.explanation)}</div></div>` : ''}`;
+$('note-body').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-note]'); if (!b) return;
+  if (b.dataset.note === 'twin') startTwins(); else openGallery();
+});
+// 목록 위 알림: 풀 것이 있으면 (닫으면 개수가 바뀔 때까지 안 뜸)
+const noteSeenKey = () => `math-quiz-note-seen:${student.no}`;
+function renderNoteNotice() {
+  const box = $('note-note'), q = lastNote ? noteQueue() : [];
+  const rv = q.filter(reviewDue).length, tw = q.length - rv, sig = `${tw}/${rv}`;
+  if (!q.length || localStorage.getItem(noteSeenKey()) === sig) { box.classList.add('hidden'); return; }
+  box.dataset.sig = sig;
+  box.innerHTML = `<div class="sp-head"><b>오답노트에서 기다리고 있어요</b><button type="button" class="link small" data-nn="close">닫기</button></div>
+    <p class="sp-line">${tw ? `비슷한 문제 <b>${tw}개</b>` : ''}${tw && rv ? ' · ' : ''}${rv ? `복습 <b>${rv}개</b>` : ''}</p>
+    <button type="button" class="link small" data-nn="go">풀러 가기 ›</button>`;
+  box.classList.remove('hidden');
 }
-const twinQ = (t, saved) => `<div class="tw-q">${problemHtml(t, '', saved)}</div>`;
-async function twinOpen(box, r, btn) {
-  btn.disabled = true;
-  try {
-    const st = await api.getTwin(student.no, student.name, student.pin, r.problem_id);
-    if (st.status === 'done') {
-      box.innerHTML = `<div class="tw-h">비슷한 문제 ${st.is_correct ? '<span class="tw-chip ok">해결 ✓</span>' : '<span class="tw-chip no">해결 못 함</span>'}</div>
-        ${twinQ(st.twin, st.given)}${twinResult({ ...st, answer: st.twin.answer, explanation: st.twin.explanation }, st.twin)}`;
-      box.querySelectorAll('.tw-q button, .tw-q input').forEach((x) => { x.disabled = true; });
-      return;
-    }
-    box.innerHTML = `<div class="tw-h">비슷한 문제 <span class="muted small">기회 1번</span></div>${twinQ(st.twin, null)}
-      <div class="tw-act"><button type="button" class="tw-submit">답 내기</button></div>`;
-    box._twin = st.twin; box._t0 = Date.now();
-  } catch (e) { alert(e.message); btn.disabled = false; }
+$('note-note').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-nn]'); if (!b) return;
+  if (b.dataset.nn === 'close') { localStorage.setItem(noteSeenKey(), $('note-note').dataset.sig || ''); $('note-note').classList.add('hidden'); return; }
+  startTwins();
+});
+
+// 오답노트 화면 (view-note): 비슷한 문제 풀기(mode 'twin') · 모아 보기(mode 'all')
+let ns = null;
+$('nt-back').addEventListener('click', () => showRecord());
+function startTwins(cat = null, only = null) {
+  const list = only ? [only] : noteQueue(cat);
+  if (!list.length) { alert('지금 풀 비슷한 문제가 없어요.'); return; }
+  ns = { mode: 'twin', list, i: 0, done: [] };
+  show('view-note');
+  $('nt-title').textContent = '비슷한 문제 풀기';
+  const cats = [...new Set(list.map((it) => it.category))];
+  if (cat || only || cats.length < 2) { ntShow(); return; }
+  $('nt-sub').textContent = `풀 문제 ${list.length}개 · 문제마다 기회 1번`;
+  $('nt-main').innerHTML = `<div class="card"><h2 style="margin-top:0">어떤 유형부터 풀까요?</h2><div class="nt-cats">
+    <button type="button" class="primary nt-cat" data-cat="">전체 <b>${list.length}</b></button>
+    ${cats.map((c) => `<button type="button" class="soft nt-cat" data-cat="${esc(c)}">${esc(c)} <b>${list.filter((it) => it.category === c).length}</b></button>`).join('')}</div></div>`;
 }
-async function twinSubmit(box, r, btn) {
-  const t = box._twin;
-  const given = t.kind === 'choice' ? (box.querySelector('.choice[aria-pressed="true"]')?.dataset.val || '') : (box.querySelector('.short-input')?.value || '').trim();
-  if (!given) { alert(t.kind === 'choice' ? '답을 골라 주세요.' : '답을 입력해 주세요.'); return; }
-  if (!confirm('비슷한 문제는 한 번만 낼 수 있어요. 이 답으로 낼까요?')) return;
-  btn.disabled = true;
-  try {
-    const res = await api.submitTwin(student.no, student.name, student.pin, r.problem_id, given, Math.round((Date.now() - box._t0) / 1000));
-    r.twin_ok = !!res.is_correct;
-    box.querySelectorAll('.tw-q button, .tw-q input').forEach((x) => { x.disabled = true; });
-    box.querySelector('.tw-act').outerHTML = twinResult(res, t);
-    box.querySelector('.tw-h').innerHTML = `비슷한 문제 ${r.twin_ok ? '<span class="tw-chip ok">해결 ✓</span>' : '<span class="tw-chip no">해결 못 함</span>'}`;
-    const item = box.closest('.wr-item');
-    item.querySelector('.tw-chip')?.replaceWith(document.createRange().createContextualFragment(twChip(r).trim()));
-    const g = item.closest('.wrong-group');
-    if (g) { const idx = [...g.querySelectorAll('.wr-item')].map((d) => Number(d.dataset.i)); g.querySelector(':scope > summary .pill.good')?.remove(); g.querySelector(':scope > summary').insertAdjacentHTML('beforeend', grpSolved(idx)); }
-    renderWrongSum();
-  } catch (e) { alert(e.message); btn.disabled = false; }
-}
-$('rec-wrong').addEventListener('toggle', (ev) => {
-  const d = ev.target;
-  if (!d.classList?.contains('wr-item') || !d.open) return;
-  const box = d.querySelector('.wr-body');
-  if (box.dataset.done) return;
-  const r = wrongList[Number(d.dataset.i)];
-  box.innerHTML = `<div class="paper-text">${paperBody(r.body)}</div>${imgHtml(r.image_url)}
-    ${r.explanation ? `<div class="exp"><div class="exp-h">해설</div><div class="paper-text exp-body">${expHtml(r.explanation)}</div></div>` : ''}${twinBox(r)}`;
-  box.dataset.done = '1';
-}, true);
-$('rec-wrong').addEventListener('click', (ev) => {
-  const tw = ev.target.closest('.tw');
-  if (tw) {
-    const r = wrongList[Number(tw.closest('.wr-item').dataset.i)];
-    const ch = ev.target.closest('.choice');
-    if (ch && !ch.disabled) { tw.querySelectorAll('.choice').forEach((x) => x.setAttribute('aria-pressed', String(x === ch))); return; }
-    const b2 = ev.target.closest('.tw-start, .tw-view'); if (b2) { twinOpen(tw, r, b2); return; }
-    const sb = ev.target.closest('.tw-submit'); if (sb) { twinSubmit(tw, r, sb); return; }
-    return;
+async function ntShow() {
+  const it = ns.list[ns.i], review = reviewDue(it);
+  $('nt-sub').innerHTML = `<b>${ns.i + 1}</b> / ${ns.list.length} · 기회 1번 · 정답률엔 안 들어가요`;
+  $('nt-main').innerHTML = '<div class="card"><p class="muted">불러오는 중…</p></div>';
+  window.scrollTo(0, 0);
+  let q;
+  if (review) q = { id: it.problem_id, kind: it.kind, body: it.body, choices: it.choices, image_url: it.image_url };
+  else {
+    try {
+      const st = await api.getTwin(student.no, student.name, student.pin, it.problem_id);
+      if (st.status === 'done') { it.twin_ok = st.is_correct; ns.i++; return ns.i < ns.list.length ? ntShow() : ntEnd(); }
+      q = st.twin;
+    } catch (e) { $('nt-main').innerHTML = `<div class="card"><p class="error">${esc(e.message)}</p></div>`; return; }
   }
-  const b = ev.target.closest('.wr-more-btn'); if (!b) return;
-  b.previousElementSibling.classList.remove('hidden'); b.remove();
+  ns.q = q; ns.review = review; ns.t0 = Date.now();
+  $('nt-main').innerHTML = `<div class="card paper nt-paper">
+    <div class="nt-tag">${review ? '<span class="tw-chip due">복습 · 원래 문제</span>' : '<span class="tw-chip new">비슷한 문제</span>'} <span class="muted small">${esc(it.category)} · 원래 ${whereOf(it)}</span></div>
+    <div class="nt-q">${problemHtml(q, '', null)}</div>
+    ${review ? '<p class="muted small">3일 전 비슷한 문제를 틀렸던 원래 문제예요. 해설 없이 다시 풀어 보세요.</p>'
+      : `<details class="nt-hint"><summary>막히면: 원래 문제와 해설 보기</summary>
+        <div class="paper-text nt-orig">${paperBody(it.body)}</div>${imgHtml(it.image_url)}
+        ${it.explanation ? `<div class="exp"><div class="exp-h">원래 문제 해설</div><div class="paper-text exp-body">${expHtml(it.explanation)}</div></div>` : ''}</details>`}
+    <div class="nt-act"><button type="button" class="primary nt-submit">답 내기</button></div></div>`;
+}
+async function ntSubmit(btn) {
+  const it = ns.list[ns.i], q = ns.q, box = $('nt-main');
+  const given = q.kind === 'choice' ? (box.querySelector('.choice[aria-pressed="true"]')?.dataset.val || '') : (box.querySelector('.short-input')?.value || '').trim();
+  if (!given) { alert(q.kind === 'choice' ? '답을 골라 주세요.' : '답을 입력해 주세요.'); return; }
+  if (!confirm('기회는 한 번이에요. 이 답으로 낼까요?')) return;
+  btn.disabled = true;
+  const secs = Math.round((Date.now() - ns.t0) / 1000);
+  let res;
+  try {
+    res = ns.review ? await api.submitReview(student.no, student.name, student.pin, it.problem_id, given, secs)
+      : await api.submitTwin(student.no, student.name, student.pin, it.problem_id, given, secs);
+  } catch (e) { alert(e.message); btn.disabled = false; return; }
+  if (ns.review) { it.review_ok = !!res.is_correct; it.review_given = given; }
+  else { it.twin_ok = !!res.is_correct; it.twin_given = given; if (!res.is_correct) { const d = new Date((kstDay(Date.now()) + RETRY_DAYS) * 864e5); it.review_from = d.toISOString().slice(0, 10); } }
+  ns.done.push({ it, ok: !!res.is_correct, review: ns.review });
+  box.querySelectorAll('.nt-q button, .nt-q input').forEach((x) => { x.disabled = true; });
+  box.querySelector('.nt-hint')?.removeAttribute('open');
+  const last = ns.i + 1 >= ns.list.length;
+  box.querySelector('.nt-act').outerHTML = `<div class="tw-res ${res.is_correct ? 'ok' : 'no'}">${res.is_correct ? '맞혔어요! 해결 ✓'
+      : ns.review ? '아쉬워요. 해설을 천천히 읽고 선생님께 물어봐요.' : `아쉬워요. ${md(it.review_from)}부터 원래 문제로 복습할 수 있어요.`}
+      <div class="small">내 답 ${fmtAnswer(q, given)} / 정답 <b>${fmtAnswer(q, res.answer)}</b></div></div>
+    ${res.explanation ? `<div class="exp"><div class="exp-h">해설</div><div class="paper-text exp-body">${expHtml(res.explanation)}</div></div>` : ''}
+    <div class="nt-act"><button type="button" class="primary nt-next">${last ? '끝 ▶' : '다음 문제 ▶'}</button></div>`;
+}
+function ntEnd() {
+  const ok = ns.done.filter((d) => d.ok).length;
+  $('nt-sub').textContent = '';
+  $('nt-main').innerHTML = `<div class="card nt-end"><h2 style="margin-top:0">${ns.done.length}문제 중 <span class="good">${ok}개 해결 ✓</span></h2>
+    <ul class="nt-end-list">${ns.done.map((d) => `<li><span>${d.review ? '복습 · ' : ''}${esc(d.it.category)} <span class="muted small">${whereOf(d.it)}</span></span>
+      ${d.ok ? '<span class="tw-chip ok">해결 ✓</span>' : `<span class="tw-chip no">${d.review ? '복습 못 함' : `복습 ${md(d.it.review_from)}부터`}</span>`}</li>`).join('')}</ul>
+    <div class="note-btns"><button type="button" class="soft" data-nt-end="all">틀린 문제 모아 보기</button><button type="button" class="primary" data-nt-end="rec">내 기록으로</button></div></div>`;
+}
+// 모아 보기: 유형 탭 + 카드 한 장씩(◀ ▶ · 옆으로 밀기). 해결 안 된 것부터, 최근 것부터
+function openGallery(cat = '', pid = null) {
+  ns = { mode: 'all', cat, i: 0 };
+  show('view-note');
+  $('nt-title').textContent = '틀린 문제 모아 보기';
+  galRender(pid);
+}
+function galList() {
+  return (lastNote || []).filter((it) => !ns.cat || it.category === ns.cat)
+    .sort((a, b) => noteSolved(a) - noteSolved(b) || b.wrong_at.localeCompare(a.wrong_at) || (a.pos ?? 0) - (b.pos ?? 0));
+}
+function galRender(pid = null) {
+  const all = lastNote || [], list = galList();
+  if (pid) ns.i = Math.max(0, list.findIndex((x) => x.problem_id === pid));
+  ns.i = Math.min(ns.i, Math.max(0, list.length - 1));
+  const cats = [...new Set(all.map((it) => it.category))].map((c) => [c, all.filter((it) => it.category === c)])
+    .sort((x, y) => y[1].filter((it) => !noteSolved(it)).length - x[1].filter((it) => !noteSolved(it)).length || x[0].localeCompare(y[0], 'ko'));
+  const tab = (c, xs, label) => `<button type="button" class="nt-tab" aria-pressed="${ns.cat === c}" data-tab="${esc(c)}">${esc(label)} <small>${xs.filter((it) => !noteSolved(it)).length}/${xs.length}</small></button>`;
+  $('nt-sub').innerHTML = `유형 옆 숫자: 아직 해결 안 된 문제 / 틀린 문제`;
+  const it = list[ns.i];
+  $('nt-main').innerHTML = `<div class="nt-tabs">${tab('', all, '전체')}${cats.map(([c, xs]) => tab(c, xs, c)).join('')}</div>
+    ${it ? `<div class="nt-nav"><button type="button" class="soft nt-prev"${ns.i ? '' : ' disabled'}>◀</button><span><b>${ns.i + 1}</b> / ${list.length}</span><button type="button" class="soft nt-nextc"${ns.i + 1 < list.length ? '' : ' disabled'}>▶</button></div>
+    <div class="card paper nt-paper nt-card">
+      <div class="nt-tag"><span class="muted small">${esc(it.category)} · ${whereOf(it)}</span></div>
+      <div class="nt-chips">${noteChips(it)}</div>
+      <div class="nt-q">${problemHtml({ id: it.problem_id, kind: it.kind, body: it.body, choices: it.choices, image_url: it.image_url }, '', it.given)}</div>
+      <p class="nt-ans">내 답 ${fmtAnswer(it, it.given)} / 정답 <b>${fmtAnswer(it, it.answer)}</b></p>
+      ${it.explanation ? `<div class="exp"><div class="exp-h">해설</div><div class="paper-text exp-body">${expHtml(it.explanation)}</div></div>` : ''}
+      ${it.twin_ok != null ? `<div class="tw"><div class="tw-h">비슷한 문제 ${it.twin_ok ? '<span class="tw-chip ok">해결 ✓</span>' : '<span class="tw-chip no">못 맞힘</span>'}</div>
+        <button type="button" class="soft small tw-view">비슷한 문제와 해설 보기</button></div>` : ''}
+      ${twinDue(it) || reviewDue(it) ? `<div class="nt-act"><button type="button" class="primary nt-one">${reviewDue(it) ? '이 문제 복습하기' : '이 문제의 비슷한 문제 풀기'}</button></div>` : ''}
+    </div>` : '<div class="card"><p class="muted">틀린 문제가 없어요.</p></div>'}`;
+  $('nt-main').querySelectorAll('.nt-q button, .nt-q input').forEach((x) => { x.disabled = true; });
+}
+$('nt-main').addEventListener('click', async (ev) => {
+  const t = ev.target;
+  const ch = t.closest('.choice');
+  if (ch && !ch.disabled) { ch.closest('.q-choices').querySelectorAll('.choice').forEach((x) => x.setAttribute('aria-pressed', String(x === ch))); return; }
+  if (t.closest('.nt-cat')) { const c = t.closest('.nt-cat').dataset.cat; if (c) ns.list = ns.list.filter((it) => it.category === c); ntShow(); return; }
+  if (t.closest('.nt-submit')) { ntSubmit(t.closest('.nt-submit')); return; }
+  if (t.closest('.nt-next')) { ns.i++; if (ns.i < ns.list.length) ntShow(); else ntEnd(); return; }
+  const e = t.closest('[data-nt-end]');
+  if (e) { if (e.dataset.ntEnd === 'all') openGallery(); else showRecord(); return; }
+  const tb = t.closest('.nt-tab'); if (tb) { ns.cat = tb.dataset.tab; ns.i = 0; galRender(); return; }
+  if (t.closest('.nt-prev')) { ns.i--; galRender(); return; }
+  if (t.closest('.nt-nextc')) { ns.i++; galRender(); return; }
+  if (t.closest('.nt-one')) { startTwins(null, galList()[ns.i]); return; }
+  const tv = t.closest('.tw-view');
+  if (tv) {
+    const it = galList()[ns.i], box = tv.closest('.tw'); tv.disabled = true;
+    try {
+      const st = await api.getTwin(student.no, student.name, student.pin, it.problem_id);
+      box.insertAdjacentHTML('beforeend', `<div class="nt-q">${problemHtml(st.twin, '', st.given)}</div>
+        <p class="nt-ans">내 답 ${fmtAnswer(st.twin, st.given)} / 정답 <b>${fmtAnswer(st.twin, st.twin.answer)}</b></p>
+        ${st.twin.explanation ? `<div class="exp"><div class="exp-h">해설</div><div class="paper-text exp-body">${expHtml(st.twin.explanation)}</div></div>` : ''}`);
+      box.querySelectorAll('.nt-q button, .nt-q input').forEach((x) => { x.disabled = true; });
+      tv.remove();
+    } catch (err) { alert(err.message); tv.disabled = false; }
+  }
+});
+// 모아 보기 카드: 옆으로 밀어 넘기기
+let swX = null, swY = null;
+$('nt-main').addEventListener('touchstart', (e) => { if (ns?.mode !== 'all' || !e.target.closest('.nt-card')) { swX = null; return; } swX = e.touches[0].clientX; swY = e.touches[0].clientY; }, { passive: true });
+$('nt-main').addEventListener('touchend', (e) => {
+  if (swX == null) return;
+  const dx = e.changedTouches[0].clientX - swX, dy = e.changedTouches[0].clientY - swY; swX = null;
+  if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.7) return;
+  const n = galList().length, i = ns.i + (dx < 0 ? 1 : -1);
+  if (i >= 0 && i < n) { ns.i = i; galRender(); }
 });
 // 풀이 시간: 목표 등급(9등급제) 기준 시간과 비교. 기준 시간 = 그 문제를 처음 푼 학생 모두를
 // '맞힌 학생(빠른 순) → 틀린 학생' 순으로 줄 세웠을 때 그 등급 끝자리 학생의 시간. 끝자리가 틀린 학생이면 '맞히기만 하면 달성'
@@ -1208,6 +1310,14 @@ function renderTypes() {
 }
 // 지금 할 일 (유형별 카드 위): 진단을 할 일로 묶어 한눈에. 기간 · 목표 등급 상자를 따라감
 // 맨 위 요약의 '더 공부할 유형 N개'는 그대로 정답률 기준 미만만 셈(교사 '미도달'과 같은 기준)
+// 개념부터: 비슷한 문제가 남은 유형이면 [비슷한 문제 풀기 ›], 틀린 문제가 있으면 [틀린 문제 보기 ›] (오답노트로)
+function todoNoteBtns(concept) {
+  const cats = new Set(concept.map((x) => x.c));
+  const q = noteQueue().filter((it) => cats.has(it.category));
+  const w = concept.find((x) => (lastNote || []).some((it) => it.category === x.c));
+  return (q.length ? `<button type="button" class="link small todo-wrong" data-goto-twin="${esc(q[0].category)}">비슷한 문제 풀기 ›</button>` : '')
+    + (w ? `<button type="button" class="link small todo-wrong" data-goto-wrong="${esc(w.c)}">틀린 문제 보기 ›</button>` : '');
+}
 function renderTodo(list, P, plabel) {
   const card = $('rec-weak-card');
   if (!list.length) { card.classList.add('hidden'); return; }
@@ -1219,7 +1329,7 @@ function renderTodo(list, P, plabel) {
   const miss = list.filter((x) => x.q === '실수').sort((a, b) => a.acc - b.acc);
   const rows = [
     ['concept', '개념부터', '개념 다시 보고 틀린 문제 해설 보기', concept.map((x) => chipT(x, ` <small>${x.acc}%</small>`)).join('')
-      + (concept.some((x) => x.a && x.a.ok < x.a.n) ? `<button type="button" class="link small todo-wrong" data-goto-wrong="${esc(concept.find((x) => x.a && x.a.ok < x.a.n).c)}">틀린 문제 보기 ›</button>` : '')],
+      + todoNoteBtns(concept)],
     ['speed', '속도 연습', `맞히지만 ${targetGrade}등급보다 느려요 · 시간 재며 다시 풀기`, speed.map((x) => chipT(x, ` <small>${fmtX(x.idx)}</small>`)).join('')],
     ['miss', '실수 줄이기', '빠르지만 자주 틀려요 · 검토 습관', miss.map((x) => chipT(x, ` <small>${x.acc}%</small>`)).join('')],
   ].filter((r, i) => [concept, speed, miss][i].length);
@@ -1234,17 +1344,16 @@ $('rec-weak').addEventListener('click', (ev) => {
     if (row) { row.scrollIntoView({ behavior: 'smooth', block: 'center' }); row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); }
     return;
   }
+  const tw = ev.target.closest('[data-goto-twin]');
+  if (tw) { startTwins(tw.dataset.gotoTwin); return; }
   const w = ev.target.closest('[data-goto-wrong]');
-  if (w) {
-    const g = [...document.querySelectorAll('#rec-wrong .wrong-group')].find((d) => d.dataset.cat === w.dataset.gotoWrong);
-    if (g) { g.open = true; g.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-  }
+  if (w) openGallery(w.dataset.gotoWrong);
 });
 $('rec-time').addEventListener('change', (ev) => {
   if (ev.target.id === 'f-target-grade') { targetGrade = Number(ev.target.value); localStorage.setItem(TARGET_KEY, String(targetGrade)); }
   else if (ev.target.id === 'f-time-period') { timePeriod = ev.target.value; localStorage.setItem(PERIOD_KEY, timePeriod); }
   else return;
-  renderTypes(); renderWrong();
+  renderTypes();
 });
 // 목록 위 알림: 유형별 풀이 속도가 빨라졌으면(가장 최근 문제지 vs 그 전) 내 기록을 안 열어도 보이게. 닫으면 새 변화가 생길 때까지 안 뜸
 const speedSeenKey = () => `math-quiz-speed-seen:${student.no}`;

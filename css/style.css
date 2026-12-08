@@ -47,7 +47,7 @@ p { margin: 0 0 .75em; }
 
 .card {
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-  padding: 20px; margin-bottom: 16px;
+  padding: 14px 20px; margin-bottom: 16px;   /* 위아래 여백만 조금 줄임 (사용자 요청 2026-12) */
 }
 .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .card-head h2, .card-head h3 { margin: 0; }
@@ -432,7 +432,7 @@ body:has(#view-login:not(.hidden)) .topbar { display: none; }
 .set-tries .done-mark { margin: 2px 4px 2px 0; }
 #set-list > li > button { padding: 9px 12px; white-space: nowrap; flex-shrink: 0; }
 @media (max-width: 380px) {
-  #view-sets.card { padding: 18px 14px; }
+  #view-sets.card { padding: 13px 14px; }
   #set-list > li { gap: 8px; }
   #set-list .mode-pill { padding: 2px 6px; }
   #set-list > li > button { padding: 9px 10px; }

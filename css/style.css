@@ -1496,3 +1496,25 @@ b.fast, small.fast { color: #3d7a4f; }
 .note-btns button { white-space: nowrap; font-size: .92rem; padding: 11px 4px; }
 .note-btns .note-n { color: var(--accent); }
 @media (max-width: 360px) { .note-btns button { font-size: .84rem; } }
+/* 교사 학생별: 이름 · 학번 찾기 */
+.stu-q { flex: 1 1 auto; min-width: 0; max-width: 220px; padding: 7px 12px; border-radius: 999px; border: 1px solid #e6dccb; background: #fff; font-size: .9rem; margin: 0; }
+details.acc[hidden] { display: none; }
+/* 목록 위 알림 한 줄 */
+.alerts { margin: 0 0 12px; }
+.alerts > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 999px; padding: 9px 16px; font-size: .9rem; box-shadow: var(--shadow); }
+.alerts > summary::-webkit-details-marker { display: none; }
+.al-dot { width: 8px; height: 8px; border-radius: 50%; background: #b9895a; flex: none; }
+.al-txt { flex: 1 1 auto; min-width: 0; }
+.al-more::after { content: '펼치기 ›'; color: var(--accent); font-size: .82rem; white-space: nowrap; }
+.alerts[open] .al-more::after { content: '접기'; }
+.alerts-body { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.alerts-body .notice { margin: 0; }
+.note-big { font-size: 1.3rem; color: var(--accent); }
+.note-stat { margin-bottom: 10px; flex-wrap: wrap; gap: 2px 10px; }
+.todo-more { display: contents; }
+.todo-more.hidden { display: none; }
+.todo-more-btn { color: var(--text-2); }
+.time-foot-d { margin-top: 8px; }
+.time-foot-d > summary { cursor: pointer; list-style: none; }
+.time-foot-d > summary::-webkit-details-marker { display: none; }
+.al-txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

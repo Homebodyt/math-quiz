@@ -231,7 +231,7 @@ async function renderDash() {
     <div><b>${a.stuList.length}</b><span>응시 학생</span></div>
     <div class="${total && pct(ok, total) < th ? 'k-bad' : ''}"><b>${total ? pct(ok, total) + '%' : '-'}</b><span>정답률</span></div>
     <div class="${a.catList.some((c) => c.acc < th) ? 'k-bad' : ''}"><b>${a.catList.filter((c) => c.acc < th).length}</b><span>기준 미만 유형</span></div>
-    <div class="k-bad-if"><b>${(dashView === 'set' && picks.set !== 'all' ? a.stuList.filter((x) => pct(x.ok, x.n) < th) : a.stuList.filter((x) => x.weak)).length}</b><span>미도달 학생</span></div>`;
+    <div class="k-bad-if"><b>${a.stuList.filter((x) => pct(x.ok, x.n) < th).length}</b><span>미도달 학생</span></div>`;
 
   const lastK = $('kpis').querySelector('.k-bad-if');
   lastK.classList.toggle('k-bad', lastK.querySelector('b').textContent !== '0');
@@ -422,20 +422,20 @@ function slowHtml(c) {
 }
 
 // 학생별: 누르면(또는 위에서 고르면) 유형별 정답률
-let stuSort = 'no';
+let stuSort = 'low', stuQuery = '';   // 기본: 정답률 낮은 학생부터 (사용자와 의논)
 function stuHtml(a, th) {
   const one = picks.stu !== 'all';
   let list = one ? a.stuList.filter((st) => st.no === picks.stu) : a.stuList;
   if (stuSort === 'low') list = [...list].sort((x, y) => pct(x.ok, x.n) - pct(y.ok, y.n));
   if (stuSort === 'weak') list = [...list].sort((x, y) => y.weak - x.weak || pct(x.ok, x.n) - pct(y.ok, y.n));
   const order = new Map(a.catList.map((c, i) => [c.name, i]));
-  return `${one ? '' : `<div class="view-hint stu-head"><span class="muted small">학생을 누르면 <strong>유형별 정답률</strong>이 보여요.</span>
+  return `${one ? '' : `<div class="view-hint stu-head"><input id="stu-q" type="search" class="stu-q" placeholder="이름 · 학번 찾기" value="${esc(stuQuery)}" autocomplete="off">
       <select id="stu-sort" class="mini-select"><option value="no"${stuSort === 'no' ? ' selected' : ''}>학번순</option><option value="low"${stuSort === 'low' ? ' selected' : ''}>정답률 낮은순</option><option value="weak"${stuSort === 'weak' ? ' selected' : ''}>미도달 많은순</option></select></div>`}
   <div class="acc-list">${list.map((st) => {
     const v = pct(st.ok, st.n);
     const cats = [...st.cats].map(([name, c]) => ({ name, ...c, v: pct(c.ok, c.n) })).sort((x, y) => x.v - y.v || order.get(x.name) - order.get(y.name));
     return `
-    <details class="acc" data-stu="${esc(st.no)}"${one ? ' open' : ''}>
+    <details class="acc" data-stu="${esc(st.no)}" data-q="${esc(st.no + ' ' + st.name)}"${one ? ' open' : ''}${!one && !stuMatch(st.no + ' ' + st.name) ? ' hidden' : ''}>
       <summary>
         <div class="acc-1"><span class="acc-name"><b>${esc(st.no)}</b> ${esc(st.name)}</span>${timeTag(st)}<span class="acc-val${v < th ? ' bad' : ''}">${v}%</span></div>
         <div class="acc-2">${mbar(v, th)}<span class="acc-meta">${st.weak ? `<b class="bad">미도달 ${st.weak}개 유형</b>` : '<span class="good">모든 유형 도달</span>'}</span></div>
@@ -449,6 +449,7 @@ function stuHtml(a, th) {
   }).join('')}</div>`;
 }
 
+const stuMatch = (t) => !stuQuery || t.replace(/\s/g, '').includes(stuQuery.replace(/\s/g, ''));
 // 학생 펼치면: 정답률은 기준 이상인데 목표 등급보다 느린 유형 = 연습 필요
 function practiceHtml(st, th) {
   if (!state.tix || !st.tix?.size) return '';
@@ -463,6 +464,12 @@ $('f-pick').addEventListener('change', (e) => { picks[dashView] = e.target.value
 $('btn-refresh').addEventListener('click', async () => { try { await loadAll(); fillFilters(); renderDash(); toast('새로고침했습니다'); } catch (e) { fail(e); } });
 $('dash-seg').addEventListener('click', (e) => { const b = e.target.closest('[data-view]'); if (b) setDashView(b.dataset.view); });
 $('dash-content').addEventListener('change', (e) => { if (e.target.id === 'stu-sort') { stuSort = e.target.value; renderDash(); } });
+// 학생 찾기: 다시 그리지 않고 줄만 숨김(입력 중 글자 칸이 그대로 있게)
+$('dash-content').addEventListener('input', (e) => {
+  if (e.target.id !== 'stu-q') return;
+  stuQuery = e.target.value.trim();
+  $('dash-content').querySelectorAll('details[data-q]').forEach((d) => { d.hidden = !stuMatch(d.dataset.q); });
+});
 $('dash-content').addEventListener('click', async (e) => {
   const sup = e.target.closest('[data-supp]');
   if (sup) { openSetDialog(null, sup.dataset.supp); return; }
@@ -784,6 +791,7 @@ $('form-bulk').addEventListener('submit', async (e) => {
 
 // ---------------- 문제지 ----------------
 
+const SUBJ_SHORT = { '확률과 통계': '확통', '미적분Ⅰ': '미적Ⅰ', '미적분Ⅱ': '미적Ⅱ' };   // 문제지 목록 한 줄에 들어가게
 function renderSets() {
   const takers = new Map();
   for (const r of state.summary) { if (!takers.has(r.set_id)) takers.set(r.set_id, new Set()); takers.get(r.set_id).add(r.student_no); }
@@ -796,7 +804,7 @@ function renderSets() {
     <li class="tset">
       <div class="tset-1"><strong class="tset-title">${s.live_on ? '<span class="live-tag"><span class="live-dot"></span>수업 중</span> ' : ''}${esc(s.title)}</strong>
         <button class="sw ${s.is_open ? 'on' : ''}" data-toggle="${esc(s.id)}" aria-pressed="${!!s.is_open}" title="눌러서 공개/비공개 바꾸기"><span class="sw-knob"></span>${s.is_open ? '공개' : '비공개'}</button></div>
-      <div class="tset-2"><span class="muted small grow">${selS === 'all' ? esc(subj(s)) + ' · ' : ''}${esc(kindOf(s))} · ${s.problem_ids.length}문항 · 응시 ${takers.get(s.id)?.size || 0}명</span>
+      <div class="tset-2"><span class="muted small grow">${selS === 'all' ? esc(SUBJ_SHORT[subj(s)] || subj(s)) + ' · ' : ''}${esc(kindOf(s))} · ${s.problem_ids.length}문항 · ${takers.get(s.id)?.size || 0}명</span>
         <button class="link small${s.live_on ? ' live-link' : ''}" data-live="${esc(s.id)}">${s.live_on ? '수업 화면' : '수업'}</button><button class="link small" data-edit="${esc(s.id)}">수정</button><button class="link small danger" data-del="${esc(s.id)}">삭제</button></div></li>`).join('')
     || `<li class="muted">${state.sets.length ? '조건에 맞는 문제지가 없습니다.' : '문제지가 없습니다.'}</li>`;
 }

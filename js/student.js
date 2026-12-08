@@ -154,7 +154,7 @@ async function showSets() {
       api.getTimeStats(student.no, student.name, student.pin).catch(() => null), loadNote()]);
     setCache = { sets, done, tasks };
     renderSetList();
-    lastTime = times; renderSpeedNote(times); renderNoteNotice();
+    lastTime = times; renderSpeedNote(times); renderNoteNotice(); renderAlerts();
     $('class-note').innerHTML = notes.map((n) => `<p>${esc(n)}</p>`).join('');
     $('class-note').classList.toggle('hidden', !notes.length);
   } catch (e) { $('set-list').innerHTML = ''; fail(e); }
@@ -1006,8 +1006,7 @@ function renderNote() {
   const wait = items.filter((it) => reviewWait(it) && !reviewDue(it)).map((it) => it.review_from).sort();
   $('note-sub').textContent = '';
   $('note-body').innerHTML = `
-    <div class="note-stat"><span>틀린 문제 <b>${items.length}</b>개 중 <b class="good">${solved}</b>개 해결</span><span class="muted small">${pct(solved, items.length)}%</span></div>
-    <div class="note-bar"><div style="width:${pct(solved, items.length)}%"></div></div>
+    <div class="note-stat"><span>${q.length ? `지금 풀 것 <b class="note-big">${q.length}</b>개` : '지금 풀 것 없음'}</span><span class="muted small">틀린 문제 ${items.length}개 중 ${solved}개 해결</span></div>
     <div class="note-btns">
       <button type="button" class="primary note-go" data-note="twin"${q.length ? '' : ' disabled'}>비슷한 문제 풀기${q.length ? ` <b class="note-n">${q.length}</b>` : ''}</button>
       <button type="button" class="soft note-go" data-note="all">틀린 문제 모아 보기</button>
@@ -1034,10 +1033,20 @@ function renderNoteNotice() {
 }
 $('note-note').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-nn]'); if (!b) return;
-  if (b.dataset.nn === 'close') { localStorage.setItem(noteSeenKey(), $('note-note').dataset.sig || ''); $('note-note').classList.add('hidden'); return; }
+  if (b.dataset.nn === 'close') { localStorage.setItem(noteSeenKey(), $('note-note').dataset.sig || ''); $('note-note').classList.add('hidden'); renderAlerts(); return; }
   startTwins();
 });
 
+// 목록 위 알림(오답노트 · 풀이 속도)은 한 줄로 접어 둠, 누르면 펼침 (사용자와 의논: 상자가 쌓여 문제지가 밀려남)
+function renderAlerts() {
+  const nn = !$('note-note').classList.contains('hidden'), sp = !$('speed-note').classList.contains('hidden');
+  const parts = [];
+  if (nn) parts.push(`오답노트 <b>${noteQueue().length}</b>개`);
+  if (sp) parts.push('풀이 속도 <b class="good">빨라짐</b>');
+  $('alerts').classList.toggle('hidden', !parts.length);
+  if (!parts.length) $('alerts').open = false;
+  $('alerts-sum').innerHTML = `<span class="al-dot"></span><span class="al-txt">${parts.join(' · ')}</span><span class="al-more"></span>`;
+}
 // 오답노트 화면 (view-note): 비슷한 문제 풀기(mode 'twin') · 모아 보기(mode 'all')
 let ns = null;
 $('nt-back').addEventListener('click', () => showRecord());
@@ -1274,8 +1283,8 @@ function renderTypes() {
       ${x.t?.prev != null ? trendHtml(x.t.prev, x.t.now, tlabel) : ''}
     </div>`).join('')}
   </div>` : `<p class="muted small">${P === 'all' ? '아직 푼 문제지가 없어요.' : `${plabel} 동안 푼 문제지가 없어요.`}</p>`;
-  const legend = `<p class="muted small time-foot">막대: 정답률(점선 ${th}%) · <b>×1.4</b>: ${g}등급 학생보다 1.4배 걸림(맞힌 문제, ×1.0 = 목표).<br>
-    연습 필요 → 시간 재며 다시 풀기 · 실수 주의 → 검토 습관 · 개념 부족 → 개념부터 · 변화: ${P === 'all' ? '가장 최근 문제지 vs 그 전' : `${plabel} vs 그 전`}</p>`;
+  const legend = `<details class="time-foot-d"><summary class="muted small">ⓘ 보는 법</summary><p class="muted small time-foot">막대: 정답률(점선 ${th}%) · <b>×1.4</b>: ${g}등급 학생보다 1.4배 걸림(맞힌 문제, ×1.0 = 목표).<br>
+    연습 필요 → 시간 재며 다시 풀기 · 실수 주의 → 검토 습관 · 개념 부족 → 개념부터 · 변화: ${P === 'all' ? '가장 최근 문제지 vs 그 전' : `${plabel} vs 그 전`}</p></details>`;
   // 문제지별 풀이 시간 (접어 둠)
   let detail = '';
   if (m && rows.length) {
@@ -1328,7 +1337,8 @@ function renderTodo(list, P, plabel) {
   const speed = list.filter((x) => x.q === '연습').sort((a, b) => b.idx - a.idx);
   const miss = list.filter((x) => x.q === '실수').sort((a, b) => a.acc - b.acc);
   const rows = [
-    ['concept', '개념부터', '개념 다시 보고 틀린 문제 해설 보기', concept.map((x) => chipT(x, ` <small>${x.acc}%</small>`)).join('')
+    ['concept', '개념부터', '개념 다시 보고 틀린 문제 해설 보기', concept.slice(0, 3).map((x) => chipT(x, ` <small>${x.acc}%</small>`)).join('')
+      + (concept.length > 3 ? `<span class="todo-more hidden">${concept.slice(3).map((x) => chipT(x, ` <small>${x.acc}%</small>`)).join('')}</span><button type="button" class="todo-chip todo-more-btn">외 ${concept.length - 3}개</button>` : '')
       + todoNoteBtns(concept)],
     ['speed', '속도 연습', `맞히지만 ${targetGrade}등급보다 느려요 · 시간 재며 다시 풀기`, speed.map((x) => chipT(x, ` <small>${fmtX(x.idx)}</small>`)).join('')],
     ['miss', '실수 줄이기', '빠르지만 자주 틀려요 · 검토 습관', miss.map((x) => chipT(x, ` <small>${x.acc}%</small>`)).join('')],
@@ -1338,6 +1348,8 @@ function renderTodo(list, P, plabel) {
     : `<p class="todo-done"><b>지금은 따로 할 일이 없어요.</b> <span class="muted small">정답률 ${DEFAULT_THRESHOLD}% 이상${lastTime ? ` · ${targetGrade}등급 시간 안` : ''}</span></p>`;
 }
 $('rec-weak').addEventListener('click', (ev) => {
+  const mb = ev.target.closest('.todo-more-btn');
+  if (mb) { mb.previousElementSibling.classList.remove('hidden'); mb.remove(); return; }
   const t = ev.target.closest('[data-goto-type]');
   if (t) {
     const row = [...document.querySelectorAll('#rec-time .tg-row')].find((r) => r.dataset.type === t.dataset.gotoType);
@@ -1374,7 +1386,7 @@ function renderSpeedNote(rows) {
 $('speed-note').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-sp]'); if (!b) return;
   localStorage.setItem(speedSeenKey(), $('speed-note').dataset.sig || '');
-  $('speed-note').classList.add('hidden');
+  $('speed-note').classList.add('hidden'); renderAlerts();
   if (b.dataset.sp === 'open') { timePeriod = 'all'; localStorage.setItem(PERIOD_KEY, 'all'); showRecord().then(() => $('rec-time-card').scrollIntoView({ behavior: 'smooth' })); }
 });
 // 해설 '이해했어요 / 모르겠어요': 누른 것을 다시 누르면 표시 지움. 선생님 대시보드 문항별로 모임

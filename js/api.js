@@ -331,7 +331,8 @@ const demoApi = {
     for (const a of latest.values()) {
       for (const r of db.responses.filter((x) => x.attempt_id === a.id && prob.has(x.problem_id))) {
         const p = prob.get(r.problem_id);
-        const base = { set_title: setTitle.get(a.set_id), created_at: a.created_at, category: p.category, is_correct: r.is_correct, kind: p.kind, difficulty: p.difficulty || 2 };
+        const pos = (db.sets.find((x) => x.id === a.set_id)?.problem_ids || []).indexOf(r.problem_id);
+        const base = { set_title: setTitle.get(a.set_id), created_at: a.created_at, category: p.category, is_correct: r.is_correct, kind: p.kind, difficulty: p.difficulty || 2, label: p.label || null, pos: pos < 0 ? null : pos };
         items.push(r.is_correct ? base : { ...base, body: p.body, choices: p.choices, image_url: p.image_url || null, given: r.given, answer: p.answer, explanation: p.explanation });
       }
     }

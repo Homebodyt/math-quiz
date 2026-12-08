@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=23';
+import { api, isDemo, demoByUrl } from './api.js?v=24';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=1';
@@ -335,8 +335,15 @@ function setDetailHtml(a, th) {
     <div class="sec-title">문항별 정답률</div>
     <div class="acc-list">${items.map((it) => itemHtml(it, th)).join('')}</div>`;
 }
+// 틀린 학생을 쓴 답별로 묶음 (사용자와 의논: 학생이 많아도 줄 수 = 오답 종류 수, 오개념 설명에 바로 씀). 많은 답부터
+function ansGroups(it) {
+  const g = new Map();
+  for (const w of it.who) { const k = answerText(it.p, w.given) || ''; if (!g.has(k)) g.set(k, []); g.get(k).push(w); }
+  return `<div class="ans-groups">${[...g.entries()].sort((x, y) => y[1].length - x[1].length || x[0].localeCompare(y[0], 'ko', { numeric: true })).map(([a, ws]) => `
+    <div class="ans-g"><div class="ans-g-h"><b class="ans-g-a">${a ? esc(a) : '빈칸'}</b>${a ? ' 쓴 학생' : ''} <span class="ans-g-n">${ws.length}명</span></div>
+      <div class="ans-g-names">${[...ws].sort(byNo).map((w) => `<button class="who-chip" data-goto-stu="${esc(w.no)}">${esc(w.name || w.no)}</button>`).join('')}</div></div>`).join('')}</div>`;
+}
 function itemHtml(it, th) {
-  const tops = [...it.wrong].sort((x, y) => y[1] - x[1]).slice(0, 3);
   return `
     <details class="acc">
       <summary>
@@ -350,9 +357,8 @@ function itemHtml(it, th) {
         ${it.secN ? `<p class="small item-time">풀이 시간: 전체 평균 <b>${avgT(it)}</b>${it.okTimes.length >= 3
           ? `<br>맞힌 학생 ${it.okTimes.length}명: 평균 <b>${fmtSec(it.okTimes.reduce((t, v) => t + v, 0) / it.okTimes.length)}</b> · 상위 4% <b>${fmtSec(topPct(it.okTimes))}</b>`
           : it.okTimes.length ? ` <span class="muted">(맞힌 학생 ${it.okTimes.length}명 · 3명부터 상위 4% 계산)</span>` : ''}</p>` : ''}
-        <p class="small">많이 쓴 오답: ${tops.length ? tops.map(([g, n]) => `${esc(answerText(it.p, g) || '(빈칸)')} <span class="muted">${n}명</span>`).join(' · ') : '<span class="muted">없음</span>'}</p>
-        ${it.who.length ? `${subH('low', '틀린 학생', it.who.length)}
-        ${whoList([...it.who].sort(byNo).map((w) => ({ st: w, extra: `<span class="who-v ans">${esc(answerText(it.p, w.given) || '빈칸')}</span>` })), 'low')}
+        ${it.who.length ? `${subH('low', '틀린 학생', it.who.length, '쓴 답별로')}
+        ${ansGroups(it)}
         <div class="acc-actions"><button class="small-btn" data-copy="${esc(it.who.map((w) => `${w.no} ${w.name}`).join('\n'))}">틀린 학생 명단 복사</button></div>` : '<p class="muted small">모든 학생이 맞혔어요.</p>'}
         <div class="acc-actions"><button class="small-btn" data-works="${esc(it.id)}">펜 풀이 보기</button></div><div class="wk-grid lv-grid"></div>
         ${it.fb ? `<p class="small fb-sum">해설 보고: 이해했어요 <b class="good">${it.fb.yes}명</b> · 모르겠어요 <b class="bad">${it.fb.no.length}명</b></p>
@@ -474,7 +480,17 @@ async function openStudent(no) {
     t.n++; if (r.is_correct) t.ok++;
     atts.set(r.attempt_id, t);
   }
-  const wrong = rows.filter((r) => !r.is_correct && pmap.has(r.problem_id));
+  // 틀린 문제: 유형별로 접어 둠, 펼치면 한 줄씩(문제지 · 번호 · 학생 답 / 정답), 줄을 누르면 문제 (사용자와 의논)
+  const wrong = rows.filter((r) => !r.is_correct && pmap.has(r.problem_id)).sort((x, y) => y.created_at.localeCompare(x.created_at));
+  const setById = new Map(state.sets.map((x) => [x.id, x]));
+  const wg = new Map();
+  for (const r of wrong) { const c = pmap.get(r.problem_id).category; if (!wg.has(c)) wg.set(c, []); wg.get(c).push(r); }
+  const wline = (r) => { const p = pmap.get(r.problem_id), st = setById.get(r.set_id);
+    return `<details class="wr-item"><summary><span class="wr-where">${esc(smap.get(r.set_id) || '(삭제된 문제지)')} · <b>${esc(st ? probLabel(st, r.problem_id) : (p.label || '?'))}번</b></span>
+      <span class="wr-ans">학생 답 ${esc(answerText(p, r.given) || '빈칸')} / 정답 <b>${esc(answerText(p, p.answer))}</b></span></summary>
+      <div class="wr-body"><p class="item-body">${esc(p.body)}</p></div></details>`; };
+  const attList = [...atts.values()].sort((x, y) => y.at.localeCompare(x.at));
+  const attLine = (t) => `<li><span class="grow">${esc(t.set)}</span><span class="muted small">${fmtDate(t.at)}</span><strong>${t.ok}/${t.n}</strong></li>`;
   const cats = [...s.cats].map(([name, c]) => ({ name, acc: pct(c.ok, c.n), ...c })).sort((x, y) => x.acc - y.acc);
   $('student-detail').innerHTML = `
     <h2>${esc(s.name)} <span class="muted small">${esc(s.no)}</span></h2>
@@ -484,17 +500,28 @@ async function openStudent(no) {
     </div>
     <h3>유형별</h3>
     <div class="bars">${cats.map((c) => `
-      <div class="bar-row"><div class="name">${esc(c.name)}</div>
+      <div class="bar-row${wg.has(c.name) ? ' has-wrong' : ''}" data-open-wrong="${esc(c.name)}"><div class="name">${esc(c.name)}</div>
         <div class="bar-track"><div class="bar-fill" style="width:${c.acc}%"></div><div class="bar-thresh" style="left:${th}%"></div></div>
         <div class="val"><span class="pct">${c.acc}%</span> <span class="muted small">(${c.ok}/${c.n})</span> ${c.acc < th ? '<span class="flag">⚠</span>' : ''}</div></div>`).join('')}</div>
-    <h3 style="margin-top:16px">응시 기록</h3>
-    <ul class="list">${[...atts.values()].sort((x, y) => x.at.localeCompare(y.at)).map((t) => `<li><span class="grow">${esc(t.set)}</span><span class="muted small">${fmtDate(t.at)}</span><strong>${t.ok}/${t.n}</strong></li>`).join('')}</ul>
+    <p class="muted small" style="margin:4px 0 0">유형을 누르면 그 유형의 틀린 문제가 펼쳐져요.</p>
     <h3 style="margin-top:16px">틀린 문제 (${wrong.length})</h3>
-    <ul class="list">${wrong.map((r) => { const p = pmap.get(r.problem_id); return `<li><div class="grow"><span class="pill">${esc(p.category)}</span> ${esc(short(p.body, 60))}
-      <div class="small muted">학생 답: ${esc(answerText(p, r.given))} · 정답: ${esc(answerText(p, p.answer))}</div></div></li>`; }).join('') || '<li class="muted">없음</li>'}</ul>`;
+    ${wrong.length ? [...wg.entries()].sort((x, y) => y[1].length - x[1].length).map(([c, list]) => `
+      <details class="wrong-group" data-cat="${esc(c)}"><summary>${esc(c)} <span class="pill bad">✗ ${list.length}문항</span></summary>
+        <div class="wr-list">${list.map(wline).join('')}</div></details>`).join('') : '<p class="muted">없음</p>'}
+    <h3 style="margin-top:16px">응시 기록 <span class="muted small">최근 것부터</span></h3>
+    <ul class="list">${attList.slice(0, 5).map(attLine).join('')}</ul>
+    ${attList.length > 5 ? `<ul class="list hidden att-more">${attList.slice(5).map(attLine).join('')}</ul><button type="button" class="link small att-more-btn">더 보기 (${attList.length - 5}회 더)</button>` : ''}`;
   $('dlg-student').showModal();
 }
 $('student-detail').addEventListener('click', async (e) => {
+  const mb = e.target.closest('.att-more-btn');
+  if (mb) { mb.previousElementSibling.classList.remove('hidden'); mb.remove(); return; }
+  const ow = e.target.closest('[data-open-wrong]');
+  if (ow) {
+    const g = [...$('student-detail').querySelectorAll('.wrong-group')].find((d) => d.dataset.cat === ow.dataset.openWrong);
+    if (g) { g.open = true; g.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    return;
+  }
   const b = e.target.closest('[data-reset-pin]');
   if (!b) return;
   if (!confirm(`${b.dataset.name}(${b.dataset.resetPin}) 학생의 비밀번호를 초기화할까요?\n학생이 다음에 로그인할 때 새 비밀번호를 정합니다. 풀이 기록은 그대로 남습니다.`)) return;

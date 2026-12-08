@@ -1400,3 +1400,26 @@ b.fast, small.fast { color: #3d7a4f; }
 .tg-row.flash { animation: tgflash 1.4s ease-out; }
 @keyframes tgflash { 0% { background: #f6ead3; } 100% { background: transparent; } }
 #brand-home { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* 틀린 문제: 한 줄씩, 누르면 문제 · 해설 (학생 내 기록 · 교사 학생 창) */
+.wr-hint { margin: 0 0 8px; }
+.wr-list, .wr-more { display: flex; flex-direction: column; }
+.wr-item { border-top: 1px dashed #e6dccb; }
+.wr-item > summary { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; padding: 8px 2px 8px 18px; font-size: .88rem; position: relative; }
+.wr-item > summary::-webkit-details-marker { display: none; }
+.wr-item > summary::before { content: '›'; color: var(--text-2); position: absolute; left: 4px; top: 7px; transition: transform .15s; }
+.wr-item[open] > summary::before { transform: rotate(90deg); }
+.wr-where { flex: 1 1 auto; min-width: 0; }
+.wr-ans { color: var(--text-2); white-space: nowrap; margin-left: auto; }
+.wr-ans b { color: var(--text); }
+.wr-body { padding: 2px 4px 12px; }
+.wr-body .exp { margin-top: 8px; }
+.wr-more-btn, .att-more-btn { padding: 6px 2px; }
+.bar-row.has-wrong { cursor: pointer; }
+/* 교사 문항: 틀린 학생을 쓴 답별로 */
+.ans-groups { display: flex; flex-direction: column; gap: 8px; margin: 6px 0; }
+.ans-g { border-left: 3px solid #c46a55; padding: 2px 0 2px 10px; }
+.ans-g-h { font-size: .88rem; }
+.ans-g-a { font-size: 1rem; }
+.ans-g-n { color: #a43d2f; font-weight: 700; margin-left: 4px; }
+.ans-g-names { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.who-chip { font-family: inherit; width: auto; margin: 0; border: 1px solid #e6dccb; background: #fbf7f0; color: var(--text); border-radius: 999px; padding: 3px 10px; font-size: .82rem; }

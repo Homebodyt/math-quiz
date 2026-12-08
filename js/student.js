@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=23';
+import { api, isDemo, demoByUrl } from './api.js?v=24';
 import { problemHtml, bodyHtml, mathText } from './paper.js?v=8';
 import { Pad, drawWorkThumb, workIsEmpty } from './pad.js?v=1';
 import { resizeImage } from './image.js?v=2';
@@ -967,20 +967,46 @@ function renderRecord() {
     </div>
     ${hard.length ? `<p class="rec-hard"><span class="diff-pill pill">★${hardFrom}${hardFrom < 5 ? '~5' : ''}</span> 고난도 <b>${hardOk} / ${hard.length}</b> 맞음 <span class="muted">(정답률에서 제외)</span></p>` : ''}`;
 
-  const groups = allCats.filter((c) => c.wrong.length);
-  $('rec-wrong').innerHTML = groups.length ? groups.map((c, gi) => `
-    <details class="wrong-group" data-cat="${esc(c.name)}" ${gi === 0 ? 'open' : ''}>
-      <summary>${esc(c.name)} <span class="pill bad">✗ ${c.wrong.length}문항</span></summary>
-      ${c.wrong.map((r) => `
-        <div class="result-item">
-          <div class="muted small">${esc(r.set_title)}</div>
-          <div class="paper-text" style="margin-top:4px">${paperBody(r.body)}</div>
-          ${imgHtml(r.image_url)}
-          <div class="ans">내 답: ${fmtAnswer(r, r.given)} &nbsp;·&nbsp; 정답: <strong>${fmtAnswer(r, r.answer)}</strong></div>
-          ${r.explanation ? `<div class="exp"><div class="exp-h">해설</div><div class="paper-text exp-body">${expHtml(r.explanation)}</div></div>` : ''}
-        </div>`).join('')}
-    </details>`).join('') : '<p class="muted">틀린 문제가 없습니다.</p>';
+  renderWrong();
 }
+// 틀린 문제 다시 보기 (사용자와 의논: 많아져도 보기 쉽게) — 유형별로 접어 둠, 펼치면 한 줄씩(문제지 · 번호 · 내 답 / 정답),
+// 줄을 누르면 그 문제와 해설. 최근 것부터 5개, 나머지는 [더 보기]. 유형별 카드의 기간 상자를 따라감
+// 문제지마다 가장 최근 응시 기준이라 다시 풀어 맞힌 문제는 빠짐
+const WRONG_SHOW = 5;
+let wrongList = [];
+function renderWrong(openCat = null) {
+  const items = lastRec?.items || [];
+  const days = PERIODS[timePeriod]?.[1] || 0, from = days ? new Date(Date.now() - days * 864e5).toISOString() : '';
+  wrongList = items.filter((it) => !it.is_correct && it.body != null && (!from || it.created_at >= from))
+    .sort((x, y) => y.created_at.localeCompare(x.created_at) || (x.pos ?? 0) - (y.pos ?? 0));
+  $('rec-wrong-sub').textContent = days ? PERIODS[timePeriod][0] : '';
+  const cats = new Map();
+  wrongList.forEach((r, i) => { if (!cats.has(r.category)) cats.set(r.category, []); cats.get(r.category).push(i); });
+  const groups = [...cats.entries()].sort((x, y) => y[1].length - x[1].length || x[0].localeCompare(y[0], 'ko'));
+  const line = (i) => { const r = wrongList[i];
+    return `<details class="wr-item" data-i="${i}"><summary><span class="wr-where">${esc(r.set_title || '')}${r.label || r.pos != null ? ` · <b>${esc(r.label || String(r.pos + 1))}번</b>` : ''}</span>
+      <span class="wr-ans">내 답 ${fmtAnswer(r, r.given)} / 정답 <b>${fmtAnswer(r, r.answer)}</b></span></summary><div class="wr-body"></div></details>`; };
+  $('rec-wrong').innerHTML = groups.length ? groups.map(([c, idx]) => `
+    <details class="wrong-group" data-cat="${esc(c)}"${c === openCat ? ' open' : ''}>
+      <summary>${esc(c)} <span class="pill bad">✗ ${idx.length}문항</span></summary>
+      <div class="wr-list">${idx.slice(0, WRONG_SHOW).map(line).join('')}</div>
+      ${idx.length > WRONG_SHOW ? `<div class="wr-more hidden">${idx.slice(WRONG_SHOW).map(line).join('')}</div><button type="button" class="link small wr-more-btn">더 보기 (${idx.length - WRONG_SHOW}문항 더)</button>` : ''}
+    </details>`).join('') : `<p class="muted">${days ? `${PERIODS[timePeriod][0]} 동안 ` : ''}틀린 문제가 없습니다.</p>`;
+}
+$('rec-wrong').addEventListener('toggle', (ev) => {
+  const d = ev.target;
+  if (!d.classList?.contains('wr-item') || !d.open) return;
+  const box = d.querySelector('.wr-body');
+  if (box.dataset.done) return;
+  const r = wrongList[Number(d.dataset.i)];
+  box.innerHTML = `<div class="paper-text">${paperBody(r.body)}</div>${imgHtml(r.image_url)}
+    ${r.explanation ? `<div class="exp"><div class="exp-h">해설</div><div class="paper-text exp-body">${expHtml(r.explanation)}</div></div>` : ''}`;
+  box.dataset.done = '1';
+}, true);
+$('rec-wrong').addEventListener('click', (ev) => {
+  const b = ev.target.closest('.wr-more-btn'); if (!b) return;
+  b.previousElementSibling.classList.remove('hidden'); b.remove();
+});
 // 풀이 시간: 목표 등급(9등급제) 기준 시간과 비교. 기준 시간 = 그 문제를 처음 푼 학생 모두를
 // '맞힌 학생(빠른 순) → 틀린 학생' 순으로 줄 세웠을 때 그 등급 끝자리 학생의 시간. 끝자리가 틀린 학생이면 '맞히기만 하면 달성'
 const TARGET_KEY = 'math-quiz-target-grade', PERIOD_KEY = 'math-quiz-time-period';
@@ -1147,7 +1173,7 @@ $('rec-time').addEventListener('change', (ev) => {
   if (ev.target.id === 'f-target-grade') { targetGrade = Number(ev.target.value); localStorage.setItem(TARGET_KEY, String(targetGrade)); }
   else if (ev.target.id === 'f-time-period') { timePeriod = ev.target.value; localStorage.setItem(PERIOD_KEY, timePeriod); }
   else return;
-  renderTypes();
+  renderTypes(); renderWrong();
 });
 // 목록 위 알림: 유형별 풀이 속도가 빨라졌으면(가장 최근 문제지 vs 그 전) 내 기록을 안 열어도 보이게. 닫으면 새 변화가 생길 때까지 안 뜸
 const speedSeenKey = () => `math-quiz-speed-seen:${student.no}`;

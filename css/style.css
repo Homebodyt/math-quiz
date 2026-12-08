@@ -1569,3 +1569,11 @@ details.acc[hidden] { display: none; }
 #view-login label.remember .muted { font-size: .78rem; }
 .rec-basis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 340px) { .rec-basis { font-size: .78rem; } }
+/* 시간 변화: 빨라짐(반짝이 · 초록) / 느려짐(오르막 선 · 베이지) */
+.trend-pill { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; padding: 1px 9px 1px 7px; border-radius: 999px; font-weight: 700; font-size: .76rem; white-space: nowrap; vertical-align: 1px; }
+.trend-pill svg { width: 12px; height: 12px; flex: none; }
+.trend-pill.up { background: #e3efe6; color: #2f6b42; }
+.trend-pill.down { background: #f3ebdf; color: #7a5a3a; }
+.trend-ic { display: inline-flex; vertical-align: -1px; }
+.trend-ic svg { width: 11px; height: 11px; }
+.trend-ic.up { color: #2f6b42; } .trend-ic.down { color: #7a5a3a; }

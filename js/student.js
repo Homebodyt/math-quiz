@@ -1251,9 +1251,14 @@ function timeModel(rows, grade, period = 'all') {
   }).sort((a, b) => (a.q ? QUAD_ORDER.indexOf(a.q) : 9) - (b.q ? QUAD_ORDER.indexOf(b.q) : 9) || (b.idx ?? 0) - (a.idx ?? 0));
   return { enough, tgt, ratioOf, idxRows, all, prevAll, reach: idxRows.filter((r) => !isSlow(ratioOf(r))).length, types, cur };
 }
+// 시간 변화 표시 (사용자와 의논: ▼▲ 화살표는 헷갈림 → 빨라지면 반짝이 + 초록 알약, 느려지면 오르막 선 + 베이지 알약으로 응원)
+const ICON_SPARK = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1.5c.7 5.4 2.9 8.4 9.5 10.5-6.6 2.1-8.8 5.1-9.5 10.5-.7-5.4-2.9-8.4-9.5-10.5 6.6-2.1 8.8-5.1 9.5-10.5z"/></svg>';
+const ICON_CLIMB = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>';
+const TREND_UP = `<span class="trend-pill up">${ICON_SPARK}빨라졌어요!</span>`;
+const TREND_DOWN = `<span class="trend-pill down">${ICON_CLIMB}다음엔 더 빠르게!</span>`;
 const trendHtml = (prev, now, label) => {
   const d = now - prev;
-  return `<span class="tg-trend">${label} ${fmtX(prev)} → ${fmtX(now)} ${Math.abs(d) < 0.05 ? '<span class="muted">그대로</span>' : d < 0 ? '<b class="fast">▼ 빨라짐</b>' : '<b class="slow">▲ 느려짐</b>'}</span>`;
+  return `<span class="tg-trend">${label} ${fmtX(prev)} → ${fmtX(now)} ${Math.abs(d) < 0.05 ? '<span class="muted">그대로</span>' : d < 0 ? TREND_UP : TREND_DOWN}</span>`;
 };
 // 내 기록 '유형별' 카드 (사용자 요청: 정답률 · 풀이 시간을 한 카드로)
 // 정답률 = 문제지마다 가장 최근 응시(★ 고난도 빼기, '더 공부할 유형'과 같음), 시간 = 처음 푼 기록의 목표 등급 지수
@@ -1278,7 +1283,7 @@ function renderTypes() {
     <div class="kpi-strip rec-kpis time-kpis">
       <div><span>내 시간 (1문제)</span><b>${fmtSec(Math.round(idxOf(m.idxRows.map((r) => r.my_sec))))}</b><small>맞힌 ${m.idxRows.length}문항 평균</small></div>
       <div><span>목표 달성</span><b>${m.reach} / ${m.idxRows.length}</b><small>${g}등급 시간 안</small></div>
-      <div><span>목표보다</span><b class="${allCls}">${fmtX(m.all)}</b><small>${m.prevAll != null ? `${speedWord(m.all)} · 그 전 ${fmtX(m.prevAll)}${m.all < m.prevAll - 0.05 ? ' <span class="fast">▼</span>' : m.all > m.prevAll + 0.05 ? ' <span class="slow">▲</span>' : ''}` : speedWord(m.all)}</small></div>
+      <div><span>목표보다</span><b class="${allCls}">${fmtX(m.all)}</b><small>${m.prevAll != null ? `${speedWord(m.all)} · 그 전 ${fmtX(m.prevAll)}${m.all < m.prevAll - 0.05 ? ` <span class="trend-ic up" title="빨라졌어요">${ICON_SPARK}</span>` : m.all > m.prevAll + 0.05 ? ` <span class="trend-ic down" title="다음엔 더 빠르게">${ICON_CLIMB}</span>` : ''}` : speedWord(m.all)}</small></div>
     </div>` : `<p class="muted small">${P === 'all' ? '' : `${plabel} 동안 `}시간을 비교할 문제가 아직 없어요. (내가 맞히고, 그 문제를 푼 학생이 ${TIME_MIN_TAKERS}명 이상일 때 비교해요)</p>`;
   // 유형 목록: 정답률이 있는 유형 + 시간만 있는 유형(★ 고난도만 푼 경우 등)
   const names = [...new Set([...accMap.keys(), ...tMap.keys()])];

@@ -27,6 +27,21 @@ const PROBLEMS = [
   ['중복조합', 'short', 'x + y + z = 5를 만족시키는 음이 아닌 정수 x, y, z의 순서쌍의 개수를 구하시오.', null, '21', '핵심: 중복조합 ₃H₅\n₇C₂ = 21\n답: 21'],
   ['중복조합', 'choice', '서로 다른 종류의 사탕 3가지 중에서 중복을 허락하여 4개를 고르는 경우의 수는?', ['10', '12', '15', '18', '20'], '3', '핵심: 중복조합 ₃H₄\n₆C₂ = 15\n답: ③ 15'],
 ];
+// 쌍둥이 문제(오답노트 '비슷한 문제'): 원래 문제 번호(0부터) → [형식, 문제, 보기, 정답, 해설]
+const TWINS = {
+  3: ['short', 'f(x) = x³ − 3x + 4 를 x − 2 로 나눈 나머지를 구하시오.', null, '6', '핵심: 나머지정리 — f(2)\nf(2) = 8 − 6 + 4 = 6\n답: 6'],
+  4: ['short', 'x³ + ax + 6 이 x + 2 로 나누어떨어질 때, 상수 a 의 값을 구하시오.', null, '-1', '핵심: 인수정리 — f(−2) = 0\n−8 − 2a + 6 = 0\n답: −1'],
+  5: ['choice', 'f(x) = x² + 2x + k 를 x − 1 로 나눈 나머지가 7 일 때, 상수 k 의 값은?', ['2', '3', '4', '5', '6'], '3', '핵심: 나머지정리 — f(1) = 7\n1 + 2 + k = 7 → k = 4\n답: ③ 4'],
+  15: ['short', '이차함수 y = x² − 6x + 11 의 최솟값을 구하시오.', null, '2', '핵심: 완전제곱식으로 바꾸기\ny = (x − 3)² + 2\n답: 2'],
+  16: ['short', '이차함수 y = −(x + 2)² + 7 의 그래프의 꼭짓점의 y좌표를 구하시오.', null, '7', '핵심: y = a(x − p)² + q 의 꼭짓점은 (p, q)\n꼭짓점 (−2, 7)\n답: 7'],
+  17: ['choice', '이차함수 y = x² + 4x + k 의 그래프가 x축에 접할 때, 상수 k 의 값은?', ['1', '2', '3', '4', '5'], '4', '핵심: x축에 접함 → 판별식 = 0\nD/4 = 4 − k = 0\n답: ④ 4'],
+  18: ['short', '숫자 1, 2 중에서 중복을 허락하여 5개를 택해 일렬로 나열하는 경우의 수를 구하시오.', null, '32', '핵심: 중복순열 ₂Π₅\n2⁵ = 32\n답: 32'],
+  19: ['choice', '집합 X = {1, 2}에서 집합 Y = {a, b, c}로의 함수의 개수는?', ['6', '8', '9', '12', '27'], '3', '핵심: 정의역 원소마다 공역에서 하나씩\n3² = 9\n답: ③ 9'],
+  20: ['short', '5개의 문자 b, b, c, c, d를 모두 일렬로 나열하는 경우의 수를 구하시오.', null, '30', '핵심: 같은 것이 있는 순열\n5! ÷ (2! × 2!) = 30\n답: 30'],
+  21: ['choice', '6개의 숫자 1, 1, 2, 2, 3, 3을 모두 일렬로 나열하는 경우의 수는?', ['30', '45', '60', '90', '120'], '4', '핵심: 같은 것이 있는 순열\n6! ÷ (2! × 2! × 2!) = 90\n답: ④ 90'],
+  22: ['short', 'x + y + z = 4를 만족시키는 음이 아닌 정수 x, y, z의 순서쌍의 개수를 구하시오.', null, '15', '핵심: 중복조합 ₃H₄\n₆C₂ = 15\n답: 15'],
+  23: ['choice', '서로 다른 종류의 과일 4가지 중에서 중복을 허락하여 3개를 고르는 경우의 수는?', ['10', '15', '20', '24', '35'], '3', '핵심: 중복조합 ₄H₃\n₆C₃ = 20\n답: ③ 20'],
+};
 
 const NAMES = ['김민준', '이서연', '박도윤', '최하은', '정시우', '강지유', '조하준', '윤서윤', '장은우', '임지아',
   '한건우', '오수아', '서현우', '신채원', '권지호', '황다은', '안유준', '송예린', '류준서', '전소율',
@@ -52,6 +67,10 @@ export function makeDemoData() {
     id: `demo-p${i + 1}`, category, kind, body, choices, answer, explanation, difficulty: (i % 5) + 1,
     created_at: new Date(t0 + i * 1000).toISOString(),
   }));
+  for (const [k, [kind, body, choices, answer, explanation]] of Object.entries(TWINS)) {
+    const o = problems[Number(k)];
+    problems.push({ id: `demo-tw${Number(k) + 1}`, category: o.category, kind, body, choices, answer, explanation, difficulty: o.difficulty, twin_of: o.id, created_at: o.created_at });
+  }
   const sets = [
     { id: 'demo-s1', title: '1단원 형성평가 (다항식·나머지정리·인수분해)', is_open: true, mode: 'all', subject: '대수', problem_ids: problems.slice(0, 9).map((p) => p.id), created_at: new Date(t0).toISOString() },
     { id: 'demo-s2', title: '2단원 형성평가 (복소수·이차방정식·이차함수)', is_open: true, mode: 'timed', subject: '미적분Ⅰ', problem_ids: problems.slice(9, 18).map((p) => p.id), created_at: new Date(t0 + 86400000 * 8).toISOString() },
@@ -106,5 +125,18 @@ export function makeDemoData() {
     body: '주사위 두 개를 던져 나온 눈의 합이 7일 확률을 구했습니다. 모든 경우 36가지 중 합이 7인 경우는 6가지이므로 1/6입니다.',
     submitted_at: new Date(now - (k + 1) * 900e3).toISOString(), synced_at: null, task_files: [] }));
 
-  return { problems, sets, attempts, responses, students, tasks, taskSubs };
+  // 오답노트: 가상 학생 절반쯤이 틀린 문제의 쌍둥이를 풀어 봄 (데모 로그인용 10111은 비워 둠)
+  const twinOf = new Map(problems.filter((p) => p.twin_of).map((p) => [p.twin_of, p]));
+  const latest = new Map();
+  for (const a of [...attempts].sort((x, y) => y.created_at.localeCompare(x.created_at))) if (!latest.has(a.student_no + a.set_id)) latest.set(a.student_no + a.set_id, a);
+  const twinTries = [];
+  for (const a of latest.values()) {
+    if (a.student_no === '10111') continue;
+    for (const r of responses.filter((x) => x.attempt_id === a.id && !x.is_correct && twinOf.has(x.problem_id))) {
+      if (rand() < 0.5) continue;
+      const t = twinOf.get(r.problem_id), ok = rand() < 0.65;
+      twinTries.push({ student_no: a.student_no, problem_id: r.problem_id, twin_id: t.id, given: ok ? t.answer : (t.kind === 'choice' ? String((Number(t.answer) % 5) + 1) : String(Number(t.answer) + 1)), is_correct: ok, seconds: 40 + Math.floor(rand() * 90), created_at: new Date(+new Date(a.created_at) + 3600e3).toISOString() });
+    }
+  }
+  return { problems, sets, attempts, responses, students, tasks, taskSubs, twinTries };
 }

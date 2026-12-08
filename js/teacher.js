@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=24';
+import { api, isDemo, demoByUrl } from './api.js?v=25';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=1';
@@ -70,7 +70,9 @@ async function loadAll() {
   $('global-error').textContent = '';
   const [problems, sets, , tix] = await Promise.all([api.listProblems(), api.listSets(), loadSummary(),
     api.dashTimeIndex().catch(() => null)]);   // 시간 지수는 실패해도 대시보드는 보임
-  Object.assign(state, { problems, sets, tix });
+  // 쌍둥이 문제(오답노트 '비슷한 문제', twin_of)는 문제 은행 · 문제지 고르기에서 빼고 원래 문제 → 쌍둥이로 둠
+  state.twins = new Map(problems.filter((p) => p.twin_of).map((p) => [p.twin_of, p]));
+  Object.assign(state, { problems: problems.filter((p) => !p.twin_of), sets, tix });
   detail.clear();
 }
 // 서버에서 합친 요약 → 기록 한 줄과 같은 모양(맞은 수 ok · 푼 수 n 이 들어 있음)
@@ -203,8 +205,10 @@ async function renderDash() {
     if (!detail.has(key)) {
       $('dash-content').innerHTML = '<p class="muted view-hint">불러오는 중…</p>';
       try {
-        const [, fb] = await Promise.all([getDetail(key, { set_id: picks.set }), api.listFeedback(picks.set).catch(() => [])]);
-        detail.set('fb:' + picks.set, fb);
+        const pids = (state.sets.find((x) => x.id === picks.set)?.problem_ids || []).filter((id) => state.twins.has(id));
+        const [, fb, tw] = await Promise.all([getDetail(key, { set_id: picks.set }), api.listFeedback(picks.set).catch(() => []),
+          pids.length ? api.listTwinTries({ problem_ids: pids }).catch(() => []) : []]);
+        detail.set('fb:' + picks.set, fb); detail.set('tw:' + picks.set, tw);
       } catch (e) { fail(e); return; }
       if (seq !== dashSeq) return;   // 그사이 다른 것을 골랐음
     }
@@ -322,7 +326,9 @@ function setDetailHtml(a, th) {
     const x = fb.get(f.problem_id);
     if (f.understood) x.yes++; else x.no.push(names.get(f.student_no) || { no: f.student_no, name: '' });
   }
-  for (const it of items) it.fb = fb.get(it.id);
+  const tw = new Map();   // 문항 → 학번 → 비슷한 문제 맞힘?
+  for (const t of detail.get('tw:' + picks.set) || []) { if (!tw.has(t.problem_id)) tw.set(t.problem_id, new Map()); tw.get(t.problem_id).set(t.student_no, t.is_correct); }
+  for (const it of items) { it.fb = fb.get(it.id); it.tw = tw.get(it.id) || new Map(); }
   return `
     <details class="acc">
       <summary><div class="acc-1"><span class="acc-name">학생 점수</span><span class="acc-meta">${low.length ? `<b class="bad">미도달 ${low.length}명</b>` : '<span class="good">모두 도달</span>'} / ${stus.length}명</span></div></summary>
@@ -341,7 +347,15 @@ function ansGroups(it) {
   for (const w of it.who) { const k = answerText(it.p, w.given) || ''; if (!g.has(k)) g.set(k, []); g.get(k).push(w); }
   return `<div class="ans-groups">${[...g.entries()].sort((x, y) => y[1].length - x[1].length || x[0].localeCompare(y[0], 'ko', { numeric: true })).map(([a, ws]) => `
     <div class="ans-g"><div class="ans-g-h"><b class="ans-g-a">${a ? esc(a) : '빈칸'}</b>${a ? ' 쓴 학생' : ''} <span class="ans-g-n">${ws.length}명</span></div>
-      <div class="ans-g-names">${[...ws].sort(byNo).map((w) => `<button class="who-chip" data-goto-stu="${esc(w.no)}">${esc(w.name || w.no)}</button>`).join('')}</div></div>`).join('')}</div>`;
+      <div class="ans-g-names">${[...ws].sort(byNo).map((w) => { const t = it.tw?.get(w.no);
+        return `<button class="who-chip${t === true ? ' tw-ok' : t === false ? ' tw-no' : ''}" data-goto-stu="${esc(w.no)}">${esc(w.name || w.no)}${t === true ? ' ✓' : ''}</button>`; }).join('')}</div></div>`).join('')}</div>`;
+}
+// 오답노트 '비슷한 문제' 결과 한 줄 (틀린 학생 중 몇 명이 풀었고 맞혔는지)
+function twinSum(it) {
+  if (!state.twins.has(it.id)) return '';
+  const tried = [...it.who].filter((w) => it.tw.has(w.no)), ok = tried.filter((w) => it.tw.get(w.no)).length;
+  return `<p class="small tw-sum">오답노트 비슷한 문제: 틀린 ${it.who.length}명 중 <b>${tried.length}명</b> 풀어 봄 · <b class="good">${ok}명 해결 ✓</b>${tried.length - ok ? ` · 해결 못 함 ${tried.length - ok}명` : ''}
+    <span class="muted">(이름 옆 ✓ = 해결)</span></p>`;
 }
 function itemHtml(it, th) {
   return `
@@ -358,7 +372,7 @@ function itemHtml(it, th) {
           ? `<br>맞힌 학생 ${it.okTimes.length}명: 평균 <b>${fmtSec(it.okTimes.reduce((t, v) => t + v, 0) / it.okTimes.length)}</b> · 상위 4% <b>${fmtSec(topPct(it.okTimes))}</b>`
           : it.okTimes.length ? ` <span class="muted">(맞힌 학생 ${it.okTimes.length}명 · 3명부터 상위 4% 계산)</span>` : ''}</p>` : ''}
         ${it.who.length ? `${subH('low', '틀린 학생', it.who.length, '쓴 답별로')}
-        ${ansGroups(it)}
+        ${ansGroups(it)}${twinSum(it)}
         <div class="acc-actions"><button class="small-btn" data-copy="${esc(it.who.map((w) => `${w.no} ${w.name}`).join('\n'))}">틀린 학생 명단 복사</button></div>` : '<p class="muted small">모든 학생이 맞혔어요.</p>'}
         <div class="acc-actions"><button class="small-btn" data-works="${esc(it.id)}">펜 풀이 보기</button></div><div class="wk-grid lv-grid"></div>
         ${it.fb ? `<p class="small fb-sum">해설 보고: 이해했어요 <b class="good">${it.fb.yes}명</b> · 모르겠어요 <b class="bad">${it.fb.no.length}명</b></p>
@@ -467,7 +481,9 @@ $('dash-content').addEventListener('click', async (e) => {
 async function openStudent(no) {
   const th = threshold();
   let src;
-  try { src = await getDetail('stu:' + no, { student_no: no }); } catch (e) { fail(e); return; }
+  let tries;
+  try { [src, tries] = await Promise.all([getDetail('stu:' + no, { student_no: no }), api.listTwinTries({ student_no: no }).catch(() => [])]); } catch (e) { fail(e); return; }
+  const tw = new Map(tries.map((t) => [t.problem_id, t.is_correct]));
   const a = analyze(src);
   const s = a.stuList.find((x) => x.no === no);
   if (!s) return;
@@ -485,8 +501,11 @@ async function openStudent(no) {
   const setById = new Map(state.sets.map((x) => [x.id, x]));
   const wg = new Map();
   for (const r of wrong) { const c = pmap.get(r.problem_id).category; if (!wg.has(c)) wg.set(c, []); wg.get(c).push(r); }
+  const twChip = (pid) => (tw.get(pid) === true ? ' <span class="tw-chip ok">해결 ✓</span>' : tw.get(pid) === false ? ' <span class="tw-chip no">해결 못 함</span>' : '');
+  const twPids = [...new Set(wrong.map((r) => r.problem_id))].filter((pid) => state.twins.has(pid));
+  const twOk = twPids.filter((pid) => tw.get(pid) === true).length, twTried = twPids.filter((pid) => tw.has(pid)).length;
   const wline = (r) => { const p = pmap.get(r.problem_id), st = setById.get(r.set_id);
-    return `<details class="wr-item"><summary><span class="wr-where">${esc(smap.get(r.set_id) || '(삭제된 문제지)')} · <b>${esc(st ? probLabel(st, r.problem_id) : (p.label || '?'))}번</b></span>
+    return `<details class="wr-item"><summary><span class="wr-where">${esc(smap.get(r.set_id) || '(삭제된 문제지)')} · <b>${esc(st ? probLabel(st, r.problem_id) : (p.label || '?'))}번</b>${twChip(r.problem_id)}</span>
       <span class="wr-ans">학생 답 ${esc(answerText(p, r.given) || '빈칸')} / 정답 <b>${esc(answerText(p, p.answer))}</b></span></summary>
       <div class="wr-body"><p class="item-body">${esc(p.body)}</p></div></details>`; };
   const attList = [...atts.values()].sort((x, y) => y.at.localeCompare(x.at));
@@ -505,6 +524,7 @@ async function openStudent(no) {
         <div class="val"><span class="pct">${c.acc}%</span> <span class="muted small">(${c.ok}/${c.n})</span> ${c.acc < th ? '<span class="flag">⚠</span>' : ''}</div></div>`).join('')}</div>
     <p class="muted small" style="margin:4px 0 0">유형을 누르면 그 유형의 틀린 문제가 펼쳐져요.</p>
     <h3 style="margin-top:16px">틀린 문제 (${wrong.length})</h3>
+    ${twPids.length ? `<p class="small tw-sum" style="margin:0 0 6px">오답노트 해결 <b class="good">${twOk}</b> / ${twPids.length} <span class="muted">(비슷한 문제 있는 문항 · 풀어 봄 ${twTried})</span></p>` : ''}
     ${wrong.length ? [...wg.entries()].sort((x, y) => y[1].length - x[1].length).map(([c, list]) => `
       <details class="wrong-group" data-cat="${esc(c)}"><summary>${esc(c)} <span class="pill bad">✗ ${list.length}문항</span></summary>
         <div class="wr-list">${list.map(wline).join('')}</div></details>`).join('') : '<p class="muted">없음</p>'}
@@ -618,12 +638,31 @@ function renderBank() {
       <div class="body">${esc(p.body)}</div>
       ${imgHtml(p.image_url, 'thumb')}
       ${p.kind === 'choice' ? `<div class="small muted">${(p.choices || []).map((c, i) => `${CHOICE_MARKS[i]} ${esc(c)}`).join('&nbsp;&nbsp; ')}</div>` : ''}
-      <div class="small">정답: <strong>${esc(answerText(p, p.answer))}</strong></div></div>
+      <div class="small">정답: <strong>${esc(answerText(p, p.answer))}</strong></div>
+      ${twinLine(p)}</div>
       <div class="li-actions"><button data-edit="${esc(p.id)}">수정</button><button class="danger" data-del="${esc(p.id)}">삭제</button></div></li>`).join('')
     || '<li class="muted">문제가 없습니다. ‘문제 추가’로 시작하세요.</li>';
 }
+// 오답노트 '비슷한 문제'(쌍둥이): 원래 문제 아래 한 줄 + 수정 · 삭제 / 없으면 [+ 비슷한 문제]
+function twinLine(p) {
+  const t = state.twins.get(p.id);
+  if (!t) return `<div class="twin-line"><button type="button" class="link small" data-twin-new="${esc(p.id)}">+ 비슷한 문제(오답노트용) 만들기</button></div>`;
+  return `<div class="twin-line"><span class="pill tw-pill">비슷한 문제</span> <span class="small">${esc(short(t.body, 50))} · 정답 <b>${esc(answerText(t, t.answer))}</b></span>
+    <span class="twin-acts"><button type="button" class="link small" data-twin-edit="${esc(p.id)}">수정</button><button type="button" class="link small danger-link" data-twin-del="${esc(t.id)}">삭제</button></span></div>`;
+}
 $('bank-filter').addEventListener('change', renderBank);
 $('bank-list').addEventListener('click', async (e) => {
+  const tn = e.target.closest('[data-twin-new]');
+  if (tn) { const o = state.problems.find((p) => p.id === tn.dataset.twinNew); openProblemDialog(null, o); return; }
+  const te = e.target.closest('[data-twin-edit]');
+  if (te) { const o = state.problems.find((p) => p.id === te.dataset.twinEdit); openProblemDialog(state.twins.get(o.id), o); return; }
+  const td = e.target.closest('[data-twin-del]');
+  if (td) {
+    if (confirm('이 비슷한 문제를 삭제할까요?\n학생들이 푼 오답노트 기록도 함께 지워집니다.')) {
+      try { await api.deleteProblem(td.dataset.twinDel); await loadAll(); renderBank(); toast('삭제했습니다'); } catch (err) { fail(err); }
+    }
+    return;
+  }
   const ed = e.target.closest('[data-edit]');
   if (ed) openProblemDialog(state.problems.find((p) => p.id === ed.dataset.edit));
   const del = e.target.closest('[data-del]');
@@ -632,7 +671,7 @@ $('bank-list').addEventListener('click', async (e) => {
   }
 });
 
-let editingProblem = null;
+let editingProblem = null, twinOrig = null;   // twinOrig: 비슷한 문제를 만들거나 고치는 중이면 원래 문제
 $('p-choices').innerHTML = CHOICE_MARKS.map((m, i) => `<input type="text" data-ch="${i}" placeholder="${m}">`).join('');
 function syncKind() {
   const choice = $('p-kind').value === 'choice';
@@ -640,14 +679,16 @@ function syncKind() {
   $('p-short-box').classList.toggle('hidden', choice);
 }
 $('p-kind').addEventListener('change', syncKind);
-function openProblemDialog(p) {
-  editingProblem = p || null;
-  $('dlg-problem-title').textContent = p ? '문제 수정' : '문제 추가';
+function openProblemDialog(p, orig = null) {
+  editingProblem = p || null; twinOrig = orig;
+  $('dlg-problem-title').textContent = orig ? (p ? '비슷한 문제 수정' : '비슷한 문제 만들기') : p ? '문제 수정' : '문제 추가';
   $('cat-options').innerHTML = categories().map((c) => `<option value="${esc(c)}">`).join('');
-  $('p-cat').value = p?.category || ($('bank-filter').value !== 'all' ? $('bank-filter').value : '');
+  $('p-cat').value = orig ? orig.category : p?.category || ($('bank-filter').value !== 'all' ? $('bank-filter').value : '');
   $('p-label').value = p?.label || '';
-  $('p-diff').value = String(p?.difficulty || localStorage.getItem('math-quiz-teacher-diff') || 2);
-  $('p-kind').value = p?.kind || 'choice';
+  $('p-diff').value = String(p?.difficulty || orig?.difficulty || localStorage.getItem('math-quiz-teacher-diff') || 2);
+  $('p-kind').value = p?.kind || orig?.kind || 'choice';
+  $('p-twin-note').classList.toggle('hidden', !orig);
+  if (orig) $('p-twin-note').innerHTML = `오답노트용 비슷한 문제예요. 원래 문제: <b>${esc(short(orig.body, 60))}</b><br>문제지에는 들어가지 않고, 이 문제를 틀린 학생이 해설을 본 뒤 1번 풀어요.`;
   $('p-body').value = p?.body || '';
   document.querySelectorAll('#p-choices input').forEach((inp, i) => { inp.value = p?.choices?.[i] ?? ''; });
   $('p-answer-choice').value = p?.kind === 'choice' ? p.answer : '1';
@@ -673,7 +714,7 @@ $('form-problem').addEventListener('submit', async (e) => {
     label: $('p-label').value.trim() || null,
     difficulty: Number($('p-diff').value) || 2,
   };
-  localStorage.setItem('math-quiz-teacher-diff', String(p.difficulty));
+  if (twinOrig) { p.twin_of = twinOrig.id; p.category = twinOrig.category; } else localStorage.setItem('math-quiz-teacher-diff', String(p.difficulty));
   if (kind === 'choice' && choices.some((c) => !c)) { $('p-error').textContent = '보기 5개를 모두 입력하세요.'; return; }
   if (!p.answer) { $('p-error').textContent = '정답을 입력하세요.'; return; }
   const btn = e.submitter || $('form-problem').querySelector('button[type=submit]');

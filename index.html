@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>수학 한 걸음</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=101">
+  <link rel="stylesheet" href="css/style.css?v=102">
   <!-- 주소가 …/math-quiz/ 로 끝나면 …/index.html 로 (설치한 앱 범위가 index.html 이라서) -->
   <script>if (location.pathname.endsWith('/')) history.replaceState(null, '', location.pathname + 'index.html' + location.search + location.hash);</script>
   <link rel="manifest" href="manifest-student.webmanifest?v=4">
@@ -201,8 +201,9 @@
         <div id="rec-time"></div>
       </div>
       <div class="card">
-        <div class="card-head"><h2>틀린 문제 다시 보기</h2><span class="muted small" id="rec-wrong-sub"></span></div>
-        <p class="muted small wr-hint">유형을 누르면 틀린 문제가, 줄을 누르면 문제와 해설이 보여요. 다시 풀어 맞히면 여기서 빠져요.</p>
+        <div class="card-head"><h2>오답노트</h2><span class="muted small" id="rec-wrong-sub"></span></div>
+        <p class="wr-sum hidden" id="rec-wrong-sum"></p>
+        <p class="muted small wr-hint">유형 → 줄을 누르면 문제와 해설이 보여요. 해설을 본 뒤 비슷한 문제를 맞히면 '해결 ✓'(기회 1번). 다시 풀어 맞혀도 여기서 빠져요.</p>
         <div id="rec-wrong"></div>
       </div>
       <div class="rec-foot">
@@ -239,6 +240,6 @@
       <p class="muted small">틀린 문제만 풀어도 다시 풀기 1번을 써요. 다음 다시 풀기는 3일 뒤부터 할 수 있어요. 점수는 전에 맞힌 문제까지 합쳐서 계산해요.</p>
     </div>
   </dialog>
-  <script type="module" src="js/student.js?v=59"></script>
+  <script type="module" src="js/student.js?v=60"></script>
 </body>
 </html>

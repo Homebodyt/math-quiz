@@ -1423,3 +1423,33 @@ b.fast, small.fast { color: #3d7a4f; }
 .ans-g-n { color: #a43d2f; font-weight: 700; margin-left: 4px; }
 .ans-g-names { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .who-chip { font-family: inherit; width: auto; margin: 0; border: 1px solid #e6dccb; background: #fbf7f0; color: var(--text); border-radius: 999px; padding: 3px 10px; font-size: .82rem; }
+/* 오답노트: 비슷한 문제(쌍둥이) */
+.wr-sum { margin: 0 0 6px; font-size: .92rem; }
+.wr-sum b { color: var(--accent); }
+.tw-chip { display: inline-block; font-size: .72rem; line-height: 1.5; padding: 0 7px; border-radius: 999px; margin-left: 4px; white-space: nowrap; vertical-align: 1px; font-weight: 600; }
+.tw-chip.ok { background: #e3efe5; color: #2f6b3e; }
+.tw-chip.no { background: #f0ebe3; color: #7a6a58; }
+.tw-chip.new { border: 1px solid #b9895a; color: #8a5a2b; font-weight: 500; }
+.wrong-group > summary .pill.good { background: #e3efe5; color: #2f6b3e; margin-left: 4px; }
+.tw { margin-top: 12px; border: 1px solid #e6dccb; border-radius: 12px; padding: 10px 12px; background: #fffdf8; }
+.tw-h { font-weight: 700; font-size: .9rem; margin-bottom: 4px; }
+.tw p { margin: 0 0 8px; }
+.tw-start, .tw-submit { width: auto; padding: 8px 18px; }
+.tw-view { width: auto; }
+.tw-q .problem.q { padding: 6px 0 10px; }
+.tw-q .q-no { display: none; }
+.tw-q .q-main { display: block; }
+.tw-act { display: flex; justify-content: flex-end; }
+.tw-res { margin-top: 8px; border-radius: 10px; padding: 8px 12px; font-weight: 700; }
+.tw-res.ok { background: #e3efe5; color: #2f6b3e; }
+.tw-res.no { background: #f6ece4; color: #8a4a2b; }
+.tw-res .small { font-weight: 400; color: var(--text); margin-top: 2px; }
+.twin-line { margin-top: 6px; padding-top: 6px; border-top: 1px dashed #e6dccb; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.twin-line .link, .twin-acts .link { width: auto; padding: 2px 4px; }
+.twin-acts { margin-left: auto; display: inline-flex; gap: 4px; }
+.pill.tw-pill { background: #f3e8d6; color: #8a5a2b; }
+.danger-link { color: #a43d2f; }
+.twin-note { background: #f6efe2; border-radius: 10px; padding: 8px 12px; margin: 0 0 10px; }
+.tw-sum { margin: 8px 0 4px; }
+.who-chip.tw-ok { border-color: #8fb59a; background: #eef6ef; color: #2f6b3e; }
+.who-chip.tw-no { border-style: dashed; }

@@ -1,7 +1,7 @@
 // 데이터 저장소: Supabase(실제 운영) 또는 데모(브라우저 localStorage)
 import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, RETRY_DAYS, kstDay, kindOf, GRADE_CUTS, TIME_MIN_TAKERS, timeRatio } from './config.js?v=14';
 import { answersMatch, easyPinReason } from './grade.js';
-import { makeDemoData } from './demo-data.js?v=4';
+import { makeDemoData } from './demo-data.js?v=5';
 import { blobToDataUrl } from './image.js';
 
 // 주소 끝에 ?demo 를 붙이면 실제 사이트에서도 데모(가짜 학생 데이터, 이 브라우저에만 저장)로 봄. ?demo=0 이면 끝냄
@@ -49,6 +49,13 @@ const supabaseApi = {
   },
   async getMyRecord(no, name, pin) {
     return unwrap(ok(await (await client()).rpc('get_my_record', { p_student_no: no, p_student_name: name, p_pin: pin })));
+  },
+  // 오답노트 쌍둥이 문제: 안 풀었으면 문제만, 풀었으면 내 답 · 정답 · 해설까지
+  async getTwin(no, name, pin, problemId) {
+    return unwrap(ok(await (await client()).rpc('get_twin', { p_student_no: no, p_student_name: name, p_pin: pin, p_problem_id: problemId })));
+  },
+  async submitTwin(no, name, pin, problemId, given, seconds) {
+    return unwrap(ok(await (await client()).rpc('submit_twin', { p_student_no: no, p_student_name: name, p_pin: pin, p_problem_id: problemId, p_given: given, p_seconds: seconds })));
   },
   // 풀이 시간 비교: 문항마다 내가 처음 푼 시간 · 맞힌 학생 중 상위 4% · 평균 (처음 푼 기록 기준)
   async getTimeStats(no, name, pin) {
@@ -113,6 +120,7 @@ const supabaseApi = {
     const c = await client();
     const row = { category: p.category, kind: p.kind, body: p.body, choices: p.choices, answer: p.answer, explanation: p.explanation, image_url: p.image_url || null, label: p.label || null, difficulty: p.difficulty || 2 };
     if (p.id) return ok(await c.from('problems').update(row).eq('id', p.id).select().single());
+    if (p.twin_of) row.twin_of = p.twin_of;
     return ok(await c.from('problems').insert(row).select().single());
   },
   async insertProblems(rows) { return ok(await (await client()).from('problems').insert(rows).select()); },
@@ -146,6 +154,13 @@ const supabaseApi = {
   // 풀이 시간 지수 (학생 · 유형 · 난이도 · 학습지 여부마다, 등급 8개). rows: [학번, 유형, 난이도, 학습지?, 문항 수, 지수 합 ×8, 달성 수 ×8]
   async dashTimeIndex() { return ok(await (await client()).rpc('dash_time_index')); },
   // 풀이 기록 하나하나: 한 학습지({set_id}) 또는 한 학생({student_no})만 (1000행씩 나눠 받기)
+  // 오답노트 쌍둥이 문제 푼 기록 (교사): {student_no} 또는 {problem_ids: [...]}
+  async listTwinTries(filter = {}) {
+    let q = (await client()).from('twin_tries').select('student_no, problem_id, twin_id, given, is_correct, seconds, created_at');
+    if (filter.student_no) q = q.eq('student_no', filter.student_no);
+    if (filter.problem_ids) q = q.in('problem_id', filter.problem_ids);
+    return ok(await q.order('created_at'));
+  },
   async listResponses(filter = {}) {
     const c = await client();
     const all = [];
@@ -213,7 +228,7 @@ const supabaseApi = {
 };
 
 // ===================== 데모 (localStorage) =====================
-const KEY = 'math-quiz-demo-v5';
+const KEY = 'math-quiz-demo-v6';
 function load() {
   let db = null;
   try { db = JSON.parse(localStorage.getItem(KEY)); } catch { /* ignore */ }
@@ -266,6 +281,13 @@ const demoTaskEnd = (t) => {   // 지금 열린 것이 닫히는 때 (null = 닫
   const xs = [...(t.is_open && new Date(t.open_until) > new Date() ? [t.open_until] : []), ...demoInWin(t).map((w) => w.e)];
   return xs.length ? new Date(Math.max(...xs.map((x) => +new Date(x)))).toISOString() : null;
 };
+// 데모: 그 학생이 이 문제를 (문제지마다 가장 최근 응시에서) 틀렸는지 — SQL twin_eligible 과 같음
+function demoTwinEligible(db, no, problemId) {
+  const latest = new Map();
+  for (const a of db.attempts.filter((x) => x.student_no === no).sort((x, y) => y.created_at.localeCompare(x.created_at))) if (!latest.has(a.set_id)) latest.set(a.set_id, a.id);
+  const ids = new Set(latest.values());
+  return db.responses.some((r) => ids.has(r.attempt_id) && r.problem_id === problemId && !r.is_correct);
+}
 const demoApi = {
   async listOpenSets() {
     const db = load();
@@ -333,10 +355,40 @@ const demoApi = {
         const p = prob.get(r.problem_id);
         const pos = (db.sets.find((x) => x.id === a.set_id)?.problem_ids || []).indexOf(r.problem_id);
         const base = { set_title: setTitle.get(a.set_id), created_at: a.created_at, category: p.category, is_correct: r.is_correct, kind: p.kind, difficulty: p.difficulty || 2, label: p.label || null, pos: pos < 0 ? null : pos };
-        items.push(r.is_correct ? base : { ...base, body: p.body, choices: p.choices, image_url: p.image_url || null, given: r.given, answer: p.answer, explanation: p.explanation });
+        const tw = r.is_correct ? null : (db.twinTries || []).find((t) => t.student_no === no && t.problem_id === p.id);
+        items.push(r.is_correct ? base : { ...base, problem_id: p.id, has_twin: db.problems.some((t) => t.twin_of === p.id), twin_ok: tw ? tw.is_correct : null, body: p.body, choices: p.choices, image_url: p.image_url || null, given: r.given, answer: p.answer, explanation: p.explanation });
       }
     }
     return delay({ attempts: mine.map((a) => ({ set_id: a.set_id, set_title: setTitle.get(a.set_id), created_at: a.created_at, score: a.score, total: a.total })), items });
+  },
+  async getTwin(no, name, pin, problemId) {
+    if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('아직 등록되지 않은 학생입니다.');
+    const db = load(); no = String(no).trim();
+    const t = db.problems.find((x) => x.twin_of === problemId);
+    if (!t) throw new Error('이 문제는 아직 비슷한 문제가 없어요.');
+    const q = { id: t.id, kind: t.kind, body: t.body, choices: t.choices, image_url: t.image_url || null, label: t.label || null };
+    const tr = (db.twinTries || []).find((x) => x.student_no === no && x.problem_id === problemId);
+    if (tr) return delay({ status: 'done', given: tr.given, is_correct: tr.is_correct, twin: { ...q, answer: t.answer, explanation: t.explanation } });
+    if (!demoTwinEligible(db, no, problemId)) throw new Error('틀린 문제만 비슷한 문제를 풀 수 있어요.');
+    return delay({ status: 'new', twin: q });
+  },
+  async submitTwin(no, name, pin, problemId, given, seconds) {
+    if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('아직 등록되지 않은 학생입니다.');
+    const db = load(); no = String(no).trim();
+    const t = db.problems.find((x) => x.twin_of === problemId);
+    if (!t) throw new Error('이 문제는 아직 비슷한 문제가 없어요.');
+    db.twinTries ||= [];
+    if (db.twinTries.some((x) => x.student_no === no && x.problem_id === problemId)) throw new Error('비슷한 문제는 한 번만 풀 수 있어요.');
+    if (!demoTwinEligible(db, no, problemId)) throw new Error('틀린 문제만 비슷한 문제를 풀 수 있어요.');
+    given = String(given ?? '').slice(0, 100);
+    const ok = answersMatch(given, t.answer);
+    db.twinTries.push({ student_no: no, problem_id: problemId, twin_id: t.id, given, is_correct: ok, seconds: Math.min(3600, Math.max(0, seconds | 0)), created_at: new Date().toISOString() });
+    save(db);
+    return delay({ is_correct: ok, given, answer: t.answer, explanation: t.explanation });
+  },
+  async listTwinTries(filter = {}) {
+    const db = load();
+    return delay((db.twinTries || []).filter((x) => (!filter.student_no || x.student_no === filter.student_no) && (!filter.problem_ids || filter.problem_ids.includes(x.problem_id))));
   },
   async getTimeStats(no, name, pin) {
     if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('아직 등록되지 않은 학생입니다.');
@@ -443,7 +495,7 @@ const demoApi = {
     const db = load();
     const row = { category: p.category, kind: p.kind, body: p.body, choices: p.choices, answer: p.answer, explanation: p.explanation, image_url: p.image_url || null, label: p.label || null, difficulty: p.difficulty || 2 };
     let out;
-    if (p.id) { out = Object.assign(db.problems.find((x) => x.id === p.id), row); } else { out = { id: uid(), created_at: new Date().toISOString(), ...row }; db.problems.push(out); }
+    if (p.id) { out = Object.assign(db.problems.find((x) => x.id === p.id), row); } else { out = { id: uid(), created_at: new Date().toISOString(), ...row, ...(p.twin_of ? { twin_of: p.twin_of } : {}) }; db.problems.push(out); }
     save(db);
     return delay(out);
   },
@@ -457,7 +509,8 @@ const demoApi = {
   },
   async deleteProblem(id) {
     const db = load();
-    db.problems = db.problems.filter((p) => p.id !== id);
+    db.problems = db.problems.filter((p) => p.id !== id && p.twin_of !== id);
+    db.twinTries = (db.twinTries || []).filter((t) => t.problem_id !== id && t.twin_id !== id);
     db.sets.forEach((s) => { s.problem_ids = s.problem_ids.filter((x) => x !== id); });
     db.responses = db.responses.filter((r) => r.problem_id !== id);
     save(db);

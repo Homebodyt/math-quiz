@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=24';
+import { api, isDemo, demoByUrl } from './api.js?v=25';
 import { problemHtml, bodyHtml, mathText } from './paper.js?v=8';
 import { Pad, drawWorkThumb, workIsEmpty } from './pad.js?v=1';
 import { resizeImage } from './image.js?v=2';
@@ -982,16 +982,78 @@ function renderWrong(openCat = null) {
   $('rec-wrong-sub').textContent = days ? PERIODS[timePeriod][0] : '';
   const cats = new Map();
   wrongList.forEach((r, i) => { if (!cats.has(r.category)) cats.set(r.category, []); cats.get(r.category).push(i); });
+  // 해결한 것(비슷한 문제를 맞힘)은 그 유형 맨 아래로
+  for (const idx of cats.values()) idx.sort((a, b) => (wrongList[a].twin_ok === true) - (wrongList[b].twin_ok === true) || a - b);
   const groups = [...cats.entries()].sort((x, y) => y[1].length - x[1].length || x[0].localeCompare(y[0], 'ko'));
   const line = (i) => { const r = wrongList[i];
-    return `<details class="wr-item" data-i="${i}"><summary><span class="wr-where">${esc(r.set_title || '')}${r.label || r.pos != null ? ` · <b>${esc(r.label || String(r.pos + 1))}번</b>` : ''}</span>
+    return `<details class="wr-item" data-i="${i}"><summary><span class="wr-where">${esc(r.set_title || '')}${r.label || r.pos != null ? ` · <b>${esc(r.label || String(r.pos + 1))}번</b>` : ''}${twChip(r)}</span>
       <span class="wr-ans">내 답 ${fmtAnswer(r, r.given)} / 정답 <b>${fmtAnswer(r, r.answer)}</b></span></summary><div class="wr-body"></div></details>`; };
   $('rec-wrong').innerHTML = groups.length ? groups.map(([c, idx]) => `
     <details class="wrong-group" data-cat="${esc(c)}"${c === openCat ? ' open' : ''}>
-      <summary>${esc(c)} <span class="pill bad">✗ ${idx.length}문항</span></summary>
+      <summary>${esc(c)} <span class="pill bad">✗ ${idx.length}문항</span>${grpSolved(idx)}</summary>
       <div class="wr-list">${idx.slice(0, WRONG_SHOW).map(line).join('')}</div>
       ${idx.length > WRONG_SHOW ? `<div class="wr-more hidden">${idx.slice(WRONG_SHOW).map(line).join('')}</div><button type="button" class="link small wr-more-btn">더 보기 (${idx.length - WRONG_SHOW}문항 더)</button>` : ''}
     </details>`).join('') : `<p class="muted">${days ? `${PERIODS[timePeriod][0]} 동안 ` : ''}틀린 문제가 없습니다.</p>`;
+  renderWrongSum();
+}
+// 오답노트: 비슷한 문제(쌍둥이) 결과 표시
+const twChip = (r) => (r.twin_ok === true ? ' <span class="tw-chip ok">해결 ✓</span>'
+  : r.twin_ok === false ? ' <span class="tw-chip no">해결 못 함</span>'
+  : r.has_twin ? ' <span class="tw-chip new">비슷한 문제</span>' : '');
+const grpSolved = (idx) => { const n = idx.filter((i) => wrongList[i].twin_ok === true).length; return n ? ` <span class="pill good">해결 ${n}</span>` : ''; };
+function renderWrongSum() {
+  const tw = wrongList.filter((r) => r.has_twin), ok = tw.filter((r) => r.twin_ok === true).length, left = tw.filter((r) => r.twin_ok == null).length;
+  $('rec-wrong-sum').innerHTML = tw.length ? `오답노트 해결 <b>${ok}</b> / ${tw.length}${left ? ` · 비슷한 문제 남음 <b>${left}</b>` : ''}` : '';
+  $('rec-wrong-sum').classList.toggle('hidden', !tw.length);
+}
+function twinBox(r) {
+  if (!r.has_twin) return '';
+  if (r.twin_ok == null) return `<div class="tw"><div class="tw-h">비슷한 문제로 확인하기</div>
+    <p class="muted small">해설을 이해했다면 숫자만 바뀐 비슷한 문제를 풀어 보세요. <b>기회는 1번</b>, 맞히면 '해결 ✓'.</p>
+    <button type="button" class="tw-start">비슷한 문제 풀기</button></div>`;
+  return `<div class="tw"><div class="tw-h">비슷한 문제 ${r.twin_ok ? '<span class="tw-chip ok">해결 ✓</span>' : '<span class="tw-chip no">해결 못 함</span>'}</div>
+    <button type="button" class="soft small tw-view">비슷한 문제와 해설 보기</button></div>`;
+}
+function twinResult(res, t) {
+  const r = { kind: t.kind, choices: t.choices };
+  return `<div class="tw-res ${res.is_correct ? 'ok' : 'no'}">${res.is_correct ? '맞혔어요! 해결 ✓' : '아쉬워요. 해설을 다시 읽어 봐요.'}
+    <div class="small">내 답 ${fmtAnswer(r, res.given)} / 정답 <b>${fmtAnswer(r, res.answer)}</b></div></div>
+    ${res.explanation ? `<div class="exp"><div class="exp-h">해설</div><div class="paper-text exp-body">${expHtml(res.explanation)}</div></div>` : ''}`;
+}
+const twinQ = (t, saved) => `<div class="tw-q">${problemHtml(t, '', saved)}</div>`;
+async function twinOpen(box, r, btn) {
+  btn.disabled = true;
+  try {
+    const st = await api.getTwin(student.no, student.name, student.pin, r.problem_id);
+    if (st.status === 'done') {
+      box.innerHTML = `<div class="tw-h">비슷한 문제 ${st.is_correct ? '<span class="tw-chip ok">해결 ✓</span>' : '<span class="tw-chip no">해결 못 함</span>'}</div>
+        ${twinQ(st.twin, st.given)}${twinResult({ ...st, answer: st.twin.answer, explanation: st.twin.explanation }, st.twin)}`;
+      box.querySelectorAll('.tw-q button, .tw-q input').forEach((x) => { x.disabled = true; });
+      return;
+    }
+    box.innerHTML = `<div class="tw-h">비슷한 문제 <span class="muted small">기회 1번</span></div>${twinQ(st.twin, null)}
+      <div class="tw-act"><button type="button" class="tw-submit">답 내기</button></div>`;
+    box._twin = st.twin; box._t0 = Date.now();
+  } catch (e) { alert(e.message); btn.disabled = false; }
+}
+async function twinSubmit(box, r, btn) {
+  const t = box._twin;
+  const given = t.kind === 'choice' ? (box.querySelector('.choice[aria-pressed="true"]')?.dataset.val || '') : (box.querySelector('.short-input')?.value || '').trim();
+  if (!given) { alert(t.kind === 'choice' ? '답을 골라 주세요.' : '답을 입력해 주세요.'); return; }
+  if (!confirm('비슷한 문제는 한 번만 낼 수 있어요. 이 답으로 낼까요?')) return;
+  btn.disabled = true;
+  try {
+    const res = await api.submitTwin(student.no, student.name, student.pin, r.problem_id, given, Math.round((Date.now() - box._t0) / 1000));
+    r.twin_ok = !!res.is_correct;
+    box.querySelectorAll('.tw-q button, .tw-q input').forEach((x) => { x.disabled = true; });
+    box.querySelector('.tw-act').outerHTML = twinResult(res, t);
+    box.querySelector('.tw-h').innerHTML = `비슷한 문제 ${r.twin_ok ? '<span class="tw-chip ok">해결 ✓</span>' : '<span class="tw-chip no">해결 못 함</span>'}`;
+    const item = box.closest('.wr-item');
+    item.querySelector('.tw-chip')?.replaceWith(document.createRange().createContextualFragment(twChip(r).trim()));
+    const g = item.closest('.wrong-group');
+    if (g) { const idx = [...g.querySelectorAll('.wr-item')].map((d) => Number(d.dataset.i)); g.querySelector(':scope > summary .pill.good')?.remove(); g.querySelector(':scope > summary').insertAdjacentHTML('beforeend', grpSolved(idx)); }
+    renderWrongSum();
+  } catch (e) { alert(e.message); btn.disabled = false; }
 }
 $('rec-wrong').addEventListener('toggle', (ev) => {
   const d = ev.target;
@@ -1000,10 +1062,19 @@ $('rec-wrong').addEventListener('toggle', (ev) => {
   if (box.dataset.done) return;
   const r = wrongList[Number(d.dataset.i)];
   box.innerHTML = `<div class="paper-text">${paperBody(r.body)}</div>${imgHtml(r.image_url)}
-    ${r.explanation ? `<div class="exp"><div class="exp-h">해설</div><div class="paper-text exp-body">${expHtml(r.explanation)}</div></div>` : ''}`;
+    ${r.explanation ? `<div class="exp"><div class="exp-h">해설</div><div class="paper-text exp-body">${expHtml(r.explanation)}</div></div>` : ''}${twinBox(r)}`;
   box.dataset.done = '1';
 }, true);
 $('rec-wrong').addEventListener('click', (ev) => {
+  const tw = ev.target.closest('.tw');
+  if (tw) {
+    const r = wrongList[Number(tw.closest('.wr-item').dataset.i)];
+    const ch = ev.target.closest('.choice');
+    if (ch && !ch.disabled) { tw.querySelectorAll('.choice').forEach((x) => x.setAttribute('aria-pressed', String(x === ch))); return; }
+    const b2 = ev.target.closest('.tw-start, .tw-view'); if (b2) { twinOpen(tw, r, b2); return; }
+    const sb = ev.target.closest('.tw-submit'); if (sb) { twinSubmit(tw, r, sb); return; }
+    return;
+  }
   const b = ev.target.closest('.wr-more-btn'); if (!b) return;
   b.previousElementSibling.classList.remove('hidden'); b.remove();
 });

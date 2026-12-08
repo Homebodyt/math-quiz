@@ -1518,20 +1518,3 @@ details.acc[hidden] { display: none; }
 .time-foot-d > summary { cursor: pointer; list-style: none; }
 .time-foot-d > summary::-webkit-details-marker { display: none; }
 .al-txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* 대시보드 계산 설정 줄 (사용자와 의논: 정답 기준 · 응시 · 학습지 · 시간 비교를 같은 모양 작은 상자로, 새로고침은 끝에 동그라미) */
-.dash-sub { display: flex; flex-wrap: nowrap; align-items: stretch; gap: 6px; margin: 6px 0 12px; }
-.sub-box { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 0; margin: 0; padding: 4px 4px 4px 10px; background: #f1e9dc; border-radius: 12px; cursor: pointer; }
-.sub-box > span:first-child { font-size: .68rem; color: var(--text-2); line-height: 1.2; white-space: nowrap; }
-.sub-box select { border: none; background: transparent; box-shadow: none; padding: 1px 0 2px; margin: 0; font-size: .88rem; font-weight: 600; color: var(--text); width: 100%; min-width: 0; }
-.sub-box select:focus { outline: none; }
-.sub-box:focus-within { box-shadow: 0 0 0 2px var(--accent); }
-.th-val { display: flex; align-items: center; gap: 1px; font-size: .88rem; font-weight: 600; }
-.th-val input { width: 2.6em; border: none; background: transparent; box-shadow: none; padding: 1px 0 2px; margin: 0; font-size: .88rem; font-weight: 600; color: var(--text); text-align: left; -moz-appearance: textfield; }
-.th-val input::-webkit-outer-spin-button, .th-val input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.th-val input:focus { outline: none; }
-.dash-sub .rf-btn { flex: none; width: 40px; margin: 0; padding: 0; border-radius: 12px; border: none; background: #f1e9dc; color: var(--accent); font-size: 1.2rem; line-height: 1; }
-.dash-sub #btn-refresh { margin-left: 0; }
-.sub-box { position: relative; padding-right: 14px; }
-.sub-box select { -webkit-appearance: none; appearance: none; background-image: none; padding-right: 0; text-overflow: clip; }
-.sub-box:has(select)::after { content: '▾'; position: absolute; right: 7px; bottom: 7px; font-size: .72rem; color: var(--text-2); pointer-events: none; }
-.th-val input { width: 1.9em; }

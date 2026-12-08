@@ -190,9 +190,9 @@ async function renderDash() {
   const seq = ++dashSeq;
   // 유형별·학생별: '학습지 제외'를 켜면 종류가 '학습지'인 문제지(수업용)를 빼고 실전 점검 등만으로 계산
   $('ex-box').classList.toggle('hidden', dashView === 'set');
-  $('grade-box').classList.toggle('hidden', dashView === 'set' || !state.tix);
+  $('f-grade').classList.toggle('hidden', dashView === 'set' || !state.tix);
   let src = state.summary;
-  if (dashView !== 'set' && $('f-ex').value === '1') {
+  if (dashView !== 'set' && $('f-ex').checked) {
     const lesson = new Set(state.sets.filter((x) => kindOf(x) === '학습지').map((x) => x.id));
     src = src.filter((r) => !lesson.has(r.set_id));
   }
@@ -261,7 +261,7 @@ function timeIndex(a) {
   for (const c of a.catList) { c.tix = null; c.tixStu = []; }
   for (const st of a.stuList) st.tix = new Map();
   if (!state.tix) return;
-  const cls = $('f-class').value, dmax = Number($('f-diff').value) || 99, noLesson = dashView !== 'set' && $('f-ex').value === '1';
+  const cls = $('f-class').value, dmax = Number($('f-diff').value) || 99, noLesson = dashView !== 'set' && $('f-ex').checked;
   const gi = tixGrade - 1, cat = new Map(), stu = new Map();
   for (const r of state.tix) {
     const [no, category, diff, lesson, cnt] = r;

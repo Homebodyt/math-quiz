@@ -3,7 +3,7 @@
   "name": "수학 한 걸음 (교사용)",
   "short_name": "한 걸음 교사",
   "start_url": "./teacher.html",
-  "scope": "./",
+  "scope": "./teacher.html",
   "display": "standalone",
   "background_color": "#fff6ef",
   "theme_color": "#3d2340",

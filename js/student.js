@@ -1,6 +1,7 @@
 import { api, isDemo, demoByUrl } from './api.js?v=26';
 import { problemHtml, bodyHtml, mathText } from './paper.js?v=8';
 import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=3';
+import { setupBack } from './back.js?v=2';
 import { resizeImage } from './image.js?v=2';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
 import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay, GRADE_CUTS, DEFAULT_TARGET_GRADE, TIME_MIN_TAKERS, timeRatio } from './config.js?v=14';
@@ -378,6 +379,7 @@ function askRetry(title, nWrong, nAll) {
     $('rt-all').onclick = () => done('all');
     $('rt-cancel').onclick = () => done(null);
     dlg.oncancel = (e) => { e.preventDefault(); done(null); };
+    dlg.onclose = () => resolve(null);   // 다른 방법으로 닫혀도(뒤로 버튼 등) 취소로
     dlg.showModal();
   });
 }
@@ -1497,6 +1499,18 @@ $('rec-guide').classList.toggle('hidden', localStorage.getItem(REC_GUIDE_KEY) ==
 $('rec-guide-ok').addEventListener('click', () => { localStorage.setItem(REC_GUIDE_KEY, '1'); $('rec-guide').classList.add('hidden'); });
 $('btn-result-record').addEventListener('click', showRecord);
 $('btn-record-back').addEventListener('click', () => showHome());
+
+// 휴대폰 뒤로 버튼: 앞 화면으로 (처음 화면 · 로그인에서는 '종료할까요?')
+setupBack(() => {
+  const cur = VIEWS.find((v) => !$(v).classList.contains('hidden'));
+  if (!student || cur === 'view-home' || cur === 'view-login') return false;
+  if (cur === 'view-class') { $('cl-list').click(); return true; }   // 푸는 중: '목록으로 나갈까요?' 확인
+  if (cur === 'view-task') { $('tk-back').click(); return true; }
+  if (cur === 'view-note') { showNotes(); return true; }
+  if (cur === 'view-result') { showSets(); return true; }
+  showHome();
+  return true;
+});
 
 // ---------------- 시작 ----------------
 $('demo-banner').classList.toggle('hidden', !isDemo);

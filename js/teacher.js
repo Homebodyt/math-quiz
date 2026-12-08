@@ -2,6 +2,7 @@ import { api, isDemo, demoByUrl } from './api.js?v=26';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
+import { setupBack } from './back.js?v=2';
 import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars, DEFAULT_TARGET_GRADE, SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=14';
 
 const $ = (id) => document.getElementById(id);
@@ -1439,6 +1440,14 @@ function goHome() {
 }
 $('brand-home').addEventListener('click', goHome);
 $('brand-home').addEventListener('keydown', (e) => { if (e.key === 'Enter') goHome(); });
+
+// 휴대폰 뒤로 버튼: 다른 탭 → 대시보드, 대시보드에서 고른 것이 있으면 처음(차시별 · 전체)으로, 그다음엔 '종료할까요?'
+setupBack(() => {
+  if ($('tabs').classList.contains('hidden')) return false;   // 로그인 전
+  if (state.tab !== 'dash') { setTab('dash'); window.scrollTo({ top: 0 }); return true; }
+  if (dashView !== 'set' || picks.set !== 'all' || picks.cat !== 'all' || picks.stu !== 'all') { goHome(); return true; }
+  return false;
+});
 
 // ---------------- 로그인 / 시작 ----------------
 async function enter() {

@@ -188,15 +188,9 @@ let dashSeq = 0;
 async function renderDash() {
   const th = threshold();
   const seq = ++dashSeq;
-  // 유형별·학생별: '학습지 제외'를 켜면 종류가 '학습지'인 문제지(수업용)를 빼고 실전 점검 등만으로 계산
-  $('ex-box').classList.toggle('hidden', dashView === 'set');
+  // (예전 '학습지 제외' 칸은 사용자와 의논해 없앰: 항상 모든 문제지로 계산 — 학생 내 기록과 같게)
   $('f-grade').classList.toggle('hidden', dashView === 'set' || !state.tix);
-  let src = state.summary;
-  if (dashView !== 'set' && $('f-ex').checked) {
-    const lesson = new Set(state.sets.filter((x) => kindOf(x) === '학습지').map((x) => x.id));
-    src = src.filter((r) => !lesson.has(r.set_id));
-  }
-  const all = analyze(src);
+  const all = analyze(state.summary);
   timeIndex(all);
   fillPick(all);
   let a = all;
@@ -220,7 +214,7 @@ async function renderDash() {
   $('dash-empty').classList.toggle('hidden', !empty);
   $('dash-body').classList.toggle('hidden', empty);
   if (empty) return;
-  if (!all.rows.length) {   // '학습지 제외'로 남은 기록이 없음
+  if (!all.rows.length) {   // 남은 기록이 없음
     $('kpis').innerHTML = '';
     $('dash-content').innerHTML = '<p class="muted view-hint">학습지를 빼면 남는 풀이 기록이 없어요.</p>';
     return;
@@ -252,7 +246,7 @@ function topPct(times, f = 0.04) {
   return a[lo] + (a[Math.min(lo + 1, a.length - 1)] - a[lo]) * (pos - lo);
 }
 // 목표 등급 시간 지수(025 dash_time_index): 내 시간 ÷ 그 등급 기준 시간(맞힌 처음 풀이, 푼 학생 10명 이상 문항만)
-// 1.0 = 그 등급 학생만큼 빠름. 위 상자(반 · 난이도 · 학습지 제외)를 똑같이 적용. '최근 응시만'과 상관없이 처음 푼 기록
+// 1.0 = 그 등급 학생만큼 빠름. 위 상자(반 · 난이도)를 똑같이 적용. '최근 응시만'과 상관없이 처음 푼 기록
 const TIX_MIN = 2;   // 학생 한 명의 한 유형은 문항 2개부터
 let tixGrade = Number(localStorage.getItem('math-quiz-dash-grade')) || DEFAULT_TARGET_GRADE;
 $('f-grade').value = String(tixGrade);
@@ -261,11 +255,11 @@ function timeIndex(a) {
   for (const c of a.catList) { c.tix = null; c.tixStu = []; }
   for (const st of a.stuList) { st.tix = new Map(); st.tixAll = null; }
   if (!state.tix) return;
-  const cls = $('f-class').value, dmax = Number($('f-diff').value) || 99, noLesson = dashView !== 'set' && $('f-ex').checked;
+  const cls = $('f-class').value, dmax = Number($('f-diff').value) || 99;
   const gi = tixGrade - 1, cat = new Map(), stu = new Map();
   for (const r of state.tix) {
     const [no, category, diff, lesson, cnt] = r;
-    if ((cls !== 'all' && classOf(no) !== cls) || +diff > dmax || (noLesson && lesson)) continue;
+    if ((cls !== 'all' && classOf(no) !== cls) || +diff > dmax) continue;
     const sum = +r[5 + gi], okN = +r[13 + gi];
     const c = cat.get(category) || { n: 0, sum: 0, ok: 0 }; c.n += +cnt; c.sum += sum; c.ok += okN; cat.set(category, c);
     const k = no + '|' + category, s = stu.get(k) || { no, category, n: 0, sum: 0, ok: 0 }; s.n += +cnt; s.sum += sum; s.ok += okN; stu.set(k, s);
@@ -462,7 +456,6 @@ function practiceHtml(st, th) {
   const list = [...st.tix].map(([name, t]) => ({ name, t, sc: st.cats.get(name) })).filter((x) => x.sc && pct(x.sc.ok, x.sc.n) >= th && isSlow(x.t.v)).sort((x, y) => y.t.v - x.t.v);
   return `<p class="small tix-line">연습 필요 <span class="muted">(맞히지만 ${tixGrade}등급보다 느림)</span>: ${list.length ? list.map((x) => `${esc(x.name)} <b class="slow">${fmtX(x.t.v)}</b>`).join(' · ') : '<span class="muted">없음</span>'}</p>`;
 }
-$('f-ex').addEventListener('change', renderDash);
 $('f-diff').addEventListener('change', renderDash);
 for (const id of ['f-class', 'f-th']) $(id).addEventListener(id === 'f-th' ? 'input' : 'change', renderDash);
 $('f-latest').addEventListener('change', async () => { try { await loadSummary(); fillFilters(); renderDash(); } catch (e) { fail(e); } });

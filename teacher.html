@@ -73,10 +73,9 @@
           <option value="latest">최근 응시</option>
           <option value="all">모든 응시</option>
         </select>
-        <label id="ex-box" class="ex-box hidden"><input id="f-ex" type="checkbox"> 학습지 제외</label>
-        <select id="f-grade" class="mini-select hidden" aria-label="시간 기준 등급" title="풀이 시간 기준 등급">
-          <option value="1">1등급 시간</option><option value="2">2등급 시간</option><option value="3">3등급 시간</option><option value="4">4등급 시간</option>
-          <option value="5">5등급 시간</option><option value="6">6등급 시간</option><option value="7">7등급 시간</option><option value="8">8등급 시간</option>
+        <select id="f-grade" class="mini-select hidden" aria-label="풀이 속도 목표 등급" title="몇 등급 학생의 풀이 속도와 비교할지">
+          <option value="1">속도 목표 1등급</option><option value="2">속도 목표 2등급</option><option value="3">속도 목표 3등급</option><option value="4">속도 목표 4등급</option>
+          <option value="5">속도 목표 5등급</option><option value="6">속도 목표 6등급</option><option value="7">속도 목표 7등급</option><option value="8">속도 목표 8등급</option>
         </select>
         <button id="btn-refresh" class="link small" aria-label="새로고침" title="새로고침"><span class="rf-ic" aria-hidden="true">↻</span><span class="rf-tx">새로고침</span></button>
       </div>
@@ -398,6 +397,6 @@
   </dialog>
 
   <div id="tooltip" class="tooltip hidden" role="tooltip"></div>
-  <script type="module" src="js/teacher.js?v=56"></script>
+  <script type="module" src="js/teacher.js?v=57"></script>
 </body>
 </html>

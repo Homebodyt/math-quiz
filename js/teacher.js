@@ -1,4 +1,4 @@
-import { api, isDemo } from './api.js?v=20';
+import { api, isDemo, demoByUrl } from './api.js?v=21';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=1';
@@ -1315,6 +1315,13 @@ $('btn-reset-demo').addEventListener('click', () => { if (confirm('데모 데이
 
 (async function init() {
   $('demo-banner').classList.toggle('hidden', !isDemo);
+  if (demoByUrl) {   // 실제 사이트에서 ?demo 로 연 것
+    const b = $('demo-banner'), reset = $('btn-reset-demo');
+    const end = document.createElement('a'); end.href = '?demo=0'; end.textContent = '데모 끝내기'; end.className = 'small';
+    b.textContent = '데모: 가짜 학생 36명(3개 반)의 예시 기록이에요. 실제 학생 데이터와 섞이지 않아요. ';
+    b.append(reset, ' · ', end);
+    document.querySelectorAll('a[href="index.html"]').forEach((a) => { a.href = 'index.html?demo'; });
+  }
   $('f-th').value = DEFAULT_THRESHOLD;
   try {
     const session = await api.getSession();

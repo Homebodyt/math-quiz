@@ -20,14 +20,23 @@ const PROBLEMS = [
   ['이차함수', 'short', '이차함수 y = x² − 4x + 7 의 최솟값을 구하시오.', null, '3', 'y = (x − 2)² + 3'],
   ['이차함수', 'short', '이차함수 y = −(x − 1)² + 5 의 그래프의 꼭짓점의 y좌표를 구하시오.', null, '5', '꼭짓점 (1, 5)'],
   ['이차함수', 'choice', '이차함수 y = x² + 2x + k 의 그래프가 x축에 접할 때, 상수 k 의 값은?', ['−1', '0', '1', '2', '4'], '3', 'D/4 = 1 − k = 0 → k = 1'],
+  ['중복순열', 'short', '숫자 1, 2, 3 중에서 중복을 허락하여 4개를 택해 일렬로 나열하는 경우의 수를 구하시오.', null, '81', '핵심: 중복순열 ₃Π₄\n3⁴ = 81\n답: 81'],
+  ['중복순열', 'choice', '집합 X = {1, 2, 3}에서 집합 Y = {a, b}로의 함수의 개수는?', ['6', '8', '9', '12', '16'], '2', '핵심: 정의역 원소마다 공역에서 하나씩\n2³ = 8\n답: ② 8'],
+  ['같은 것이 있는 순열', 'short', '5개의 문자 a, a, b, c, d를 모두 일렬로 나열하는 경우의 수를 구하시오.', null, '60', '핵심: 같은 것이 있는 순열\n5! ÷ 2! = 60\n답: 60'],
+  ['같은 것이 있는 순열', 'choice', '6개의 숫자 1, 1, 2, 2, 2, 3을 모두 일렬로 나열하는 경우의 수는?', ['30', '45', '60', '90', '120'], '3', '핵심: 같은 것이 있는 순열\n6! ÷ (2! × 3!) = 60\n답: ③ 60'],
+  ['중복조합', 'short', 'x + y + z = 5를 만족시키는 음이 아닌 정수 x, y, z의 순서쌍의 개수를 구하시오.', null, '21', '핵심: 중복조합 ₃H₅\n₇C₂ = 21\n답: 21'],
+  ['중복조합', 'choice', '서로 다른 종류의 사탕 3가지 중에서 중복을 허락하여 4개를 고르는 경우의 수는?', ['10', '12', '15', '18', '20'], '3', '핵심: 중복조합 ₃H₄\n₆C₂ = 15\n답: ③ 15'],
 ];
 
 const NAMES = ['김민준', '이서연', '박도윤', '최하은', '정시우', '강지유', '조하준', '윤서윤', '장은우', '임지아',
   '한건우', '오수아', '서현우', '신채원', '권지호', '황다은', '안유준', '송예린', '류준서', '전소율',
-  '홍민재', '고나연', '문태윤', '양하린'];
+  '홍민재', '고나연', '문태윤', '양하린', '배지훈', '남궁솔', '유하람', '노은서', '백시안', '허도현',
+  '구아린', '성준혁', '차예나', '주지안', '우서진', '민가온'];
+export const DEMO_PIN = '3847';   // 데모 학생 모두 같은 비밀번호
 
 // 유형별 기본 정답 확률 (가상)
-const BASE = { '다항식의 연산': 0.86, '나머지정리': 0.52, '인수분해': 0.74, '복소수': 0.82, '이차방정식': 0.66, '이차함수': 0.46 };
+const BASE = { '다항식의 연산': 0.86, '나머지정리': 0.52, '인수분해': 0.74, '복소수': 0.82, '이차방정식': 0.66, '이차함수': 0.46,
+  '중복순열': 0.78, '같은 것이 있는 순열': 0.62, '중복조합': 0.44 };
 
 function rng(seed) {
   let s = seed >>> 0;
@@ -43,13 +52,15 @@ export function makeDemoData() {
   }));
   const sets = [
     { id: 'demo-s1', title: '1단원 형성평가 (다항식·나머지정리·인수분해)', is_open: true, mode: 'all', subject: '대수', problem_ids: problems.slice(0, 9).map((p) => p.id), created_at: new Date(t0).toISOString() },
-    { id: 'demo-s2', title: '2단원 형성평가 (복소수·이차방정식·이차함수)', is_open: true, mode: 'timed', subject: '미적분Ⅰ', problem_ids: problems.slice(9).map((p) => p.id), created_at: new Date(t0 + 86400000 * 7).toISOString() },
+    { id: 'demo-s2', title: '2단원 형성평가 (복소수·이차방정식·이차함수)', is_open: true, mode: 'timed', subject: '미적분Ⅰ', problem_ids: problems.slice(9, 18).map((p) => p.id), created_at: new Date(t0 + 86400000 * 7).toISOString() },
+    { id: 'demo-s3', title: '1차시 중복순열 · 같은 것이 있는 순열 · 중복조합', is_open: true, mode: 'timed', subject: '확률과 통계', kind: '학습지', problem_ids: problems.slice(18).map((p) => p.id), created_at: new Date(t0 + 86400000 * 14).toISOString() },
+    { id: 'demo-s4', title: '실전 점검 1 : 경우의 수', is_open: true, mode: 'timed', subject: '확률과 통계', kind: '실전 점검', problem_ids: [...problems.slice(18)].reverse().map((p) => p.id), created_at: new Date(t0 + 86400000 * 21).toISOString() },
   ];
   const attempts = [];
   const responses = [];
   const byId = new Map(problems.map((p) => [p.id, p]));
 
-  function take(set, no, name, skill, when, bonus = 0) {
+  function take(set, no, name, skill, when, bonus = 0, rush = false) {
     const a = { id: `demo-a${attempts.length + 1}`, set_id: set.id, student_no: no, student_name: name, created_at: new Date(when).toISOString() };
     let score = 0;
     for (const pid of set.problem_ids) {
@@ -62,20 +73,35 @@ export function makeDemoData() {
       const ok = answersMatch(given, p.answer);
       if (ok) score++;
       // 시간 재며 풀기 문제지만 풀이 시간(초)을 가상으로 넣음: 어려운 유형일수록 오래 걸림
-      const seconds = Math.round(30 + (1 - BASE[p.category]) * 200 + rand() * 60);
+      // 가끔 찍은 답(5초 이하), rush면 답만 빨리 입력한 응시(모두 10초 이하) — 시간 계산에서 빠지는지 보기용
+      const seconds = rush ? 3 + Math.floor(rand() * 7) : rand() < 0.04 ? 2 + Math.floor(rand() * 3)
+        : Math.round((30 + (1 - BASE[p.category]) * 200 + rand() * 60) * (1 - skill));
       responses.push({ id: responses.length + 1, attempt_id: a.id, problem_id: pid, given, is_correct: ok, seconds });
     }
     a.score = score; a.total = set.problem_ids.length;
     attempts.push(a);
   }
 
+  const students = {};
   NAMES.forEach((name, i) => {
     const no = `1${String(Math.floor(i / 12) + 1).padStart(2, '0')}${String((i % 12) + 1).padStart(2, '0')}`; // 10101 …
     const skill = (rand() - 0.5) * 0.5;
     take(sets[0], no, name, skill, Date.parse(sets[0].created_at) + 86400000 + i * 600000);
     take(sets[1], no, name, skill, Date.parse(sets[1].created_at) + 86400000 + i * 600000);
     if (i % 5 === 0) take(sets[0], no, name, skill, Date.parse(sets[0].created_at) + 3 * 86400000 + i * 600000, 0.15); // 재응시
+    if (i % 9 !== 4) take(sets[2], no, name, skill, Date.parse(sets[2].created_at) + 86400000 + i * 600000, 0, i === 13);
+    if (i % 3 !== 2) take(sets[3], no, name, skill, Date.parse(sets[3].created_at) + 86400000 + i * 600000, 0.05);
+    students[no] = { name, pin: DEMO_PIN, created_at: new Date(t0 - 86400000 + i * 60000).toISOString() };
   });
+  // 수행평가 하나 (받는 중, 몇 명 제출)
+  const now = Date.now();
+  const tasks = [{ id: 'demo-t1', title: '확률 탐구 보고서', subject: '확률과 통계', guide: '생활 속 확률 문제를 하나 골라 풀이와 함께 사진 또는 글로 내세요.',
+    kinds: ['photo', 'file', 'text', 'pen'], is_open: true, open_until: null, opened_at: new Date(now - 3600e3).toISOString(), created_at: new Date(now - 864e5).toISOString(),
+    windows: [{ s: new Date(now + 2 * 864e5).toISOString(), e: new Date(now + 2 * 864e5 + 8 * 3600e3).toISOString() }] }];
+  const taskSubs = Object.entries(students).filter((_, k) => k % 3 !== 1).slice(0, 18).map(([no, st], k) => ({
+    id: `demo-ts${k + 1}`, task_id: 'demo-t1', student_no: no, student_name: st.name, version: 1 + (k % 4 === 0 ? 1 : 0), file_count: 0, complete: true,
+    body: '주사위 두 개를 던져 나온 눈의 합이 7일 확률을 구했습니다. 모든 경우 36가지 중 합이 7인 경우는 6가지이므로 1/6입니다.',
+    submitted_at: new Date(now - (k + 1) * 900e3).toISOString(), synced_at: null, task_files: [] }));
 
-  return { problems, sets, attempts, responses };
+  return { problems, sets, attempts, responses, students, tasks, taskSubs };
 }

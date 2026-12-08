@@ -1,4 +1,4 @@
-import { api, isDemo } from './api.js?v=20';
+import { api, isDemo, demoByUrl } from './api.js?v=21';
 import { problemHtml, bodyHtml, mathText } from './paper.js?v=8';
 import { Pad, drawWorkThumb, workIsEmpty } from './pad.js?v=1';
 import { resizeImage } from './image.js?v=2';
@@ -6,8 +6,9 @@ import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
 import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay } from './config.js?v=13';
 
 const $ = (id) => document.getElementById(id);
-const STUDENT_KEY = 'math-quiz-student';   // 학번·이름 (다음에 자동 입력)
-const PIN_KEY = 'math-quiz-pin';           // 비밀번호는 이 창을 닫으면 사라짐 (sessionStorage)
+// 데모(?demo)는 다른 이름으로 저장 → 실제 로그인 정보와 섞이지 않음
+const STUDENT_KEY = isDemo ? 'math-quiz-student-demo' : 'math-quiz-student';   // 학번·이름 (다음에 자동 입력)
+const PIN_KEY = isDemo ? 'math-quiz-pin-demo' : 'math-quiz-pin';             // 비밀번호는 이 창을 닫으면 사라짐 (sessionStorage)
 const VIEWS = ['view-login', 'view-sets', 'view-result', 'view-record', 'view-class', 'view-task'];
 let student = null; // { no, name, pin }
 let current = null; // { set, problems, answers, times, idx, done }
@@ -1103,6 +1104,7 @@ $('btn-record-back').addEventListener('click', showSets);
 
 // ---------------- 시작 ----------------
 $('demo-banner').classList.toggle('hidden', !isDemo);
+if (demoByUrl) $('demo-banner').innerHTML = '<b>데모</b> · 가짜 학생 데이터예요 (실제 기록과 섞이지 않음). 학번 10101~10312 · 이름 · 비밀번호 3847 <a href="?demo=0">데모 끝내기</a>';
 let saved = null;
 try { saved = JSON.parse(localStorage.getItem(STUDENT_KEY)); } catch { saved = null; }
 const savedPin = sessionStorage.getItem(PIN_KEY);

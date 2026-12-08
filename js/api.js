@@ -4,7 +4,15 @@ import { answersMatch, easyPinReason } from './grade.js';
 import { makeDemoData } from './demo-data.js';
 import { blobToDataUrl } from './image.js';
 
-export const isDemo = !SUPABASE_URL || !SUPABASE_ANON_KEY;
+// 주소 끝에 ?demo 를 붙이면 실제 사이트에서도 데모(가짜 학생 데이터, 이 브라우저에만 저장)로 봄. ?demo=0 이면 끝냄
+// 이 창(탭)에서만 기억(sessionStorage) → 실제 DB와 섞이지 않음
+const DEMO_FLAG = 'math-quiz-demo-on';
+try {
+  const q = new URLSearchParams(location.search).get('demo');
+  if (q === '0') sessionStorage.removeItem(DEMO_FLAG); else if (q !== null) sessionStorage.setItem(DEMO_FLAG, '1');
+} catch { /* 무시 */ }
+export const demoByUrl = (() => { try { return sessionStorage.getItem(DEMO_FLAG) === '1'; } catch { return false; } })();
+export const isDemo = !SUPABASE_URL || !SUPABASE_ANON_KEY || demoByUrl;
 
 // ===================== Supabase =====================
 let sb;
@@ -203,7 +211,7 @@ const supabaseApi = {
 };
 
 // ===================== 데모 (localStorage) =====================
-const KEY = 'math-quiz-demo-v1';
+const KEY = 'math-quiz-demo-v2';
 function load() {
   let db = null;
   try { db = JSON.parse(localStorage.getItem(KEY)); } catch { /* ignore */ }

@@ -157,6 +157,62 @@ async function showSets() {
   } catch (e) { $('set-list').innerHTML = ''; fail(e); }
 }
 const subjOf = (s) => s.subject || '확률과 통계';
+// 목록 맨 위 그림: 고른 과목마다 다른 수학 그림 (흰 선, 노을색 바탕 위)
+const W = (o) => `rgba(255,255,255,${o})`;
+const T = (x, y, t, sz = 13, o = .9) => `<text x="${x}" y="${y}" font-size="${sz}" fill="${W(o)}" font-style="italic" font-family="STIX Two Text, serif">${t}</text>`;
+const pathOf = (f, x0, x1, step = 2) => { let d = ''; for (let x = x0; x <= x1; x += step) d += (d ? 'L' : 'M') + x + ' ' + f(x).toFixed(1); return d; };
+function heroArt(subject) {
+  const axis = (y = 118, x = 14) => `<line x1="0" y1="${y}" x2="170" y2="${y}" stroke="${W(.6)}" stroke-width="1.5"/><line x1="${x}" y1="8" x2="${x}" y2="128" stroke="${W(.6)}" stroke-width="1.5"/>`;
+  if (subject === '대수') {
+    // 지수함수와 로그함수 (y = x에 대칭)
+    const ex = pathOf((x) => 118 - 9 * Math.pow(2, (x - 30) / 22), 0, 118);
+    // 로그함수 = 지수함수를 y = x에 대해 뒤집은 것
+    let lp = ''; for (let u = 0; u <= 118; u += 2) { const v = 118 - 9 * Math.pow(2, (u - 30) / 22); const X = 14 + (118 - v), Y = 118 - (u - 14); if (X <= 170 && Y >= 4) lp += (lp ? 'L' : 'M') + X.toFixed(1) + ' ' + Y.toFixed(1); }
+    return axis(118, 14) + `<line x1="14" y1="118" x2="124" y2="8" stroke="${W(.45)}" stroke-dasharray="4 4"/>`
+      + `<path d="${ex}" fill="none" stroke="#fff" stroke-width="2.5"/><path d="${lp}" fill="none" stroke="${W(.75)}" stroke-width="2"/>`
+      + T(64, 22, 'y = 2ˣ', 13) + T(118, 92, 'y = log₂x', 12, .8);
+  }
+  if (subject === '미적분Ⅰ') {
+    // 곡선과 접선 (미분계수)
+    const f = (x) => 70 - 40 * Math.sin((x - 20) / 26);
+    const x0 = 34, m = -40 / 26 * Math.cos((x0 - 20) / 26), y0 = f(x0);
+    return axis(118, 14) + `<path d="${pathOf(f, 14, 168)}" fill="none" stroke="#fff" stroke-width="2.5"/>`
+      + `<line x1="${x0 - 22}" y1="${(y0 - m * 22).toFixed(1)}" x2="${x0 + 34}" y2="${(y0 + m * 34).toFixed(1)}" stroke="${W(.75)}" stroke-width="1.6" stroke-dasharray="5 3"/>`
+      + `<circle cx="${x0}" cy="${y0.toFixed(1)}" r="4.5" fill="#fff"/>` + T(x0 + 12, y0 + 26, "f′(a)", 14);
+  }
+  if (subject === '미적분Ⅱ') {
+    // 곡선 아래 넓이 (정적분)
+    const f = (x) => 112 - (10 + 0.0055 * (x - 10) ** 2);
+    let area = `M60 118`; for (let x = 60; x <= 132; x += 2) area += ` L${x} ${f(x).toFixed(1)}`; area += ' L132 118Z';
+    return `<line x1="0" y1="118" x2="170" y2="118" stroke="${W(.6)}" stroke-width="1.5"/>`
+      + `<path d="${area}" fill="${W(.3)}"/><path d="${pathOf(f, 0, 160)}" fill="none" stroke="#fff" stroke-width="2.5"/>`
+      + T(56, 130, 'a', 12) + T(129, 130, 'b', 12) + T(8, 40, '∫ f(x) dx', 15);
+  }
+  if (subject === '확률과 통계') {
+    // 이항분포 막대그래프
+    const h = [3, 8, 16, 24, 27, 22, 14, 7, 3];
+    return h.map((v, i) => `<rect x="${12 + i * 17}" y="${118 - v * 3.6}" width="13" height="${v * 3.6}" rx="3" fill="${i === 4 ? '#fff' : W(.45)}"/>`).join('')
+      + `<line x1="4" y1="118" x2="166" y2="118" stroke="${W(.7)}" stroke-width="1.5"/>` + T(6, 22, 'B(n, p)', 13, .85);
+  }
+  // 전체: 여러 과목 기호
+  return [['∫', 14, 62, 40, -6, .9], ['√x', 64, 40, 22, 0, .85], ['π', 128, 34, 24, 8, .65], ['lim', 52, 90, 18, -4, .75], ['Σ', 112, 92, 32, 6, .9], ['∞', 10, 118, 20, 0, .55], ['log', 64, 122, 15, 0, .6], ['f′(x)', 116, 124, 15, -6, .65]]
+    .map(([v, x, y, sz, r, o]) => `<text x="${x}" y="${y}" font-size="${sz}" fill="${W(o)}" font-style="italic" font-family="STIX Two Text, serif" transform="rotate(${r} ${x} ${y})">${v}</text>`).join('');
+}
+// 목록 맨 위 문구: 지금 할 일 (수업 중 → 안 푼 것 → 다시 풀 것 → 모두 풂)
+function renderHero(live, inSubject, stateOf, canRetry, subject) {
+  const todo = inSubject.filter((s) => stateOf(s) === 'todo').length;
+  const retry = inSubject.filter(canRetry).length;
+  const subj = subject === 'all' ? '모든 과목' : subject;
+  let main, sub;
+  if (live.length) { main = '지금 수업 중이에요'; sub = '아래 [수업 들어가기]를 눌러요'; }
+  else if (todo) { main = `안 푼 문제지 <b>${todo}</b>개`; sub = retry ? `다시 풀 수 있는 문제지 ${retry}개` : ''; }
+  else if (retry) { main = `다시 풀 수 있는 문제지 <b>${retry}</b>개`; sub = ''; }
+  else if (inSubject.length) { main = '모두 풀었어요'; sub = '다시 풀기는 날짜가 되면 열려요'; }
+  else { main = '아직 열린 문제지가 없어요'; sub = ''; }
+  $('hero-main').innerHTML = main;
+  $('hero-sub').innerHTML = [sub, subj].filter(Boolean).map(esc).join('<br>');
+  $('hero-art').innerHTML = heroArt(subject);
+}
 // 문제지 종류 (학습지 · 실전 점검 · 보충 …, 교사가 정함). 고른 것은 기억하지 않음
 let kindFilter = 'all';
 function renderSetList() {
@@ -191,6 +247,13 @@ function renderSetList() {
     if (last.score >= last.total) return 'perfect';
     return t.length < MAX_TRIES ? 'retry' : 'over';
   };
+  // 지금 바로 다시 풀 수 있는지 (다 맞지 않았고 · 기회가 남았고 · 기다리는 날이 지남)
+  const canRetry = (s) => {
+    if (stateOf(s) !== 'retry') return false;
+    const t = done.get(s.id);
+    return kstDay(t[t.length - 1].created_at) + RETRY_DAYS <= kstDay(Date.now());
+  };
+  renderHero(live, bySubject, stateOf, canRetry, sel);
   const STATES = [['all', '전체'], ['todo', '안 푼 것'], ['retry', '다시 풀 것'], ['perfect', '다 맞음'], ['over', '기회 끝']];
   if (!STATES.some(([v]) => v === doneFilter)) doneFilter = 'all';
   $('f-done').innerHTML = STATES.map(([v, t]) => {
@@ -213,14 +276,14 @@ function renderSetList() {
     const btn = tries.length === 0
       ? `<button class="primary" data-set="${esc(s.id)}" data-title="${esc(s.title)}" data-mode="${esc(s.mode || 'all')}">풀기</button>`
       : `<div class="set-btns">${left > 0
-          && !wait ? `<button data-set="${esc(s.id)}" data-title="${esc(s.title)}" data-mode="${esc(s.mode || 'all')}">풀기</button>` : ''}
-          <button class="primary" data-review="${esc(s.id)}" data-title="${esc(s.title)}">해설</button></div>`;
+          && !wait ? `<button class="primary" data-set="${esc(s.id)}" data-title="${esc(s.title)}" data-mode="${esc(s.mode || 'all')}">풀기</button>` : ''}
+          <button class="soft" data-review="${esc(s.id)}" data-title="${esc(s.title)}">해설</button></div>`;
     const scores = tries.map((a, k) => `<span class="try-n">${k + 1}회</span> ${a.score}/${a.total}`);
     return `
       <li class="set-row${tries.length ? ' set-done' : ''}"><strong class="set-title">${esc(s.title)}</strong>
         <div class="muted small set-meta">${sel === 'all' ? `<span class="subject-tag">${esc(subjOf(s))}</span> · ` : ''}${s.problem_count}문항 <span class="pill mode-pill">${MODE_LABEL[s.mode] || MODE_LABEL.all}</span></div>
         ${tries.length ? '' : btn}
-        ${tries.length ? `<div class="set-tries"><span class="done-mark">✓ 완료 <span class="done-score">${scores[0]}</span></span>${scores.slice(1).map((x) => `<span class="done-mark more">${x}</span>`).join('')}${stateOf(s) === 'perfect' ? '<span class="perfect-tag">다 맞음</span>' : left > 0 && wait ? `<span class="retry-wait" title="다시 풀기는 마지막으로 푼 날부터 ${RETRY_DAYS}일 뒤부터">다시 풀기 ${fromLabel()}</span>` : ''}</div>${btn}` : ''}</li>`;
+        ${tries.length ? `<div class="set-tries"><span class="done-mark">✓ 완료 <span class="done-score">${scores[0]}</span></span>${scores.slice(1).map((x) => `<span class="done-mark more">${x}</span>`).join('')}${stateOf(s) === 'perfect' ? '<span class="perfect-tag">다 맞음</span>' : left > 0 && wait ? `<span class="retry-wait" title="다시 풀기는 마지막으로 푼 날부터 ${RETRY_DAYS}일 뒤부터">다시 풀기 ${fromLabel()}</span>` : ''}${(() => { const l = tries[tries.length - 1]; const p = l.total ? Math.round(100 * l.score / l.total) : 0; return `<span class="try-bar" title="가장 최근 ${p}%"><i style="width:${p}%"></i></span>`; })()}</div>${btn}` : ''}</li>`;
   }).join('');
 }
 $('f-subject').addEventListener('change', (ev) => {

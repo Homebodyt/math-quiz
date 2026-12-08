@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>수학 문제 풀기</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=68">
+  <link rel="stylesheet" href="css/style.css?v=70">
   <link rel="manifest" href="manifest-student.webmanifest">
   <link rel="icon" href="icons/student-192.png">
   <link rel="apple-touch-icon" href="icons/student-192.png">
-  <meta name="theme-color" content="#0a8a3a">
+  <meta name="theme-color" content="#ffa766">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
 </head>
@@ -50,8 +50,11 @@
     </section>
 
     <!-- 2. 문제지 선택 -->
-    <section id="view-sets" class="card hidden">
-      <h1>문제지 선택</h1>
+    <section id="view-sets" class="sets-view hidden">
+      <div class="sets-hero">
+        <div class="hero-text"><h1 id="hero-main">문제지</h1><p id="hero-sub"></p></div>
+        <svg id="hero-art" class="hero-art" viewBox="0 0 170 130" aria-hidden="true"></svg>
+      </div>
       <div id="class-note" class="notice hidden"></div>
       <div id="live-sets"></div>
       <div id="font-tip" class="notice font-tip hidden">
@@ -232,6 +235,6 @@
       <p class="muted small">틀린 문제만 풀어도 다시 풀기 1번을 써요. 다음 다시 풀기는 3일 뒤부터 할 수 있어요. 점수는 전에 맞힌 문제까지 합쳐서 계산해요.</p>
     </div>
   </dialog>
-  <script type="module" src="js/student.js?v=38"></script>
+  <script type="module" src="js/student.js?v=40"></script>
 </body>
 </html>

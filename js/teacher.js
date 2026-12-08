@@ -1,8 +1,8 @@
-import { api, isDemo } from './api.js?v=15';
+import { api, isDemo } from './api.js?v=16';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=1';
-import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars } from './config.js?v=13';
+import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars, SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=13';
 
 const $ = (id) => document.getElementById(id);
 const state = { problems: [], sets: [], summary: [], tab: 'dash', last: null };
@@ -58,11 +58,12 @@ document.addEventListener('mousemove', (e) => {
 function setTab(tab) {
   state.tab = tab;
   document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
-  for (const t of ['dash', 'bank', 'sets', 'students']) $('tab-' + t).classList.toggle('hidden', t !== tab);
+  for (const t of ['dash', 'bank', 'sets', 'students', 'tasks']) $('tab-' + t).classList.toggle('hidden', t !== tab);
   if (tab === 'dash') renderDash();
   if (tab === 'bank') renderBank();
   if (tab === 'sets') renderSets();
   if (tab === 'students') renderStudents();
+  if (tab === 'tasks') renderTasks();
 }
 $('tabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (b) setTab(b.dataset.tab); });
 
@@ -925,6 +926,214 @@ $('form-set').addEventListener('submit', async (e) => {
     setTab('sets');
     toast('문제지를 저장했습니다');
   } catch (err) { $('s-error').textContent = err.message; }
+});
+
+// ---------------- 수행평가 ----------------
+const TK_KIND = { photo: '사진', file: '파일', text: '글', pen: '펜' };
+const tkState = { tasks: [], editing: null, opening: null, subsTask: null, subs: [], roster: null, cls: 'all' };
+const whenK = (s) => { let d = new Date(s); const midnight = d.getHours() === 0 && d.getMinutes() === 0;
+  if (midnight) d = new Date(d - 60e3);   // 자정은 '그날 밤 12시'로
+  const today = d.toDateString() === new Date().toDateString();
+  if (midnight) return `${today ? '오늘' : `${d.getMonth() + 1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]})`} 밤 12시`;
+  return `${today ? '오늘' : `${d.getMonth() + 1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]})`} ${d.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })}`; };
+const tkOpen = (t) => !!t.is_open && (!t.open_until || new Date(t.open_until) > new Date());
+const agoText = (s) => { const m = Math.round((Date.now() - new Date(s)) / 60e3); return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`; };
+
+async function renderTasks() {
+  $('task-list').innerHTML = '<li class="muted">불러오는 중…</li>';
+  renderDrive();
+  try {
+    tkState.tasks = await api.listTasks();
+    $('task-list').innerHTML = tkState.tasks.map((t) => {
+      const on = tkOpen(t);
+      return `<li class="tset">
+        <div class="tset-1"><strong class="tset-title">${esc(t.title)}</strong>
+          <button class="sw ${on ? 'on' : ''}" data-tk-open="${esc(t.id)}" aria-pressed="${on}"><span class="sw-knob"></span>${on ? '받는 중' : '닫힘'}</button></div>
+        <div class="tset-2"><span class="muted small grow">${on ? `<b class="tk-on">${t.open_until ? esc(whenK(t.open_until)) + '까지' : '닫을 때까지'}</b> · ` : ''}${esc(t.subject)} · ${t.kinds.map((k) => TK_KIND[k]).join('·')} · 제출 ${t.sub_count}명</span>
+          <button class="link small" data-tk-subs="${esc(t.id)}">제출 현황</button><button class="link small" data-tk-edit="${esc(t.id)}">수정</button><button class="link small danger" data-tk-del="${esc(t.id)}">삭제</button></div></li>`;
+    }).join('') || '<li class="muted">아직 수행평가가 없어요. [+ 만들기]를 누르세요.</li>';
+  } catch (e) { $('task-list').innerHTML = ''; fail(e); }
+}
+async function renderDrive() {
+  $('drive-box').innerHTML = '<span class="muted">드라이브 연결 확인 중…</span>';
+  try {
+    const st = await api.getSyncStatus();
+    const fresh = st.synced_at && Date.now() - new Date(st.synced_at) < 20 * 60e3;
+    $('drive-box').innerHTML = `<span class="dot${fresh ? ' on' : ''}"></span><div class="grow"><strong>구글 드라이브 ${st.has_key && st.synced_at ? '연결됨' : '연결 안 됨'}</strong>
+      <div class="small muted">${st.synced_at ? `마지막으로 가져간 때: ${esc(agoText(st.synced_at))}${fresh ? '' : ' (5분마다 와야 해요. 멈췄으면 Apps Script를 확인하세요)'}` : '학생이 낸 것은 앱에 저장돼요. 연결하면 드라이브로 옮겨져요.'}</div></div>
+      <button id="btn-drive" class="small-btn${st.has_key && st.synced_at ? '' : ' primary'}">${st.has_key && st.synced_at ? '설정' : '연결하기'}</button>`;
+  } catch (e) { $('drive-box').innerHTML = `<span class="muted small">${esc(e.message)}</span>`; }
+}
+$('drive-box').addEventListener('click', (e) => {
+  if (!e.target.closest('#btn-drive')) return;
+  $('drive-code-box').classList.add('hidden'); $('drive-error').textContent = '';
+  $('dlg-drive').showModal();
+});
+$('btn-sync-key').addEventListener('click', async () => {
+  const st = await api.getSyncStatus().catch(() => ({}));
+  if (st.has_key && !confirm('이미 만든 연결 코드가 있어요. 새로 만들면 예전 코드는 멈춰요.\n(Apps Script에 새 코드를 다시 붙여 넣어야 해요) 새로 만들까요?')) return;
+  $('drive-error').textContent = '';
+  try {
+    const [key, code] = await Promise.all([api.newSyncKey(), fetch('google/drive-sync.gs?v=1').then((r) => { if (!r.ok) throw new Error('코드 파일을 못 받았어요.'); return r.text(); })]);
+    $('drive-code').value = code.replace('__SUPABASE_URL__', SUPABASE_URL || '(데모 모드)').replace('__ANON_KEY__', SUPABASE_ANON_KEY || '(데모 모드)').replace('__SYNC_KEY__', key);
+    $('drive-code-box').classList.remove('hidden');
+    renderDrive();
+  } catch (e) { $('drive-error').textContent = e.message; }
+});
+$('btn-copy-code').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('drive-code').value); toast('코드를 복사했어요'); }
+  catch { $('drive-code').select(); document.execCommand('copy'); toast('코드를 복사했어요'); }
+});
+
+// 만들기 · 고치기
+function editTask(t = null) {
+  tkState.editing = t;
+  $('dlg-task-title').textContent = t ? '수행평가 고치기' : '수행평가 만들기';
+  $('k-title').value = t?.title || '';
+  const last = localStorage.getItem('math-quiz-teacher-subject');
+  const sub = t?.subject || (SUBJECTS.includes(last) ? last : '확률과 통계');
+  $('k-subject').innerHTML = [...new Set([...SUBJECTS, sub])].map((x) => `<option${x === sub ? ' selected' : ''}>${esc(x)}</option>`).join('');
+  $('k-guide').value = t?.guide || '';
+  document.querySelectorAll('[name="k-kind"]').forEach((c) => { c.checked = t ? t.kinds.includes(c.value) : true; });
+  $('k-error').textContent = '';
+  $('dlg-task').showModal();
+}
+$('btn-new-task').addEventListener('click', () => editTask());
+$('form-task').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const kinds = [...document.querySelectorAll('[name="k-kind"]:checked')].map((c) => c.value);
+  if (!kinds.length) { $('k-error').textContent = '받을 것을 하나 이상 고르세요.'; return; }
+  try {
+    await api.saveTask({ id: tkState.editing?.id, title: $('k-title').value.trim(), subject: $('k-subject').value, guide: $('k-guide').value.trim(), kinds });
+    $('dlg-task').close(); toast('저장했어요'); renderTasks();
+  } catch (err) { $('k-error').textContent = err.message; }
+});
+$('task-list').addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const t = tkState.tasks.find((x) => x.id === (b.dataset.tkOpen || b.dataset.tkEdit || b.dataset.tkDel || b.dataset.tkSubs));
+  if (!t) return;
+  try {
+    if (b.dataset.tkEdit) editTask(t);
+    else if (b.dataset.tkSubs) openSubs(t);
+    else if (b.dataset.tkDel) {
+      if (!confirm(`‘${t.title}’을(를) 지울까요?\n제출한 것(${t.sub_count}명)도 앱에서 모두 지워져요. 이미 드라이브로 옮긴 파일은 드라이브에 남아요.`)) return;
+      await api.deleteTask(t.id); toast('지웠어요'); renderTasks();
+    } else if (b.dataset.tkOpen) {
+      if (tkOpen(t)) {
+        if (!confirm(`‘${t.title}’ 제출 받기를 닫을까요?\n학생들이 더 이상 낼 수 없어요.`)) return;
+        await api.setTaskOpen(t.id, false); toast('닫았어요'); renderTasks();
+      } else { tkState.opening = t; $('op-title').textContent = t.title; $('dlg-open').showModal(); }
+    }
+  } catch (err) { fail(err); }
+});
+$('dlg-open').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-min]'); if (!b) return;
+  const now = new Date();
+  let min = null;
+  if (b.dataset.min === 'today' || b.dataset.min === 'week') {
+    const end = new Date(now); end.setHours(24, 0, 0, 0);
+    if (b.dataset.min === 'week') end.setDate(end.getDate() + ((7 - now.getDay()) % 7));
+    min = Math.max(1, Math.round((end - now) / 60e3));
+  } else if (b.dataset.min) min = Number(b.dataset.min);
+  try {
+    await api.setTaskOpen(tkState.opening.id, true, min);
+    $('dlg-open').close(); toast('제출 받기를 열었어요'); renderTasks();
+  } catch (err) { fail(err); $('dlg-open').close(); }
+});
+
+// 제출 현황
+async function openSubs(t) {
+  tkState.subsTask = t; tkState.cls = 'all';
+  $('sb-title').textContent = t.title;
+  $('sb-state').textContent = tkOpen(t) ? `제출 받는 중 · ${t.open_until ? whenK(t.open_until) + '까지' : '닫을 때까지'}` : '닫힘';
+  $('dlg-subs').showModal();
+  await loadSubs();
+}
+async function loadSubs() {
+  $('sb-error').textContent = '';
+  $('sb-body').innerHTML = '<p class="muted">불러오는 중…</p>';
+  try {
+    const [subs, roster] = await Promise.all([api.listTaskSubs(tkState.subsTask.id), tkState.roster ? tkState.roster : api.listStudents().catch(() => [])]);
+    tkState.subs = subs; tkState.roster = roster;
+    renderSubs();
+  } catch (e) { $('sb-body').innerHTML = ''; $('sb-error').textContent = e.message; }
+}
+$('sb-refresh').addEventListener('click', () => { tkState.roster = null; loadSubs(); });
+$('sb-class').addEventListener('change', (e) => { tkState.cls = e.target.value; renderSubs(); });
+function renderSubs() {
+  const { subs, roster } = tkState;
+  const counts = new Map();
+  for (const st of roster) counts.set(classOf(st.student_no), (counts.get(classOf(st.student_no)) || 0) + 1);
+  for (const s of subs) if (!counts.has(classOf(s.student_no))) counts.set(classOf(s.student_no), 0);
+  const cls = tkState.cls;
+  $('sb-class').innerHTML = `<option value="all">전체</option>` + [...counts].sort(([a], [b]) => a.localeCompare(b, 'ko', { numeric: true }))
+    .map(([c, n]) => `<option value="${esc(c)}"${c === cls ? ' selected' : ''}>${esc(c)} (${n}명)</option>`).join('');
+  const inCls = (no) => cls === 'all' || classOf(no) === cls;
+  const shown = subs.filter((s) => inCls(s.student_no));
+  const doneNos = new Set(subs.filter((s) => s.complete).map((s) => s.student_no));
+  const missing = roster.filter((st) => inCls(st.student_no) && !doneNos.has(st.student_no));
+  const moved = shown.filter((s) => s.synced_at && s.complete).length;
+  $('sb-kpis').innerHTML = `<div><b>${shown.filter((s) => s.complete).length}</b><span>낸 학생</span></div><div><b>${missing.length}</b><span>안 낸 학생</span></div><div><b>${moved}</b><span>드라이브로 옮김</span></div>`;
+  const badge = (s) => {
+    const n = {}; for (const f of s.task_files) n[f.kind] = (n[f.kind] || 0) + 1;
+    return [...Object.entries(n).map(([k, c]) => `${TK_KIND[k]}${c > 1 ? ' ' + c : ''}`), s.body.trim() ? `글 ${s.body.trim().length}자` : ''].filter(Boolean).join(' · ');
+  };
+  const status = (s) => !s.complete ? '<span class="pill warn-pill">올리다 멈춤</span>'
+    : s.synced_at ? `<span class="pill ok-pill">드라이브 ✓</span>` : '<span class="pill">옮기기 기다림</span>';
+  $('sb-body').innerHTML = `
+    ${shown.length ? `<div class="sb-list">${shown.map((s) => `
+      <details class="sb-item" data-sub="${esc(String(s.id))}">
+        <summary><strong>${esc(s.student_no)} ${esc(s.student_name || '')}</strong><span class="muted small">${esc(whenK(s.submitted_at))}${s.version > 1 ? ` · ${s.version}번째` : ''}</span>
+          <span class="small sb-badge">${esc(badge(s))}</span>${status(s)}</summary>
+        <div class="sb-detail"></div>
+      </details>`).join('')}</div>` : '<p class="muted">아직 낸 학생이 없어요.</p>'}
+    ${missing.length ? `<h3 class="sb-h">안 낸 학생 ${missing.length}명</h3><div class="sb-missing">${missing.map((st) => `<span>${esc(st.student_no)} ${esc(st.student_name)}</span>`).join('')}</div>` : ''}`;
+}
+$('sb-body').addEventListener('toggle', async (e) => {
+  const d = e.target;
+  if (!d.matches?.('details.sb-item') || !d.open || d.dataset.loaded) return;
+  d.dataset.loaded = '1';
+  const s = tkState.subs.find((x) => String(x.id) === d.dataset.sub);
+  const box = d.querySelector('.sb-detail');
+  const driveFile = (id) => `https://drive.google.com/file/d/${encodeURIComponent(id)}/view`;
+  box.innerHTML = `
+    ${s.body.trim() ? `<div class="sb-text">${esc(s.body)}</div>` : ''}
+    <div class="sb-files">${s.task_files.map((f) => `<div class="sb-file" data-fid="${esc(String(f.id))}" data-kind="${f.kind}" data-name="${esc(f.name)}">
+      <div class="small"><strong>${esc(TK_KIND[f.kind])}</strong> ${esc(f.name)} <span class="muted">${Math.max(1, Math.round(f.size / 1024))}KB</span>
+      ${f.drive_id ? `<a href="${driveFile(f.drive_id)}" target="_blank" rel="noopener">드라이브에서 열기 ↗</a>` : f.kind === 'file' ? '<button type="button" class="link small" data-dl>내려받기</button>' : ''}</div>
+      ${!f.drive_id && f.kind !== 'file' ? '<div class="sb-img muted small">그림 불러오는 중…</div>' : ''}</div>`).join('')}</div>
+    <div class="sb-actions">${s.drive_folder ? `<a href="https://drive.google.com/drive/folders/${encodeURIComponent(s.drive_folder)}" target="_blank" rel="noopener" class="small">드라이브 폴더 ↗</a>` : ''}
+      <button type="button" class="link small danger" data-del-sub>이 제출 지우기</button></div>`;
+  for (const el of box.querySelectorAll('.sb-file')) {
+    const img = el.querySelector('.sb-img');
+    if (!img) continue;
+    try {
+      const url = await api.getTaskFile(isDemo ? el.dataset.fid : Number(el.dataset.fid));
+      img.innerHTML = url ? `<a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="${esc(el.dataset.name)}"></a>` : '데모: 큰 파일은 저장하지 않았어요.';
+    } catch (err) { img.textContent = err.message; }
+  }
+}, true);
+$('sb-body').addEventListener('click', async (e) => {
+  const dl = e.target.closest('[data-dl]');
+  if (dl) {
+    const el = dl.closest('.sb-file');
+    dl.disabled = true;
+    try {
+      const url = await api.getTaskFile(isDemo ? el.dataset.fid : Number(el.dataset.fid));
+      if (!url) { alert('파일 내용이 없어요. (드라이브로 옮겨졌거나 데모 모드)'); return; }
+      const blob = await (await fetch(url)).blob();
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = el.dataset.name; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    } catch (err) { alert(err.message); } finally { dl.disabled = false; }
+    return;
+  }
+  const del = e.target.closest('[data-del-sub]');
+  if (del) {
+    const d = del.closest('details');
+    const s = tkState.subs.find((x) => String(x.id) === d.dataset.sub);
+    if (!confirm(`${s.student_no} ${s.student_name || ''}의 제출을 앱에서 지울까요?\n(드라이브로 옮긴 파일은 남아요. 제출 받는 중이면 학생이 다시 낼 수 있어요)`)) return;
+    try { await api.deleteTaskSub(s.id); toast('지웠어요'); loadSubs(); } catch (err) { alert(err.message); }
+  }
 });
 
 // ---------------- 로그인 / 시작 ----------------

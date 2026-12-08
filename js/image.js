@@ -1,5 +1,5 @@
 // 사진을 적당한 크기로 줄여서 업로드 용량을 아낍니다 (그래프 선이 뭉개지지 않도록 화질은 높게).
-export async function resizeImage(file, maxSide = 1400) {
+export async function resizeImage(file, maxSide = 1400, type = 'image/webp') {
   const bmp = await loadBitmap(file);
   const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
   const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
@@ -9,7 +9,7 @@ export async function resizeImage(file, maxSide = 1400) {
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, w, h);
   ctx.drawImage(bmp, 0, 0, w, h);
-  let blob = await new Promise((r) => canvas.toBlob(r, 'image/webp', 0.9));
+  let blob = type === 'image/webp' ? await new Promise((r) => canvas.toBlob(r, 'image/webp', 0.9)) : null;
   if (!blob || blob.type !== 'image/webp') blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.9));
   return blob;
 }

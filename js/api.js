@@ -19,6 +19,8 @@ function ok({ data, error }) {
   if (error) throw new Error(error.message);
   return data;
 }
+// 파일 → base64 글자 (data: 앞부분 뺌)
+async function blobToBase64(blob) { const u = await blobToDataUrl(blob); return u.slice(u.indexOf(',') + 1); }
 // 학생용 함수는 실패를 {"error": "..."} 로 돌려준다
 function unwrap(res) {
   if (res && res.error) throw new Error(res.error);
@@ -143,6 +145,55 @@ const supabaseApi = {
     }
     return all;
   },
+
+  // ---------- 수행평가 ----------
+  // 학생: 지금 제출 받는 과제 + 내 제출 상태
+  async listOpenTasks(no, name, pin) {
+    return unwrap(ok(await (await client()).rpc('get_open_tasks', { p_student_no: no, p_student_name: name, p_pin: pin })));
+  },
+  // 학생: 제출 (files: [{kind, name, mime, blob}]) → 글과 파일 목록을 먼저 보내고 파일을 하나씩 올림. onProgress(올린 수, 전체)
+  async submitTask(taskId, no, name, pin, body, files, onProgress = () => {}) {
+    const c = await client();
+    const meta = files.map((f) => ({ kind: f.kind, name: f.name, mime: f.mime || f.blob.type || 'application/octet-stream', size: f.blob.size }));
+    const r = unwrap(ok(await c.rpc('submit_task', { p_task_id: taskId, p_student_no: no, p_student_name: name, p_pin: pin, p_body: body, p_files: meta })));
+    for (let i = 0; i < files.length; i++) {
+      onProgress(i, files.length);
+      const data = await blobToBase64(files[i].blob);
+      unwrap(ok(await c.rpc('task_add_file', { p_file_id: r.file_ids[i], p_student_no: no, p_student_name: name, p_pin: pin, p_data: data })));
+    }
+    onProgress(files.length, files.length);
+    return r;
+  },
+  // 교사
+  async listTasks() {
+    const rows = ok(await (await client()).from('tasks').select('*, task_subs(count)').order('created_at', { ascending: false }));
+    return rows.map(({ task_subs, ...t }) => ({ ...t, sub_count: task_subs?.[0]?.count || 0 }));
+  },
+  async saveTask(t) {
+    const row = { title: t.title, subject: t.subject, guide: t.guide || '', kinds: t.kinds };
+    const c = await client();
+    if (t.id) return ok(await c.from('tasks').update(row).eq('id', t.id).select().single());
+    return ok(await c.from('tasks').insert(row).select().single());
+  },
+  async deleteTask(id) { ok(await (await client()).from('tasks').delete().eq('id', id)); },
+  async setTaskOpen(id, open, minutes = null) { return ok(await (await client()).rpc('set_task_open', { p_task_id: id, p_open: open, p_minutes: minutes })); },
+  // 제출 목록 (파일 내용은 빼고)
+  async listTaskSubs(taskId) {
+    return ok(await (await client()).from('task_subs')
+      .select('id, student_no, student_name, body, version, file_count, complete, submitted_at, synced_at, drive_folder, task_files(id, kind, name, mime, size, uploaded, drive_id)')
+      .eq('task_id', taskId).order('student_no'));
+  },
+  async deleteTaskSub(id) { ok(await (await client()).from('task_subs').delete().eq('id', id)); },
+  // 파일 하나 → data: 주소 (드라이브로 옮긴 뒤면 null)
+  async getTaskFile(id) {
+    const f = ok(await (await client()).from('task_files').select('mime, data').eq('id', id).single());
+    return f.data ? `data:${f.mime};base64,${f.data}` : null;
+  },
+  async newSyncKey() { return ok(await (await client()).rpc('new_sync_key')); },
+  async getSyncStatus() {
+    const r = ok(await (await client()).from('app_settings').select('synced_at, sync_key_hash').eq('id', 1).maybeSingle());
+    return { synced_at: r?.synced_at || null, has_key: !!r?.sync_key_hash };
+  },
 };
 
 // ===================== 데모 (localStorage) =====================
@@ -167,6 +218,7 @@ function demoRows(db) {
   });
 }
 
+const demoTaskOpen = (t) => !!t.is_open && (!t.open_until || new Date(t.open_until) > new Date());
 const demoApi = {
   async listOpenSets() {
     const db = load();
@@ -454,6 +506,72 @@ const demoApi = {
     }
     return delay({ rows: [...g.values()], items: [...it.values()] });
   },
+  // ---------- 수행평가 (데모: 큰 파일은 브라우저 저장 공간이 모자라 내용은 버리고 이름만 남김) ----------
+  async listOpenTasks(no, name, pin) {
+    if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('처음 화면에서 비밀번호를 먼저 정하세요.');
+    const db = load(); no = String(no).trim();
+    return delay((db.tasks || []).filter(demoTaskOpen).sort((a, b) => (b.opened_at || '').localeCompare(a.opened_at || '')).map((t) => {
+      const s = (db.taskSubs || []).find((x) => x.task_id === t.id && x.student_no === no);
+      return { id: t.id, title: t.title, subject: t.subject, guide: t.guide, kinds: t.kinds, open_until: t.open_until,
+        sub: s ? { submitted_at: s.submitted_at, complete: s.complete, body: s.body, version: s.version, files: s.task_files.map(({ kind, name, size }) => ({ kind, name, size })) } : null };
+    }));
+  },
+  async submitTask(taskId, no, name, pin, body, files, onProgress = () => {}) {
+    if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('처음 화면에서 비밀번호를 먼저 정하세요.');
+    const db = load(); no = String(no).trim();
+    const t = (db.tasks || []).find((x) => x.id === taskId);
+    if (!t || !demoTaskOpen(t)) throw new Error('지금은 제출 받는 시간이 아니에요.');
+    if (files.length > 10) throw new Error('파일은 10개까지 낼 수 있어요.');
+    if (!files.length && !String(body || '').trim()) throw new Error('낼 것이 없어요. 사진·파일·글·펜 중 하나는 넣어 주세요.');
+    if (files.some((f) => f.blob.size > 15 * 1024 * 1024)) throw new Error('파일 하나는 15MB까지 낼 수 있어요.');
+    const out = [];
+    for (let i = 0; i < files.length; i++) {
+      onProgress(i, files.length);
+      const f = files[i];
+      out.push({ id: uid(), kind: f.kind, name: f.name, mime: f.mime || f.blob.type, size: f.blob.size, uploaded: true, drive_id: null,
+        data: f.blob.size < 200000 ? await blobToDataUrl(f.blob) : null });
+    }
+    db.taskSubs ||= [];
+    let s = db.taskSubs.find((x) => x.task_id === taskId && x.student_no === no);
+    if (!s) { s = { id: uid(), task_id: taskId, student_no: no, student_name: db.students[no]?.name || name, version: 0 }; db.taskSubs.push(s); }
+    Object.assign(s, { body: body || '', version: s.version + 1, file_count: files.length, complete: true, submitted_at: new Date().toISOString(), synced_at: null, task_files: out });
+    try { save(db); } catch { throw new Error('데모: 브라우저 저장 공간이 모자라요. 작은 파일로 해 보세요.'); }
+    onProgress(files.length, files.length);
+    return delay({ status: 'ok', version: s.version, complete: true });
+  },
+  async listTasks() {
+    const db = load();
+    return delay((db.tasks || []).slice().sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .map((t) => ({ ...t, is_open: demoTaskOpen(t), sub_count: (db.taskSubs || []).filter((s) => s.task_id === t.id).length })));
+  },
+  async saveTask(t) {
+    const db = load(); db.tasks ||= [];
+    const row = { title: t.title, subject: t.subject, guide: t.guide || '', kinds: t.kinds };
+    let x = t.id && db.tasks.find((y) => y.id === t.id);
+    if (x) Object.assign(x, row);
+    else { x = { id: uid(), ...row, is_open: false, open_until: null, opened_at: null, created_at: new Date().toISOString() }; db.tasks.push(x); }
+    save(db); return delay(x);
+  },
+  async deleteTask(id) { const db = load(); db.tasks = (db.tasks || []).filter((t) => t.id !== id); db.taskSubs = (db.taskSubs || []).filter((s) => s.task_id !== id); save(db); },
+  async setTaskOpen(id, open, minutes = null) {
+    const db = load(); const t = db.tasks.find((x) => x.id === id);
+    if (open) Object.assign(t, { is_open: true, opened_at: new Date().toISOString(), open_until: minutes ? new Date(Date.now() + minutes * 60e3).toISOString() : null });
+    else Object.assign(t, { is_open: false, open_until: null });
+    save(db); return delay({ is_open: demoTaskOpen(t), open_until: t.open_until });
+  },
+  async listTaskSubs(taskId) {
+    const db = load();
+    return delay((db.taskSubs || []).filter((s) => s.task_id === taskId).sort((a, b) => a.student_no.localeCompare(b.student_no))
+      .map((s) => ({ ...s, task_files: s.task_files.map(({ data, ...f }) => f) })));
+  },
+  async deleteTaskSub(id) { const db = load(); db.taskSubs = (db.taskSubs || []).filter((s) => s.id !== id); save(db); },
+  async getTaskFile(id) {
+    const db = load();
+    for (const s of db.taskSubs || []) for (const f of s.task_files) if (f.id === id) return delay(f.data || null);
+    return delay(null);
+  },
+  async newSyncKey() { const db = load(); db.syncKey = true; save(db); return delay('demo0000000000000000000000000000000000000000demo'); },
+  async getSyncStatus() { const db = load(); return delay({ synced_at: null, has_key: !!db.syncKey }); },
   resetDemo() { localStorage.removeItem(KEY); },
 };
 

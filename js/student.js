@@ -1,13 +1,14 @@
-import { api, isDemo } from './api.js?v=15';
+import { api, isDemo } from './api.js?v=16';
 import { problemHtml, bodyHtml, mathText } from './paper.js?v=8';
-import { Pad, drawWorkThumb } from './pad.js?v=1';
+import { Pad, drawWorkThumb, workIsEmpty } from './pad.js?v=1';
+import { resizeImage } from './image.js?v=2';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
 import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay } from './config.js?v=13';
 
 const $ = (id) => document.getElementById(id);
 const STUDENT_KEY = 'math-quiz-student';   // 학번·이름 (다음에 자동 입력)
 const PIN_KEY = 'math-quiz-pin';           // 비밀번호는 이 창을 닫으면 사라짐 (sessionStorage)
-const VIEWS = ['view-login', 'view-sets', 'view-solve', 'view-timed', 'view-result', 'view-record', 'view-class'];
+const VIEWS = ['view-login', 'view-sets', 'view-solve', 'view-timed', 'view-result', 'view-record', 'view-class', 'view-task'];
 const MODE_LABEL = { all: '전체 보기', timed: '시간 재기', sheet: '답만 입력' };
 let student = null; // { no, name, pin }
 let current = null; // { set, problems, answers, times, idx, done }
@@ -112,7 +113,7 @@ async function doneSets() {
 }
 // 과목 필터: 고른 과목은 이 기기에 기억해 두고 다음에도 그 과목부터 보여 줌
 const SUBJECT_KEY = 'math-quiz-subject';
-let setCache = { sets: [], done: new Map() };
+let setCache = { sets: [], done: new Map(), tasks: [] };
 let doneFilter = 'all';
 // 갤럭시에서 폰 글꼴을 바꾸면 삼성 인터넷 등은 사이트 글꼴(명조·STIX)을 폰 글꼴로 덮어씀 → 크롬으로 열도록 안내
 // 확인 방법: 시험지 글꼴로 잰 글자 폭이 기본 글꼴과 같으면 덮어쓰인 것
@@ -149,8 +150,8 @@ async function showSets() {
   try {
     const sets = await api.listOpenSets();
     const notes = await submitLeftovers(sets);
-    const done = await doneSets();
-    setCache = { sets, done };
+    const [done, tasks] = await Promise.all([doneSets(), api.listOpenTasks(student.no, student.name, student.pin).catch(() => [])]);
+    setCache = { sets, done, tasks };
     renderSetList();
     $('class-note').innerHTML = notes.map((n) => `<p>${esc(n)}</p>`).join('');
     $('class-note').classList.toggle('hidden', !notes.length);
@@ -204,9 +205,11 @@ function renderHero(live, inSubject, stateOf, canRetry, subject) {
   const retry = inSubject.filter(canRetry).length;
   const subj = subject === 'all' ? '모든 과목' : subject;
   let main, sub;
+  const taskTodo = (setCache.tasks || []).filter((t) => !t.sub?.complete).length;
   if (live.length) { main = '지금 수업 중이에요'; sub = '아래 [수업 들어가기]를 눌러요'; }
+  else if (taskTodo) { main = `낼 수행평가 <b>${taskTodo}</b>개`; sub = '아래 [제출하기]를 눌러요'; }
   else if (todo) { main = `안 푼 문제지 <b>${todo}</b>개`; sub = retry ? `다시 풀 수 있는 문제지 ${retry}개` : ''; }
-  else if (retry) { main = `다시 풀 수 있는 문제지 <b>${retry}</b>개`; sub = ''; }
+  else if (retry) { main = `다시 풀 문제지 <b>${retry}</b>개`; sub = '틀린 문제만 골라 풀 수도 있어요'; }
   else if (inSubject.length) { main = '모두 풀었어요'; sub = '다시 풀기는 날짜가 되면 열려요'; }
   else { main = '아직 열린 문제지가 없어요'; sub = ''; }
   $('hero-main').innerHTML = main;
@@ -253,6 +256,7 @@ function renderSetList() {
     const t = done.get(s.id);
     return kstDay(t[t.length - 1].created_at) + RETRY_DAYS <= kstDay(Date.now());
   };
+  renderTaskCards();
   renderHero(live, bySubject, stateOf, canRetry, sel);
   const STATES = [['all', '전체'], ['todo', '안 푼 것'], ['retry', '다시 풀 것'], ['perfect', '다 맞음'], ['over', '기회 끝']];
   if (!STATES.some(([v]) => v === doneFilter)) doneFilter = 'all';
@@ -590,22 +594,23 @@ $('cl-list').addEventListener('click', () => {
   if (!confirm('목록으로 나갈까요?\n쓴 답과 풀이는 저장돼요. 다시 들어오면 이어서 풀 수 있어요.')) return;
   flushWork(); saveDraft(); leaveClass(); showSets();
 });
-// 펜 도구
-document.querySelector('.pad-tools').addEventListener('click', (e) => {
+// 펜 도구 (수업 화면 · 수행평가 화면이 같이 씀)
+function wirePadTools(bar, padOf) { bar.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
-  const pd = getPad();
+  const pd = padOf();
   if (b.dataset.color != null) pd.setColor(Number(b.dataset.color));
   else if (b.dataset.tool) pd.setTool(b.dataset.tool);
   else if (b.dataset.act === 'undo') pd.undo();
   else if (b.dataset.act === 'redo') pd.redo();
   else if (b.dataset.act === 'grow') { if (!pd.grow()) alert('더 늘릴 수 없어요.'); }
   else if (b.dataset.act === 'clear') { if (!pd.isEmpty() && confirm('이 문제 풀이를 모두 지울까요?')) pd.clear(); }
-  document.querySelectorAll('.pad-tools [data-color], .pad-tools [data-tool]').forEach((x) => {
+  bar.querySelectorAll('[data-color], [data-tool]').forEach((x) => {
     const on = pd.tool === 'pen' ? x.dataset.color != null && Number(x.dataset.color) === pd.color : x.dataset.tool === pd.tool;
     x.setAttribute('aria-pressed', String(on));
   });
-});
+}); }
+wirePadTools(document.querySelector('#view-class .pad-tools'), getPad);
 // 바뀐 풀이를 서버로 (실패하면 남겨 두고 다음에 다시)
 let flushing = false;
 async function flushWork() {
@@ -693,15 +698,158 @@ async function submitLeftovers(sets) {
 setInterval(async () => {
   if ($('view-sets').classList.contains('hidden') || document.visibilityState !== 'visible' || !student) return;
   try {
-    const sets = await api.listOpenSets();
+    const [sets, tasks] = await Promise.all([api.listOpenSets(), api.listOpenTasks(student.no, student.name, student.pin).catch(() => setCache.tasks)]);
     const key = (xs) => xs.filter((x) => x.live_on).map((x) => x.id + x.live_at).join();
-    if (key(sets) !== key(setCache.sets)) showSets();
+    const tkey = (xs) => (xs || []).map((x) => x.id + x.open_until).join();
+    if (key(sets) !== key(setCache.sets) || tkey(tasks) !== tkey(setCache.tasks)) showSets();
   } catch { /* 무시 */ }
 }, 15000);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !student) return;
   if (!$('view-sets').classList.contains('hidden')) showSets();
   else if (current?.mode === 'class' && !current.done && !$('view-class').classList.contains('hidden')) classPing();
+});
+
+// ---------------- 수행평가 제출 ----------------
+// 선생님이 [제출 받기]를 열어 둔 동안만. 사진 · 파일 · 글 · 펜 중 과제가 받는 것만 보임.
+// 글과 펜은 이 기기에 저절로 저장(제출하면 지움). 사진 · 파일은 화면을 나가면 다시 골라야 함
+const TASK_KIND = { photo: '사진', file: '파일', text: '글', pen: '펜' };
+const MAX_FILE = 15 * 1024 * 1024;
+let task = null, tkPad = null;
+const taskDraftKey = (id) => `math-quiz-task:${student?.no}:${id}`;
+const fmtWhen = (s) => { let d = new Date(s); const midnight = d.getHours() === 0 && d.getMinutes() === 0;
+  if (midnight) d = new Date(d - 60e3);   // 자정은 '그날 밤 12시'로
+  const today = d.toDateString() === new Date().toDateString();
+  if (midnight) return `${today ? '오늘' : `${d.getMonth() + 1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]})`} 밤 12시`;
+  return `${today ? '오늘' : `${d.getMonth() + 1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]})`} ${d.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })}`; };
+const untilText = (t) => (t.open_until ? `${fmtWhen(t.open_until)}까지 낼 수 있어요` : '선생님이 닫을 때까지 낼 수 있어요');
+function subSummary(sub) {
+  const n = {}; for (const f of sub.files || []) n[f.kind] = (n[f.kind] || 0) + 1;
+  const parts = Object.entries(n).map(([k, c]) => `${TASK_KIND[k]} ${c}`);
+  if ((sub.body || '').trim()) parts.push(`글 ${sub.body.trim().length}자`);
+  return parts.join(' · ');
+}
+function renderTaskCards() {
+  const ts = setCache.tasks || [];
+  $('task-cards').innerHTML = ts.map((t) => {
+    const s = t.sub;
+    const state = !s ? '<span class="tk-state todo">아직 안 냈어요</span>'
+      : !s.complete ? '<span class="tk-state warn">파일을 다 올리지 못했어요. 다시 내 주세요</span>'
+      : `<span class="tk-state ok">✓ ${esc(fmtWhen(s.submitted_at))} 냄 · ${esc(subSummary(s))}</span>`;
+    return `<div class="task-card${s?.complete ? ' done' : ''}"><div class="tk-tag">수행평가</div>
+      <strong>${esc(t.title)}</strong><span class="small tk-until">${esc(untilText(t))} · ${t.kinds.map((k) => TASK_KIND[k]).join(' · ')}</span>
+      ${state}<button class="${s?.complete ? 'soft' : 'primary'}" data-task="${esc(t.id)}">${s?.complete ? '다시 내기' : '제출하기'}</button></div>`;
+  }).join('');
+}
+$('task-cards').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-task]');
+  if (b) openTask(setCache.tasks.find((t) => t.id === b.dataset.task));
+});
+function openTask(t) {
+  if (!t) return;
+  const d = (() => { try { return JSON.parse(localStorage.getItem(taskDraftKey(t.id))) || {}; } catch { return {}; } })();
+  task = { t, photos: [], files: [], body: d.body ?? (t.sub?.body || ''), pen: d.pen || '' };
+  $('tk-title').textContent = t.title;
+  $('tk-when').textContent = `${t.subject} · ${untilText(t)}`;
+  $('tk-guide').innerHTML = t.guide ? t.guide.split('\n').map((l) => `<p>${esc(l)}</p>`).join('') : '';
+  const s = t.sub;
+  $('tk-prev').classList.toggle('hidden', !s);
+  $('tk-prev').innerHTML = !s ? '' : s.complete
+    ? `<strong>✓ ${esc(fmtWhen(s.submitted_at))}에 냈어요</strong> <span class="muted small">(${esc(subSummary(s))})</span><p class="small">다시 내면 앞에 낸 것은 모두 지워지고 새로 낸 것으로 바뀌어요. 사진 · 파일도 다시 넣어 주세요.</p>`
+    : '<strong class="warn-text">지난번에 파일을 다 올리지 못했어요.</strong><p class="small">다시 넣고 제출해 주세요.</p>';
+  for (const k of ['photo', 'file', 'text', 'pen']) $('tk-' + k).classList.toggle('hidden', !t.kinds.includes(k));
+  $('tk-body').value = task.body;
+  $('tk-error').textContent = ''; $('tk-progress').textContent = '';
+  $('tk-submit').disabled = false;
+  renderTaskFiles(); countBody();
+  show('view-task');
+  if (t.kinds.includes('pen')) {
+    if (!tkPad) {
+      tkPad = new Pad($('tk-pad-wrap'), $('tk-pad'), () => { task.pen = tkPad.data(); saveTaskDraft(); });
+      wirePadTools(document.querySelector('#tk-pen .pad-tools'), () => tkPad);
+    }
+    tkPad.load(task.pen);
+  }
+}
+function saveTaskDraft() {
+  if (!task) return;
+  try { localStorage.setItem(taskDraftKey(task.t.id), JSON.stringify({ body: task.body, pen: task.pen, at: Date.now() })); } catch { /* 저장 공간 부족 */ }
+}
+const fmtSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1024))}KB`);
+function renderTaskFiles() {
+  $('tk-photos').innerHTML = task.photos.map((p, i) => `<div class="tk-thumb"><img src="${p.url}" alt="사진 ${i + 1}"><button type="button" data-rm-photo="${i}" aria-label="사진 ${i + 1} 빼기">✕</button></div>`).join('');
+  $('tk-files').innerHTML = task.files.map((f, i) => `<li><span class="tk-fname">${esc(f.name)}</span><span class="muted small">${fmtSize(f.blob.size)}</span><button type="button" class="link small" data-rm-file="${i}">빼기</button></li>`).join('');
+}
+function countBody() { const n = $('tk-body').value.length; $('tk-body-n').textContent = n ? `${n}자` : ''; }
+$('tk-body').addEventListener('input', () => { task.body = $('tk-body').value; countBody(); saveTaskDraft(); });
+$('tk-photos').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-rm-photo]'); if (!b) return;
+  const [p] = task.photos.splice(Number(b.dataset.rmPhoto), 1); URL.revokeObjectURL(p.url); renderTaskFiles();
+});
+$('tk-files').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-rm-file]'); if (!b) return;
+  task.files.splice(Number(b.dataset.rmFile), 1); renderTaskFiles();
+});
+$('tk-photo-in').addEventListener('change', async (ev) => {
+  const list = [...ev.target.files]; ev.target.value = '';
+  $('tk-progress').textContent = '사진 줄이는 중…';
+  for (const f of list) {
+    let blob = f;
+    try { blob = await resizeImage(f, 2000, 'image/jpeg'); } catch { /* 줄이지 못하면 그대로 */ }
+    if (blob.size > MAX_FILE) { alert(`사진이 너무 커요: ${f.name}`); continue; }
+    task.photos.push({ blob, url: URL.createObjectURL(blob) });
+  }
+  $('tk-progress').textContent = '';
+  renderTaskFiles();
+});
+$('tk-file-in').addEventListener('change', (ev) => {
+  for (const f of ev.target.files) {
+    if (f.size > MAX_FILE) { alert(`‘${f.name}’은(는) ${fmtSize(f.size)}라서 낼 수 없어요. 15MB까지 낼 수 있어요.`); continue; }
+    if (!f.size) { alert(`‘${f.name}’은(는) 빈 파일이에요.`); continue; }
+    task.files.push({ blob: f, name: f.name });
+  }
+  ev.target.value = '';
+  renderTaskFiles();
+});
+// 펜 풀이 → 흰 바탕 PNG
+async function penPng(str) {
+  const tmp = document.createElement('canvas');
+  drawWorkThumb(tmp, str, 1000);
+  const c = document.createElement('canvas'); c.width = tmp.width; c.height = tmp.height;
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(tmp, 0, 0);
+  return new Promise((r) => c.toBlob(r, 'image/png'));
+}
+$('tk-back').addEventListener('click', () => {
+  if ((task.photos.length || task.files.length) && !confirm('목록으로 나갈까요?\n고른 사진 · 파일은 다시 골라야 해요. (글 · 펜은 저장돼요)')) return;
+  task = null; showSets();
+});
+$('tk-submit').addEventListener('click', async () => {
+  const t = task.t;
+  const files = [
+    ...task.photos.map((p, i) => ({ kind: 'photo', name: `사진 ${i + 1}.jpg`, mime: p.blob.type, blob: p.blob })),
+    ...task.files.map((f) => ({ kind: 'file', name: f.name, mime: f.blob.type, blob: f.blob })),
+  ];
+  if (t.kinds.includes('pen') && tkPad && !workIsEmpty(task.pen)) files.push({ kind: 'pen', name: '펜 풀이.png', mime: 'image/png', blob: await penPng(task.pen) });
+  const body = t.kinds.includes('text') ? task.body.trim() : '';
+  $('tk-error').textContent = '';
+  if (!files.length && !body) { $('tk-error').textContent = `낼 것이 없어요. ${t.kinds.map((k) => TASK_KIND[k]).join(' · ')} 중 하나는 넣어 주세요.`; return; }
+  if (files.length > 10) { $('tk-error').textContent = '사진 · 파일은 모두 합쳐 10개까지 낼 수 있어요.'; return; }
+  const what = [files.length ? `파일 ${files.length}개` : '', body ? `글 ${body.length}자` : ''].filter(Boolean).join(' · ');
+  if (!confirm(`${t.sub?.complete ? '앞에 낸 것을 지우고 ' : ''}${what}를 낼까요?`)) return;
+  $('tk-submit').disabled = true;
+  try {
+    await api.submitTask(t.id, student.no, student.name, student.pin, body, files,
+      (i, n) => { $('tk-progress').textContent = n ? `올리는 중 ${i} / ${n}…` : '보내는 중…'; });
+    localStorage.removeItem(taskDraftKey(t.id));
+    $('tk-progress').textContent = '';
+    alert('제출했어요!\n선생님이 열어 둔 동안에는 다시 낼 수 있어요.');
+    task = null; showSets();
+  } catch (e) {
+    if (isAuthError(e.message)) { authFailed(e.message); return; }
+    $('tk-progress').textContent = '';
+    $('tk-error').textContent = e.message + (/fetch|network|Failed/i.test(e.message) ? ' (인터넷 연결을 확인하고 다시 눌러 주세요)' : '');
+    $('tk-submit').disabled = false;
+  }
 });
 
 // ---------------- 시간 재며 한 문제씩 ----------------

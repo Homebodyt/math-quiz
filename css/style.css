@@ -1125,3 +1125,7 @@ body:has(#view-sets:not(.hidden)) .topbar svg.logo, .topbar:has(.top-links) svg.
   .topbar:has(.top-links) .tabs button { padding: 6px 9px; margin-right: 0; font-size: .92rem; }
 }
 @media (max-width: 370px) { .topbar:has(.top-links) .tabs button { padding: 6px 6px; font-size: .86rem; } }
+/* 폰 상태창(#ffa766)과 노을 띠 맨 위가 이어지게: 맨 위 70px는 상태창 색에서 노을로 서서히 (사용자 선택 ②) */
+body:has(#view-sets:not(.hidden)) { background: linear-gradient(180deg, #ffa766 0, rgba(255, 167, 102, 0) 70px) top / 100% 236px no-repeat, var(--sunset) top / 100% 236px no-repeat; }
+html:root:has(#view-login:not(.hidden)) { background: linear-gradient(180deg, #ffa766 0, rgba(255, 167, 102, 0) 90px) fixed, var(--sunset) fixed; }
+.topbar:has(.top-links) { background: linear-gradient(180deg, #ffa766 0, rgba(255, 167, 102, 0) 60px), var(--sunset); }

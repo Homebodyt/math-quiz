@@ -1235,3 +1235,6 @@ body:has(#view-sets:not(.hidden)) #who { color: var(--text); background: rgba(25
 #tab-dash > .seg button[aria-selected=true] { box-shadow: 0 2px 8px -3px rgba(90, 60, 20, .4); }
 /* 띠가 없는 화면(풀이 · 내 기록 …)도 윗줄을 상태창 색과 같게 → 경계선 없음 (사용자 요청) */
 .topbar { background: var(--top); backdrop-filter: none; }
+.open-until { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); display: grid; gap: 8px; }
+.open-until .field { margin: 0; }
+.open-until input { width: 100%; box-sizing: border-box; font: inherit; }

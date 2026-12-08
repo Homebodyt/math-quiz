@@ -1022,9 +1022,32 @@ $('task-list').addEventListener('click', async (e) => {
       if (tkOpen(t)) {
         if (!confirm(`‘${t.title}’ 제출 받기를 닫을까요?\n학생들이 더 이상 낼 수 없어요.`)) return;
         await api.setTaskOpen(t.id, false); toast('닫았어요'); renderTasks();
-      } else { tkState.opening = t; $('op-title').textContent = t.title; $('dlg-open').showModal(); }
+      } else {
+        tkState.opening = t; $('op-title').textContent = t.title; $('op-error').textContent = '';
+        // 기본값: 내일 이 시각(분은 0), 지금보다 앞은 못 고름
+        const pad = (n) => String(n).padStart(2, '0');
+        const local = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        const def = new Date(Date.now() + 864e5); def.setMinutes(0, 0, 0);
+        $('op-until').value = local(def); $('op-until').min = local(new Date());
+        $('dlg-open').showModal();
+      }
     }
   } catch (err) { fail(err); }
+});
+async function openTaskFor(min) {
+  try {
+    await api.setTaskOpen(tkState.opening.id, true, min);
+    $('dlg-open').close(); toast('제출 받기를 열었어요'); renderTasks();
+  } catch (err) { $('op-error').textContent = err.message; }
+}
+$('op-until-go').addEventListener('click', () => {
+  const v = $('op-until').value;
+  const end = v ? new Date(v) : null;
+  if (!end || isNaN(end)) { $('op-error').textContent = '날짜와 시간을 골라 주세요.'; return; }
+  const min = Math.ceil((end - Date.now()) / 60e3);
+  if (min < 1) { $('op-error').textContent = '지금보다 뒤의 시각을 골라 주세요.'; return; }
+  if (min > 60 * 24 * 60) { $('op-error').textContent = '60일 안으로 골라 주세요.'; return; }
+  openTaskFor(min);
 });
 $('dlg-open').addEventListener('click', async (e) => {
   const b = e.target.closest('button[data-min]'); if (!b) return;
@@ -1033,12 +1056,9 @@ $('dlg-open').addEventListener('click', async (e) => {
   if (b.dataset.min === 'today' || b.dataset.min === 'week') {
     const end = new Date(now); end.setHours(24, 0, 0, 0);
     if (b.dataset.min === 'week') end.setDate(end.getDate() + ((7 - now.getDay()) % 7));
-    min = Math.max(1, Math.round((end - now) / 60e3));
+    min = Math.max(1, Math.ceil((end - now) / 60e3));
   } else if (b.dataset.min) min = Number(b.dataset.min);
-  try {
-    await api.setTaskOpen(tkState.opening.id, true, min);
-    $('dlg-open').close(); toast('제출 받기를 열었어요'); renderTasks();
-  } catch (err) { fail(err); $('dlg-open').close(); }
+  openTaskFor(min);
 });
 
 // 제출 현황

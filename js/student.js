@@ -159,7 +159,8 @@ async function showSets() {
 }
 const subjOf = (s) => s.subject || '확률과 통계';
 // 목록 맨 위 그림: 고른 과목마다 다른 수학 그림 (흰 선, 노을색 바탕 위)
-const W = (o) => `rgba(255,255,255,${o})`;
+const W = (o) => `rgba(122,92,60,${o})`;   // 위쪽 띠 그림 색 (아이보리 바탕 위 갈색 선)
+const INK = '#7a5c3c';
 const T = (x, y, t, sz = 13, o = .9) => `<text x="${x}" y="${y}" font-size="${sz}" fill="${W(o)}" font-style="italic" font-family="STIX Two Text, serif">${t}</text>`;
 const pathOf = (f, x0, x1, step = 2) => { let d = ''; for (let x = x0; x <= x1; x += step) d += (d ? 'L' : 'M') + x + ' ' + f(x).toFixed(1); return d; };
 function heroArt(subject) {
@@ -170,29 +171,29 @@ function heroArt(subject) {
     // 로그함수 = 지수함수를 y = x에 대해 뒤집은 것
     let lp = ''; for (let u = 0; u <= 118; u += 2) { const v = 118 - 9 * Math.pow(2, (u - 30) / 22); const X = 14 + (118 - v), Y = 118 - (u - 14); if (X <= 170 && Y >= 4) lp += (lp ? 'L' : 'M') + X.toFixed(1) + ' ' + Y.toFixed(1); }
     return axis(118, 14) + `<line x1="14" y1="118" x2="124" y2="8" stroke="${W(.45)}" stroke-dasharray="4 4"/>`
-      + `<path d="${ex}" fill="none" stroke="#fff" stroke-width="2.5"/><path d="${lp}" fill="none" stroke="${W(.75)}" stroke-width="2"/>`
+      + `<path d="${ex}" fill="none" stroke="${INK}" stroke-width="2.5"/><path d="${lp}" fill="none" stroke="${W(.75)}" stroke-width="2"/>`
       + T(64, 22, 'y = 2ˣ', 13) + T(118, 92, 'y = log₂x', 12, .8);
   }
   if (subject === '미적분Ⅰ') {
     // 곡선과 접선 (미분계수)
     const f = (x) => 70 - 40 * Math.sin((x - 20) / 26);
     const x0 = 34, m = -40 / 26 * Math.cos((x0 - 20) / 26), y0 = f(x0);
-    return axis(118, 14) + `<path d="${pathOf(f, 14, 168)}" fill="none" stroke="#fff" stroke-width="2.5"/>`
+    return axis(118, 14) + `<path d="${pathOf(f, 14, 168)}" fill="none" stroke="${INK}" stroke-width="2.5"/>`
       + `<line x1="${x0 - 22}" y1="${(y0 - m * 22).toFixed(1)}" x2="${x0 + 34}" y2="${(y0 + m * 34).toFixed(1)}" stroke="${W(.75)}" stroke-width="1.6" stroke-dasharray="5 3"/>`
-      + `<circle cx="${x0}" cy="${y0.toFixed(1)}" r="4.5" fill="#fff"/>` + T(x0 + 12, y0 + 26, "f′(a)", 14);
+      + `<circle cx="${x0}" cy="${y0.toFixed(1)}" r="4.5" fill="${INK}"/>` + T(x0 + 12, y0 + 26, "f′(a)", 14);
   }
   if (subject === '미적분Ⅱ') {
     // 곡선 아래 넓이 (정적분)
     const f = (x) => 112 - (10 + 0.0055 * (x - 10) ** 2);
     let area = `M60 118`; for (let x = 60; x <= 132; x += 2) area += ` L${x} ${f(x).toFixed(1)}`; area += ' L132 118Z';
     return `<line x1="0" y1="118" x2="170" y2="118" stroke="${W(.6)}" stroke-width="1.5"/>`
-      + `<path d="${area}" fill="${W(.3)}"/><path d="${pathOf(f, 0, 160)}" fill="none" stroke="#fff" stroke-width="2.5"/>`
+      + `<path d="${area}" fill="${W(.3)}"/><path d="${pathOf(f, 0, 160)}" fill="none" stroke="${INK}" stroke-width="2.5"/>`
       + T(56, 130, 'a', 12) + T(129, 130, 'b', 12) + T(8, 40, '∫ f(x) dx', 15);
   }
   if (subject === '확률과 통계') {
     // 이항분포 막대그래프
     const h = [3, 8, 16, 24, 27, 22, 14, 7, 3];
-    return h.map((v, i) => `<rect x="${12 + i * 17}" y="${118 - v * 3.6}" width="13" height="${v * 3.6}" rx="3" fill="${i === 4 ? '#fff' : W(.45)}"/>`).join('')
+    return h.map((v, i) => `<rect x="${12 + i * 17}" y="${118 - v * 3.6}" width="13" height="${v * 3.6}" rx="3" fill="${i === 4 ? INK : W(.45)}"/>`).join('')
       + `<line x1="4" y1="118" x2="166" y2="118" stroke="${W(.7)}" stroke-width="1.5"/>` + T(6, 22, 'B(n, p)', 13, .85);
   }
   // 전체: 여러 과목 기호
@@ -208,12 +209,12 @@ function renderHero(live, inSubject, stateOf, canRetry, subject) {
   const taskTodo = (setCache.tasks || []).filter((t) => !t.sub?.complete).length;
   if (live.length) { main = '지금 수업 중이에요'; sub = '아래 [수업 들어가기]를 눌러요'; }
   else if (taskTodo) { main = `낼 수행평가 <b>${taskTodo}</b>개`; sub = '아래 [제출하기]를 눌러요'; }
-  else if (todo) { main = `안 푼 문제지 <b>${todo}</b>개`; sub = retry ? `다시 풀 수 있는 문제지 ${retry}개` : ''; }
-  else if (retry) { main = `다시 풀 문제지 <b>${retry}</b>개`; sub = '틀린 문제만 골라 풀 수도 있어요'; }
-  else if (inSubject.length) { main = '모두 풀었어요'; sub = '다시 풀기는 날짜가 되면 열려요'; }
+  else if (todo) { main = `안 푼 문제지 <b>${todo}</b>개`; sub = ''; }
+  else if (retry) { main = `다시 풀 문제지 <b>${retry}</b>개`; sub = ''; }
+  else if (inSubject.length) { main = '모두 풀었어요'; sub = ''; }
   else { main = '아직 열린 문제지가 없어요'; sub = ''; }
   $('hero-main').innerHTML = main;
-  $('hero-sub').innerHTML = [sub, subj].filter(Boolean).map(esc).join('<br>');
+  $('hero-sub').innerHTML = esc(sub);   // 과목은 아래 과목 버튼 줄에 보이므로 뺌 (띠를 작게)
   $('hero-art').innerHTML = heroArt(subject);
 }
 // 문제지 종류 (학습지 · 실전 점검 · 보충 …, 교사가 정함). 고른 것은 기억하지 않음
@@ -230,10 +231,11 @@ function renderSetList() {
   const saved = localStorage.getItem(SUBJECT_KEY);
   const subjects = [...new Set([...SUBJECTS, ...sets.map(subjOf)])];
   const sel = saved && subjects.includes(saved) ? saved : 'all';
-  $('f-subject').innerHTML = ['all', ...subjects].map((sub) =>
-    `<option value="${esc(sub)}"${sub === sel ? ' selected' : ''}>${sub === 'all' ? '전체' : esc(sub)}</option>`).join('');
+  // 과목: 이름이 다 보이는 버튼 줄 (고른 과목은 기기에 기억)
+  $('subj-chips').innerHTML = ['all', ...subjects].map((sub) =>
+    `<button type="button" data-subj="${esc(sub)}" aria-pressed="${sub === sel}">${sub === 'all' ? '전체' : esc(sub)}</button>`).join('');
   $('subject-hint').innerHTML = saved ? ''
-    : `<span class="subject-first">‘과목’ 상자를 눌러 내 과목을 골라 주세요. 다음부터 그 과목 문제지만 먼저 보여요.</span>`;
+    : `<span class="subject-first">위에서 내 과목을 눌러 주세요. 다음부터 그 과목 문제지만 먼저 보여요.</span>`;
   const bySubject = sets.filter((s) => sel === 'all' || subjOf(s) === sel);
   // 종류 상자: 정해 둔 순서(KINDS) 먼저, 새로 생긴 종류는 그 뒤에
   const kinds = [...new Set([...KINDS, ...bySubject.map(kindOf)])].filter((k) => bySubject.some((s) => kindOf(s) === k));
@@ -289,8 +291,10 @@ function renderSetList() {
         ${tries.length ? `<div class="set-tries"><span class="done-mark">✓ 완료 <span class="done-score">${scores[0]}</span></span>${scores.slice(1).map((x) => `<span class="done-mark more">${x}</span>`).join('')}${stateOf(s) === 'perfect' ? '<span class="perfect-tag">다 맞음</span>' : left > 0 && wait ? `<span class="retry-wait" title="다시 풀기는 마지막으로 푼 날부터 ${RETRY_DAYS}일 뒤부터">다시 풀기 ${fromLabel()}</span>` : ''}${(() => { const l = tries[tries.length - 1]; const p = l.total ? Math.round(100 * l.score / l.total) : 0; return `<span class="try-bar" title="가장 최근 ${p}%"><i style="width:${p}%"></i></span>`; })()}</div>${btn}` : ''}</li>`;
   }).join('');
 }
-$('f-subject').addEventListener('change', (ev) => {
-  localStorage.setItem(SUBJECT_KEY, ev.target.value);
+$('subj-chips').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-subj]');
+  if (!b) return;
+  localStorage.setItem(SUBJECT_KEY, b.dataset.subj);
   renderSetList();
 });
 $('f-done').addEventListener('change', (ev) => { doneFilter = ev.target.value; renderSetList(); });

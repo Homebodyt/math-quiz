@@ -1143,8 +1143,95 @@ html:root:has(#view-login:not(.hidden)) { background: linear-gradient(180deg, #f
   .topbar:has(#who) #who { font-size: .72rem; padding: 2px 7px !important; }
   .topbar:has(#who) button.link { font-size: .76rem; padding: 4px 2px; }
 }
-@media (max-width: 330px) { .topbar:has(#who) .brand { font-size: 0; gap: 0; } }   /* 아주 좁은 폰: 로고만
+@media (max-width: 330px) { .topbar:has(#who) .brand { font-size: 0; gap: 0; } }   /* 아주 좁은 폰: 로고만 */
 /* 학생 과목 상자: '확률과 통계'까지 다 보이게 (사용자 요청) */
 .sets-view .set-filters .sel-box:first-child { flex: 1; }
 @media (max-width: 400px) { .sets-view .set-filters .sel-box { padding-left: 8px; } .sets-view .set-filters .sel-box select { font-size: .88rem; } }
 @media (max-width: 370px) { .sets-view .set-filters { gap: 5px; } .sets-view .set-filters .sel-box { padding-left: 7px; } .sets-view .set-filters .sel-box select { font-size: .82rem; } }
+
+/* =====================================================================
+   디자인: 아이보리 · 베이지 (2026-12, 사용자 선택 — 학생 의견 '무채색이 좋다' 반영. 위 '노을' 구역을 덮어씀)
+   위쪽 띠 = 아이보리 → 모래색, 짙은 갈색 글씨 · 버튼. 띠 맨 위는 폰 상태창 색(#f1e9dc)과 같게 → 경계선 없음
+   ===================================================================== */
+:root {
+  --top: #f1e9dc;   /* 폰 상태창(theme-color)과 같은 색 */
+  --sunset: linear-gradient(180deg, #f1e9dc 0, rgba(241, 233, 220, 0) 70px), linear-gradient(135deg, #f1e9dc 0%, #e2d3bd 100%);
+  --btn-grad: #3a2f25;
+  --bg: #faf7f1; --surface: #ffffff; --border: #ece4d6; --text: #3a2f25; --text-2: #8a7b6a;
+  --accent: #8a5a2b; --accent-soft: #f1e8da; --bar: #b9895a; --track: #ece4d6;
+  --good: #3f7d5a; --good-soft: #e4f0e7; --critical: #b8452f; --critical-soft: #f8e7e2;
+  --shadow: 0 8px 22px -16px rgba(90, 60, 20, .45);
+  --heat-1: #f3ebdd; --heat-2: #e6d5bb; --heat-3: #d4b993; --heat-4: #bb966a; --heat-5: #96703f; --heat-6: #6b4b25;
+  --art: rgba(122, 92, 60, .9);
+}
+button:hover, label.btn:hover, .chip:hover { background: #f6efe4; }
+button.primary, .font-tip a.btn.primary { background: var(--btn-grad); color: #fbf6ee; box-shadow: none; }
+button.primary:hover { background: #4a3c2f; filter: none; }
+button.soft:hover { background: #eadfcc; }
+input[type=text], input[type=email], input[type=password], input[type=number], select, textarea, .chip, .fb-btn, .rec-level select, .sw { border-color: #e6dccb; }
+.pill, .sw { background: #f3ebdd; }
+.notice { background: #f6eee0; }
+.subject-first { border-color: #c9ad86; }
+.sc-first { border-color: #d9c4a5; }
+.result-item .exp, #view-login .notice, .item-body { background: #faf5ec; }
+table.data th { background: #f6efe4; }
+.acc-body { border-left-color: #e2d3bd; }
+.mbar { background: #ece4d6; }
+.sw .sw-knob { background: #d6cab8; }
+.sw.on { background: var(--btn-grad); color: #fbf6ee; }
+dialog { box-shadow: 0 24px 50px -20px rgba(60, 40, 20, .45); }
+.done-mark, .done-mark.more { background: #f1e8da; color: var(--accent); }
+.try-bar { background: #ece4d6; }
+.try-bar i { background: #b9895a; }
+#set-list > li.set-todo { box-shadow: inset 6px 0 0 #b9895a, var(--shadow); }
+#set-list > li.set-done { box-shadow: inset 6px 0 0 #e6dccb, var(--shadow); }
+#set-list > li.set-perfect { box-shadow: inset 6px 0 0 #8fb59a, var(--shadow); }
+
+/* 로그인: 화면 전체 아이보리 */
+html:root:has(#view-login:not(.hidden)) { background: linear-gradient(180deg, #f1e9dc 0, rgba(241, 233, 220, 0) 90px) fixed, linear-gradient(160deg, #f1e9dc, #e2d3bd) fixed; }
+#view-login.card { box-shadow: 0 24px 50px -20px rgba(90, 60, 20, .4); }
+.login-emblem { box-shadow: 0 0 0 6px #fff, 0 10px 22px -6px rgba(58, 47, 37, .45); }
+.login-emblem .emblem-curve { color: #f1e9dc; }
+#view-login label.field, #view-login .row { border-bottom-color: var(--border); }
+#view-login input::placeholder { color: #c2b4a2; }
+body:has(#view-login:not(.hidden)) .bg-deco span { color: rgba(122, 92, 60, .16); }
+
+/* 학생 문제지 목록: 위쪽 띠 (작게, 사용자 요청) */
+body:has(#view-sets:not(.hidden)) { background: var(--sunset) top / 100% 168px no-repeat, var(--bg); }
+body:has(#view-sets:not(.hidden)) .topbar,
+body:has(#view-sets:not(.hidden)) .topbar button.link,
+body:has(#view-sets:not(.hidden)) .topbar svg.logo { color: var(--text); }
+body:has(#view-sets:not(.hidden)) #who { color: var(--text); background: rgba(255, 255, 255, .6); }
+.sets-hero { min-height: 88px; padding: 0 0 18px; color: var(--text); }
+.hero-text h1 { font-size: 1.25rem; color: var(--text); }
+.hero-text h1 b { font-size: 1.5rem; }
+.hero-text p { color: var(--text-2); }
+.hero-art { width: 104px; height: 80px; }
+@media (max-width: 440px) { .hero-art { width: 96px; height: 74px; } }
+@media (max-width: 380px) { .hero-text h1 { font-size: 1.15rem; } }
+/* 과목: 이름이 다 보이는 버튼 줄 (사용자 요청) */
+.subj-chips { display: flex; gap: 4px; margin: 0 0 8px; overflow-x: auto; scrollbar-width: none; }
+.subj-chips::-webkit-scrollbar { display: none; }
+.subj-chips button { flex: 1 1 auto; width: auto; min-height: 0; padding: 7px 8px; font-size: .82rem; letter-spacing: -.02em; white-space: nowrap;
+  border-radius: 999px; background: var(--surface); border: none; box-shadow: var(--shadow); color: var(--text-2); font-weight: 600; }
+.subj-chips button[aria-pressed="true"] { background: var(--text); color: #fbf6ee; }
+@media (max-width: 370px) { .subj-chips button { padding: 7px 5px; font-size: .76rem; } }
+/* 수업 중 칸 · 수행평가 칸 */
+.live-card { background: #3a2f25; color: #fbf6ee; box-shadow: 0 12px 26px -16px rgba(58, 47, 37, .9); }
+.live-card .live-tag { color: #f0c9a0; }
+.live-card .live-dot { background: #f0c9a0; }
+.live-card button.primary { background: #fbf6ee; color: #3a2f25; }
+.task-card { box-shadow: inset 6px 0 0 #3a2f25, var(--shadow); }
+.task-card.done { box-shadow: inset 6px 0 0 #d9cbb5, var(--shadow); }
+.tk-tag { color: var(--accent); }
+.tk-prev { background: #f3ebdd; }
+
+/* 교사 화면 윗줄: 아이보리 띠, 짙은 갈색 글씨 */
+.topbar:has(.top-links) { background: var(--sunset); color: var(--text); }
+.topbar:has(.top-links) .logo, .topbar:has(.top-links) svg.logo, .topbar:has(.top-links) .top-links a, .topbar:has(.top-links) .top-links button.link { color: var(--text); }
+.topbar:has(.top-links) .tabs button { color: var(--text-2); }
+.topbar:has(.top-links) .tabs button[aria-selected=true] { background: var(--text); color: #fbf6ee; }
+#tab-dash > .seg { background: #f1e8da; }
+#tab-dash > .seg button[aria-selected=true] { box-shadow: 0 2px 8px -3px rgba(90, 60, 20, .4); }
+/* 띠가 없는 화면(풀이 · 내 기록 …)도 윗줄을 상태창 색과 같게 → 경계선 없음 (사용자 요청) */
+.topbar { background: var(--top); backdrop-filter: none; }

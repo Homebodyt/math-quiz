@@ -259,7 +259,7 @@ $('f-grade').value = String(tixGrade);
 $('f-grade').addEventListener('change', (e) => { tixGrade = Number(e.target.value); localStorage.setItem('math-quiz-dash-grade', String(tixGrade)); renderDash(); });
 function timeIndex(a) {
   for (const c of a.catList) { c.tix = null; c.tixStu = []; }
-  for (const st of a.stuList) st.tix = new Map();
+  for (const st of a.stuList) { st.tix = new Map(); st.tixAll = null; }
   if (!state.tix) return;
   const cls = $('f-class').value, dmax = Number($('f-diff').value) || 99, noLesson = dashView !== 'set' && $('f-ex').checked;
   const gi = tixGrade - 1, cat = new Map(), stu = new Map();
@@ -271,7 +271,13 @@ function timeIndex(a) {
     const k = no + '|' + category, s = stu.get(k) || { no, category, n: 0, sum: 0, ok: 0 }; s.n += +cnt; s.sum += sum; s.ok += okN; stu.set(k, s);
   }
   const stuOf = new Map(a.stuList.map((st) => [st.no, st]));
-  for (const s of stu.values()) { const st = stuOf.get(s.no); if (st && s.n >= TIX_MIN) st.tix.set(s.category, { v: s.sum / s.n, n: s.n, ok: s.ok }); }
+  const all = new Map();   // 학생 전체(모든 유형): 학생별 줄의 'N등급 ×1.3'
+  for (const s of stu.values()) {
+    const st = stuOf.get(s.no); if (!st) continue;
+    if (s.n >= TIX_MIN) st.tix.set(s.category, { v: s.sum / s.n, n: s.n, ok: s.ok });
+    const t = all.get(s.no) || { n: 0, sum: 0, ok: 0 }; t.n += s.n; t.sum += s.sum; t.ok += s.ok; all.set(s.no, t);
+  }
+  for (const [no, t] of all) if (t.n >= TIX_MIN) stuOf.get(no).tixAll = { v: t.sum / t.n, n: t.n, ok: t.ok };
   for (const c of a.catList) {
     const x = cat.get(c.name);
     if (x) c.tix = { v: x.sum / x.n, n: x.n, ok: x.ok };
@@ -438,7 +444,7 @@ function stuHtml(a, th) {
     <details class="acc" data-stu="${esc(st.no)}" data-q="${esc(st.no + ' ' + st.name)}"${one ? ' open' : ''}${!one && !stuMatch(st.no + ' ' + st.name) ? ' hidden' : ''}>
       <summary>
         <div class="acc-1"><span class="acc-name"><b>${esc(st.no)}</b> ${esc(st.name)}</span>${timeTag(st)}<span class="acc-val${v < th ? ' bad' : ''}">${v}%</span></div>
-        <div class="acc-2">${mbar(v, th)}<span class="acc-meta">${st.weak ? `<b class="bad">미도달 ${st.weak}개 유형</b>` : '<span class="good">모든 유형 도달</span>'}</span></div>
+        <div class="acc-2">${mbar(v, th)}${tixTag(st.tixAll)}<span class="acc-meta">${st.weak ? `<b class="bad">미도달 ${st.weak}개 유형</b>` : '<span class="good">모든 유형 도달</span>'}</span></div>
       </summary>
       <div class="acc-body">
         <ul class="cat-rows">${cats.map((c) => `<li><span class="cr-name">${esc(c.name)}</span>${mbar(c.v, th)}<span class="cr-v${c.v < th ? ' bad' : ''}">${c.v}%</span><span class="muted small cr-n">${c.ok}/${c.n}</span></li>`).join('')}</ul>

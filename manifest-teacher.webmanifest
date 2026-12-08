@@ -1,7 +1,7 @@
 {
   "id": "./teacher.html",
-  "name": "수학 한 걸음 (교사용)",
-  "short_name": "한 걸음 교사",
+  "name": "수학 한 걸음 T",
+  "short_name": "수학 한 걸음 T",
   "start_url": "./teacher.html",
   "scope": "./teacher.html",
   "display": "standalone",

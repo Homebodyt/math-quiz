@@ -1119,3 +1119,9 @@ body:has(#view-sets:not(.hidden)) .topbar svg.logo, .topbar:has(.top-links) svg.
 @media (max-width: 440px) { .hero-art { width: 128px; height: 98px; } }
 .sb-item summary .sb-badge { flex: 1 1 auto; }
 @media (max-width: 640px) { .sb-item summary .sb-badge { flex-basis: 100%; order: 3; } .sb-item summary .pill { order: 4; } }
+/* 교사 탭 5개가 폰 한 줄에 들어가게 */
+@media (max-width: 640px) {
+  .topbar:has(.top-links) .tabs { gap: 0; justify-content: space-between; }
+  .topbar:has(.top-links) .tabs button { padding: 6px 9px; margin-right: 0; font-size: .92rem; }
+}
+@media (max-width: 370px) { .topbar:has(.top-links) .tabs button { padding: 6px 6px; font-size: .86rem; } }

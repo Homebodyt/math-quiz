@@ -324,7 +324,7 @@ function setDetailHtml(a, th) {
   }
   for (const it of items) it.fb = fb.get(it.id);
   return `
-    <details class="acc" open>
+    <details class="acc">
       <summary><div class="acc-1"><span class="acc-name">학생 점수</span><span class="acc-meta">${low.length ? `<b class="bad">미도달 ${low.length}명</b>` : '<span class="good">모두 도달</span>'} / ${stus.length}명</span></div></summary>
       <div class="acc-body">
         ${low.length ? `${subH('low', '미도달', low.length, `점수 ${th}% 미만`)}${whoList(low, 'low')}

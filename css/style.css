@@ -1616,3 +1616,24 @@ details.acc[hidden] { display: none; }
 .td-line:active, .nty-main:active { background: #f7f1e8; }
 .hm:hover { background: var(--surface); filter: brightness(.99); }
 .hm:active { transform: scale(.99); }
+/* ---------- 태블릿 배치 (처음 화면 · 오답노트) ---------- */
+@media (min-width: 700px) {
+  .home-menu { grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .hm { position: relative; flex-direction: column; align-items: flex-start; gap: 12px; padding: 18px 18px 16px; }
+  .hm-ic { width: 52px; height: 52px; }
+  .hm-t span { white-space: normal; }
+  .hm-ar { display: none; }
+  .hm-badge { position: absolute; top: 16px; right: 16px; }
+}
+@media (min-width: 1000px) and (orientation: landscape) {
+  body:has(#view-home:not(.hidden)) main.wrap, body:has(#view-notes:not(.hidden)) main.wrap { max-width: 1060px; }
+  #view-home:not(.hidden) { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); column-gap: 16px; align-items: start; }
+  #view-home > .sets-hero { grid-column: 1 / -1; }
+  #view-home > :not(.sets-hero):not(.home-menu) { grid-column: 1; }
+  #view-home > .home-menu { grid-column: 2; grid-row: 2 / span 8; grid-template-columns: 1fr; }
+  #view-home .hm { flex-direction: row; align-items: center; padding: 16px; }
+  #view-home .hm-ar { display: block; }
+  #view-home .hm-badge { position: static; }
+  #view-notes:not(.hidden) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; align-items: start; }
+  #view-notes > .card { margin-top: 0; }
+}

@@ -316,11 +316,11 @@ const demoApi = {
     const out = [];
     for (const r of first.values()) {
       if (r.a.student_no !== no || r.seconds == null || !prob.has(r.problem_id)) continue;
-      const pool = [...first.values()].filter((x) => x.problem_id === r.problem_id && x.is_correct && x.seconds != null && !fast.has(x.attempt_id)).map((x) => x.seconds).sort((a, b) => a - b);
+      const pool = [...first.values()].filter((x) => x.problem_id === r.problem_id && x.is_correct && x.seconds > 5 && !fast.has(x.attempt_id)).map((x) => x.seconds).sort((a, b) => a - b);
       const q = (arr, f) => { if (!arr.length) return null; const pos = (arr.length - 1) * f, lo = Math.floor(pos); return Math.round(arr[lo] + (arr[Math.min(lo + 1, arr.length - 1)] - arr[lo]) * (pos - lo)); };
       const p = prob.get(r.problem_id), st = setOf.get(r.a.set_id);
       out.push({ problem_id: r.problem_id, set_id: r.a.set_id, set_title: st?.title || '', label: p.label || null, category: p.category, difficulty: p.difficulty || 2,
-        at: r.a.created_at, position: st ? st.problem_ids.indexOf(r.problem_id) : 0, my_sec: r.seconds, my_ok: r.is_correct, fast: fast.has(r.attempt_id),
+        at: r.a.created_at, position: st ? st.problem_ids.indexOf(r.problem_id) : 0, my_sec: r.seconds, my_ok: r.is_correct, fast: fast.has(r.attempt_id), guess: r.is_correct && r.seconds <= 5,
         n: pool.length, avg_sec: pool.length ? Math.round(pool.reduce((a, b) => a + b, 0) / pool.length) : null, top_sec: q(pool, 0.04) });
     }
     return delay(out.sort((x, y) => y.at.localeCompare(x.at) || x.position - y.position));

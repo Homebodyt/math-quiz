@@ -4,10 +4,13 @@
 --   상위 4% = 그 문항을 맞힌 학생들의 시간을 빠른 순으로 세웠을 때 앞에서 4% 되는 시간(percentile 0.04)
 --   평균    = 그 문항을 맞힌 학생들의 평균 시간
 -- 답만 빨리 입력한 응시(그 응시에서 시간이 잡힌 문항이 모두 10초 이하)는 계산에서 뺌(사용자 요청).
+-- 한 문제를 5초 이하로 맞힌 답(찍은 것)도 그 문제 계산에서 뺌(사용자 요청).
 
 create index if not exists responses_problem_idx on public.responses(problem_id);
 
 create or replace function public.fast_attempt_secs() returns int language sql immutable as $$ select 10 $$;
+-- 한 문제를 이 초 이하로 맞힌 답도 찍은 것으로 보고 그 문제 계산에서 뺌(사용자 요청)
+create or replace function public.guess_secs() returns int language sql immutable as $$ select 5 $$;
 
 create or replace function public.get_time_stats(p_student_no text, p_student_name text, p_pin text)
 returns jsonb language plpgsql security definer set search_path = public as $$
@@ -42,13 +45,14 @@ begin
              round(avg(f.seconds))::int avg_sec,
              round(percentile_cont(0.04) within group (order by f.seconds))::int top_sec
       from firsts f
-      where f.is_correct and f.seconds is not null and f.attempt_id not in (select attempt_id from fast)
+      where f.is_correct and f.seconds > public.guess_secs() and f.attempt_id not in (select attempt_id from fast)
       group by f.problem_id
     )
     select jsonb_agg(jsonb_build_object(
       'problem_id', m.problem_id, 'set_id', m.set_id, 'set_title', s.title, 'label', p.label, 'category', p.category,
       'difficulty', p.difficulty, 'at', m.created_at, 'position', i.position,
       'my_sec', m.seconds, 'my_ok', m.is_correct, 'fast', m.attempt_id in (select attempt_id from fast),
+      'guess', m.is_correct and m.seconds <= public.guess_secs(),
       'n', coalesce(st.n, 0), 'avg_sec', st.avg_sec, 'top_sec', st.top_sec)
       order by m.created_at desc, i.position)
     from mine m

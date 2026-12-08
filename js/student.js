@@ -1,4 +1,4 @@
-import { api, isDemo } from './api.js?v=18';
+import { api, isDemo } from './api.js?v=19';
 import { problemHtml, bodyHtml, mathText } from './paper.js?v=8';
 import { Pad, drawWorkThumb, workIsEmpty } from './pad.js?v=1';
 import { resizeImage } from './image.js?v=2';
@@ -1022,7 +1022,7 @@ function renderTimeStats(rows) {
   if (!rows) { card.classList.add('hidden'); return; }
   card.classList.remove('hidden');
   if (!rows.length) { $('rec-time').innerHTML = '<p class="muted small">아직 시간을 잰 문제가 없어요. 문제지를 풀면 문제마다 시간이 기록돼요.</p>'; return; }
-  const cmp = rows.filter((r) => r.my_ok && !r.fast && r.n >= TIME_MIN_N);
+  const cmp = rows.filter((r) => r.my_ok && !r.fast && !r.guess && r.n >= TIME_MIN_N);
   const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
   const myAvg = cmp.length ? mean(cmp.map((r) => r.my_sec)) : null;
   const dTop = cmp.length ? mean(cmp.map((r) => r.my_sec - r.top_sec)) : null;
@@ -1042,16 +1042,16 @@ function renderTimeStats(rows) {
       ${g.fast ? '<p class="muted small time-note">문제를 너무 빨리 지나가서(모두 10초 이하) 답만 입력한 것으로 보고 비교에서 뺐어요.</p>' : ''}
       <table class="time-tbl"><thead><tr><th>번호</th><th>내 시간</th><th>상위 4%</th><th>평균</th></tr></thead><tbody>
       ${g.list.sort((a, b) => (a.position ?? 0) - (b.position ?? 0)).map((r, i) => {
-        const ok = r.n >= TIME_MIN_N && !g.fast;
+        const ok = r.n >= TIME_MIN_N && !g.fast && !r.guess;
         return `<tr><td>${esc(r.label || String(i + 1))}${r.my_ok ? '' : ' <span class="bad small">✗</span>'}</td>
           <td><b>${fmtSec(r.my_sec)}</b></td>
           ${ok ? `<td>${fmtSec(r.top_sec)}<small class="${gapCls(r.my_sec - r.top_sec)}">${fmtGap(r.my_sec - r.top_sec)}</small></td>
                   <td>${fmtSec(r.avg_sec)}<small class="${gapCls(r.my_sec - r.avg_sec)}">${fmtGap(r.my_sec - r.avg_sec)}</small></td>`
-               : `<td colspan="2" class="muted small">${g.fast ? '비교 안 함' : `맞힌 학생 ${r.n}명 · 비교하기엔 적어요`}</td>`}</tr>`;
+               : `<td colspan="2" class="muted small">${g.fast ? '비교 안 함' : r.guess ? '5초 이하라 찍은 것으로 봐서 비교 안 함' : `맞힌 학생 ${r.n}명 · 비교하기엔 적어요`}</td>`}</tr>`;
       }).join('')}
       </tbody></table>
     </details>`).join('');
-  $('rec-time').innerHTML = sum + body + '<p class="muted small time-foot">상위 4% · 평균은 그 문제를 <b>맞힌 학생</b>들이 <b>처음 풀 때</b> 쓴 시간이에요. ✗는 내가 틀린 문제(위 요약에서는 빼요).</p>';
+  $('rec-time').innerHTML = sum + body + '<p class="muted small time-foot">상위 4% · 평균은 그 문제를 <b>맞힌 학생</b>들이 <b>처음 풀 때</b> 쓴 시간이에요(5초 이하로 맞힌 답은 찍은 것으로 보고 뺌). ✗는 내가 틀린 문제(위 요약에서는 빼요).</p>';
 }
 // 해설 '이해했어요 / 모르겠어요': 누른 것을 다시 누르면 표시 지움. 선생님 대시보드 문항별로 모임
 $('result-list').addEventListener('click', async (ev) => {

@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=26';
+import { api, isDemo, demoByUrl } from './api.js?v=27';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
@@ -57,13 +57,14 @@ document.addEventListener('mousemove', (e) => {
 
 // ---------------- 탭 ----------------
 function setTab(tab) {
+  if (isViewer() && (tab === 'bank' || tab === 'students')) tab = 'dash';
   state.tab = tab;
   document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
   for (const t of ['dash', 'bank', 'sets', 'students', 'tasks']) $('tab-' + t).classList.toggle('hidden', t !== tab);
   if (tab === 'dash') renderDash();
   if (tab === 'bank') renderBank();
   if (tab === 'sets') renderSets();
-  if (tab === 'students') renderStudents();
+  if (tab === 'students') { renderStudents(); renderColleagues(); }
   if (tab === 'tasks') renderTasks();
 }
 $('tabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (b) setTab(b.dataset.tab); });
@@ -597,6 +598,43 @@ $('signup-box').addEventListener('click', async (e) => {
   } catch (err) { fail(err); b.disabled = false; }
 });
 $('stu-new-only').addEventListener('change', renderStudents);
+
+// 동료 교사 (담당 교사만 봄)
+async function renderColleagues() {
+  $('col-error').textContent = '';
+  try {
+    const list = (await api.listTeachers()).filter((t) => t.role === 'viewer');
+    $('col-title').textContent = `동료 교사 ${list.length}명`;
+    $('col-list').innerHTML = list.map((t) => `
+      <li class="stu-li"><div class="stu-line1"><strong>${esc(t.name || t.email.split('@')[0])}</strong> <span class="muted small">${esc(t.email)}</span>
+        <button class="small-btn danger" data-col-del="${esc(t.email)}">빼기</button></div>
+        <div class="stu-line2 small">${t.has_account ? '<span class="pill">계정 있음 · 로그인 가능</span>' : '<span class="pill warn-pill">계정 아직 없음</span> <span class="muted">아래 \'동료 계정 만드는 법\' 2번</span>'}</div></li>`).join('')
+      || '<li class="muted small">아직 없어요. 이메일을 넣어 추가하세요.</li>';
+  } catch (e) { $('col-error').textContent = e.message; }
+}
+$('form-col').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('col-error').textContent = '';
+  try {
+    await api.addColleague($('col-email').value.trim(), $('col-name').value.trim());
+    $('col-email').value = ''; $('col-name').value = '';
+    toast('추가했어요'); renderColleagues();
+  } catch (err) { $('col-error').textContent = err.message; }
+});
+$('col-list').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-col-del]');
+  if (!b) return;
+  if (!confirm(`${b.dataset.colDel} 선생님을 동료 교사에서 뺄까요?\n(더 이상 교사 화면에 들어올 수 없어요. 계정 자체는 Supabase에 남아요)`)) return;
+  try { await api.removeColleague(b.dataset.colDel); toast('뺐어요'); renderColleagues(); } catch (err) { $('col-error').textContent = err.message; }
+});
+// 내 비밀번호 바꾸기 (동료 교사가 처음 비밀번호를 바꿀 때)
+$('btn-my-pw').addEventListener('click', () => { $('form-my-pw').reset(); $('mp-error').textContent = ''; $('dlg-my-pw').showModal(); });
+$('form-my-pw').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const a = $('mp-1').value, b = $('mp-2').value;
+  if (a !== b) { $('mp-error').textContent = '두 비밀번호가 달라요.'; return; }
+  try { await api.changeMyPassword(a); $('dlg-my-pw').close(); toast('비밀번호를 바꿨어요'); } catch (err) { $('mp-error').textContent = err.message; }
+});
 $('stu-list').addEventListener('click', async (e) => {
   const ed = e.target.closest('[data-edit-stu]');
   if (ed) {
@@ -813,7 +851,7 @@ $('ts-subject').addEventListener('change', renderSets);
 $('ts-open').addEventListener('change', renderSets);
 $('set-list').addEventListener('click', async (e) => {
   const b = e.target.closest('button');
-  if (!b) return;
+  if (!b || (isViewer() && !b.dataset.live)) return;   // 동료 교사는 [수업]만
   try {
     if (b.dataset.toggle) { const s = state.sets.find((x) => x.id === b.dataset.toggle); await api.setOpen(s.id, !s.is_open); }
     else if (b.dataset.live) { openLive(b.dataset.live); return; }
@@ -1161,7 +1199,7 @@ $('form-task').addEventListener('submit', async (e) => {
 $('task-list').addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
   const t = tkState.tasks.find((x) => x.id === (b.dataset.tkOpen || b.dataset.tkEdit || b.dataset.tkDel || b.dataset.tkSubs || b.dataset.tkSched));
-  if (!t) return;
+  if (!t || (isViewer() && !b.dataset.tkSubs)) return;   // 동료 교사는 [제출 현황]만
   try {
     if (b.dataset.tkEdit) editTask(t);
     else if (b.dataset.tkSubs) openSubs(t);
@@ -1451,10 +1489,17 @@ setupBack(() => {
 });
 
 // ---------------- 로그인 / 시작 ----------------
+// 동료 교사(보기 권한, 029): 대시보드 · 수업 · 수행평가 제출 현황만. 숨기는 것은 css 'body.viewer'
+let myRole = 'owner';
+const isViewer = () => myRole === 'viewer';
 async function enter() {
   $('view-login').classList.add('hidden');
   $('tabs').classList.remove('hidden');
   $('btn-logout').classList.toggle('hidden', isDemo);
+  try { myRole = await api.myRole(); } catch { myRole = 'owner'; }
+  document.body.classList.toggle('viewer', isViewer());
+  $('viewer-note').classList.toggle('hidden', !isViewer());
+  if (isViewer() && ['bank', 'students'].includes(state.tab)) state.tab = 'dash';
   await loadAll();
   fillFilters();
   setTab(state.tab);

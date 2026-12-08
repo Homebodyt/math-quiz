@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>수학 한 걸음 교무실</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=116">
+  <link rel="stylesheet" href="css/style.css?v=117">
   <link rel="manifest" href="manifest-teacher.webmanifest?v=7">
   <link rel="icon" href="icons/teacher-192.png?v=3">
   <link rel="apple-touch-icon" href="icons/teacher-192.png?v=3">
@@ -48,6 +48,10 @@
         <div id="login-error" class="error"></div>
       </form>
     </section>
+
+    <!-- 동료 교사(보기 권한)에게만 -->
+    <div id="viewer-note" class="viewer-note hidden"><span><b>보기 권한</b> 계정이에요 (대시보드 · 수업 · 제출 현황)</span>
+      <button type="button" class="link small" id="btn-my-pw">비밀번호 바꾸기</button></div>
 
     <!-- 대시보드 -->
     <section id="tab-dash" class="hidden">
@@ -135,6 +139,23 @@
           <label class="field auto inline-check"><input type="checkbox" id="stu-new-only"> <span>최근 2일 가입만</span></label></div>
         <p class="muted small">모르는 이름이나 잘못 넣은 학번이 있으면 <strong>삭제</strong>하세요. 풀이 기록은 남아요.</p>
         <ul id="stu-list" class="list"></ul>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2 id="col-title">동료 교사</h2></div>
+        <p class="muted small">동료 선생님은 <strong>대시보드 보기 · 수업 진행 · 수행평가 제출 현황 보기</strong>만 할 수 있어요. 문제 · 문제지 · 학생 · 수행평가를 만들거나 고치지는 못해요.</p>
+        <ul id="col-list" class="list"></ul>
+        <form id="form-col" class="col-form">
+          <input id="col-email" type="email" placeholder="동료 이메일" required autocomplete="off">
+          <input id="col-name" type="text" placeholder="이름(선택)" maxlength="20" autocomplete="off">
+          <button class="primary small-btn" type="submit">추가</button>
+        </form>
+        <div id="col-error" class="error"></div>
+        <details class="col-help"><summary class="small">동료 계정 만드는 법</summary>
+          <ol class="small">
+            <li>위에 동료 이메일을 추가해요.</li>
+            <li>Supabase 대시보드 → Authentication → Users → <b>Add user</b> → <b>Create new user</b>에서 같은 이메일과 처음 비밀번호를 넣고, <b>Auto Confirm User</b>를 켠 채 만들어요.</li>
+            <li>동료에게 교사 화면 주소와 처음 비밀번호를 알려 주세요. 동료는 로그인한 뒤 위쪽 [비밀번호 바꾸기]로 바꿀 수 있어요.</li>
+          </ol></details>
       </div>
     </section>
 
@@ -381,6 +402,18 @@
   </dialog>
 
   <!-- 학생 정보 고치기 -->
+  <dialog id="dlg-my-pw">
+    <form id="form-my-pw" method="dialog">
+      <div class="dlg-body">
+        <h2>내 비밀번호 바꾸기</h2>
+        <label class="field"><span>새 비밀번호 (8자 이상)</span><input id="mp-1" type="password" minlength="8" required autocomplete="new-password"></label>
+        <label class="field"><span>한 번 더</span><input id="mp-2" type="password" minlength="8" required autocomplete="new-password"></label>
+        <div id="mp-error" class="error"></div>
+      </div>
+      <div class="dlg-foot"><button type="button" data-close>취소</button><button class="primary" type="submit">바꾸기</button></div>
+    </form>
+  </dialog>
+
   <dialog id="dlg-stu">
     <form id="form-stu" method="dialog">
       <div class="dlg-body">
@@ -397,6 +430,6 @@
   </dialog>
 
   <div id="tooltip" class="tooltip hidden" role="tooltip"></div>
-  <script type="module" src="js/teacher.js?v=63"></script>
+  <script type="module" src="js/teacher.js?v=64"></script>
 </body>
 </html>

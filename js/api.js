@@ -120,6 +120,12 @@ const supabaseApi = {
   async signIn(email, password) { ok(await (await client()).auth.signInWithPassword({ email, password })); },
   async signOut() { await (await client()).auth.signOut(); },
   async isTeacher() { return ok(await (await client()).rpc('is_teacher')); },
+  // 동료 교사(보기 권한, 029): 'owner' | 'viewer'
+  async myRole() { return ok(await (await client()).rpc('my_role')) || 'owner'; },
+  async listTeachers() { return ok(await (await client()).rpc('list_teachers')); },
+  async addColleague(email, name) { ok(await (await client()).rpc('add_colleague', { p_email: email, p_name: name })); },
+  async removeColleague(email) { ok(await (await client()).rpc('remove_colleague', { p_email: email })); },
+  async changeMyPassword(pw) { ok(await (await client()).auth.updateUser({ password: pw })); },
   // 문제 은행
   async listProblems() {
     return ok(await (await client()).from('problems').select('*').order('category').order('created_at'));
@@ -533,6 +539,22 @@ const demoApi = {
   async signIn() {},
   async signOut() {},
   async isTeacher() { return true; },
+  // 데모: localStorage 'math-quiz-demo-role' = 'viewer'면 보기 권한 화면
+  async myRole() { try { return localStorage.getItem('math-quiz-demo-role') || 'owner'; } catch { return 'owner'; } },
+  async listTeachers() {
+    const db = load();
+    return delay([{ email: 'teacher@school.example', role: 'owner', name: null, has_account: true }, ...(db.colleagues || [])]);
+  },
+  async addColleague(email, name) {
+    const db = load(); const e = String(email || '').trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) throw new Error('이메일 주소를 확인해 주세요.');
+    db.colleagues = db.colleagues || [];
+    if (e === 'teacher@school.example' || db.colleagues.some((c) => c.email === e)) throw new Error('이미 들어 있는 이메일이에요.');
+    db.colleagues.push({ email: e, role: 'viewer', name: String(name || '').trim().slice(0, 20) || null, has_account: false, added_at: new Date().toISOString() });
+    save(db); return delay();
+  },
+  async removeColleague(email) { const db = load(); db.colleagues = (db.colleagues || []).filter((c) => c.email !== email); save(db); return delay(); },
+  async changeMyPassword() { return delay(); },
   async listProblems() {
     const db = load();
     return delay([...db.problems].sort((a, b) => a.category.localeCompare(b.category, 'ko') || a.created_at.localeCompare(b.created_at)));

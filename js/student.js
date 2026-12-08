@@ -231,11 +231,11 @@ function renderSetList() {
   const saved = localStorage.getItem(SUBJECT_KEY);
   const subjects = [...new Set([...SUBJECTS, ...sets.map(subjOf)])];
   const sel = saved && subjects.includes(saved) ? saved : 'all';
-  // 과목: 이름이 다 보이는 버튼 줄 (고른 과목은 기기에 기억)
-  $('subj-chips').innerHTML = ['all', ...subjects].map((sub) =>
-    `<button type="button" data-subj="${esc(sub)}" aria-pressed="${sub === sel}">${sub === 'all' ? '전체' : esc(sub)}</button>`).join('');
+  // 과목 상자 (과목이 늘어나도 되게 펼침 상자, 고른 과목은 기기에 기억). 이름이 잘리지 않게 개수는 안 붙임
+  $('f-subject').innerHTML = ['all', ...subjects].map((sub) =>
+    `<option value="${esc(sub)}"${sub === sel ? ' selected' : ''}>${sub === 'all' ? '전체' : esc(sub)}</option>`).join('');
   $('subject-hint').innerHTML = saved ? ''
-    : `<span class="subject-first">위에서 내 과목을 눌러 주세요. 다음부터 그 과목 문제지만 먼저 보여요.</span>`;
+    : `<span class="subject-first">‘과목’ 상자를 눌러 내 과목을 골라 주세요. 다음부터 그 과목 문제지만 먼저 보여요.</span>`;
   const bySubject = sets.filter((s) => sel === 'all' || subjOf(s) === sel);
   // 종류 상자: 정해 둔 순서(KINDS) 먼저, 새로 생긴 종류는 그 뒤에
   const kinds = [...new Set([...KINDS, ...bySubject.map(kindOf)])].filter((k) => bySubject.some((s) => kindOf(s) === k));
@@ -291,10 +291,8 @@ function renderSetList() {
         ${tries.length ? `<div class="set-tries"><span class="done-mark">✓ 완료 <span class="done-score">${scores[0]}</span></span>${scores.slice(1).map((x) => `<span class="done-mark more">${x}</span>`).join('')}${stateOf(s) === 'perfect' ? '<span class="perfect-tag">다 맞음</span>' : left > 0 && wait ? `<span class="retry-wait" title="다시 풀기는 마지막으로 푼 날부터 ${RETRY_DAYS}일 뒤부터">다시 풀기 ${fromLabel()}</span>` : ''}${(() => { const l = tries[tries.length - 1]; const p = l.total ? Math.round(100 * l.score / l.total) : 0; return `<span class="try-bar" title="가장 최근 ${p}%"><i style="width:${p}%"></i></span>`; })()}</div>${btn}` : ''}</li>`;
   }).join('');
 }
-$('subj-chips').addEventListener('click', (ev) => {
-  const b = ev.target.closest('[data-subj]');
-  if (!b) return;
-  localStorage.setItem(SUBJECT_KEY, b.dataset.subj);
+$('f-subject').addEventListener('change', (ev) => {
+  localStorage.setItem(SUBJECT_KEY, ev.target.value);
   renderSetList();
 });
 $('f-done').addEventListener('change', (ev) => { doneFilter = ev.target.value; renderSetList(); });

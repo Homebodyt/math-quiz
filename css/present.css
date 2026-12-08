@@ -1,0 +1,57 @@
+/* 발표 전용 화면 (present.html, 030) — 교실 큰 화면용 */
+@font-face { font-family: "Pretendard"; src: local("Pretendard"), local("Pretendard Variable"); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif; color: #3a2f25; background: #2b2520; overflow: hidden; }
+.hidden { display: none !important; }
+button { font: inherit; cursor: pointer; border: none; border-radius: 999px; padding: .5em 1.1em; background: #4a4038; color: #f1e9dc; }
+button:disabled { opacity: .4; cursor: default; }
+
+/* 코드 넣기 */
+.pv-code { height: 100%; background: #f1e9dc; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; }
+.pv-code h1 { margin: 0; font-size: clamp(28px, 4vw, 46px); }
+.pv-code p { margin: 0; font-size: clamp(16px, 1.6vw, 21px); color: #7a6a58; }
+#pv-form { display: flex; gap: 12px; margin: 18px 0 4px; flex-wrap: wrap; justify-content: center; }
+#pv-in { width: 7.4em; font-size: clamp(40px, 5vw, 60px); letter-spacing: .32em; text-indent: .32em; text-align: center; padding: .18em .2em; border: 3px solid #d8c8b0; border-radius: 22px; background: #fff; color: #3a2f25; outline: none; font-family: inherit; }
+#pv-in:focus { border-color: #8a5a2b; }
+#pv-in::placeholder { color: #e0d3c0; }
+#pv-go { font-size: clamp(20px, 2vw, 26px); padding: 0 1.8em; background: #3a2f25; color: #fff; }
+.pv-err { color: #b0402c !important; min-height: 1.4em; font-weight: 600; }
+.pv-small { font-size: 15px !important; }
+
+/* 슬라이드 */
+.pv-show { height: 100%; display: flex; flex-direction: column; }
+.pv-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 12px; cursor: pointer; user-select: none; }
+.pv-stage img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; background: #fff; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+.pv-bar { height: 60px; flex: none; display: flex; align-items: center; gap: 12px; padding: 0 18px; color: #f1e9dc; font-size: 17px; transition: opacity .3s, height .3s; }
+.pv-bar.pv-hide { opacity: 0; height: 0; overflow: hidden; }
+body.pv-nocursor { cursor: none; }
+.pv-pg { min-width: 70px; text-align: center; font-variant-numeric: tabular-nums; }
+.pv-sp { flex: 1; }
+.pv-chip { display: inline-flex; align-items: center; gap: 8px; background: #3a332d; border-radius: 999px; padding: 7px 15px; white-space: nowrap; }
+.pv-dot { width: 10px; height: 10px; border-radius: 50%; background: #e2604a; animation: pv-blink 1.6s infinite; }
+@keyframes pv-blink { 50% { opacity: .35; } }
+.pv-start { background: #f1e9dc; color: #3a2f25; font-weight: 700; }
+.pv-end { background: #c0533f; color: #fff; }
+#pv-result { background: #f1e9dc; color: #3a2f25; }
+.pv-ghost { background: transparent; color: #b8a892; }
+
+/* 결과 */
+.pv-res { height: 100%; overflow: auto; background: #faf7f1; padding: clamp(24px, 4vw, 48px) clamp(24px, 6vw, 80px); }
+.pv-res-head { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 20px; }
+.pv-res-head > div { flex: 1; }
+.pv-res h2 { margin: 0 0 4px; font-size: clamp(26px, 3vw, 38px); }
+.pv-res-head p { margin: 0; color: #7a6a58; font-size: 19px; }
+.pv-res-head button { background: #3a2f25; color: #fff; }
+.pv-row { display: grid; grid-template-columns: 90px 1fr 90px; align-items: center; column-gap: 18px; margin: 14px 0; font-size: clamp(18px, 2vw, 24px); }
+.pv-track { height: 32px; background: #ede4d6; border-radius: 10px; overflow: hidden; }
+.pv-fill { height: 100%; background: #b9895a; border-radius: 10px; }
+.pv-fill.low { background: #8a5a2b; }
+.pv-pct { text-align: right; }
+.pv-wrong { grid-column: 2 / 4; font-size: .72em; color: #7a6a58; margin-top: 4px; }
+.pv-wrong b { color: #3a2f25; }
+.frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 .12em; line-height: 1.1; font-size: .9em; }
+.frac > .fn { padding: 0 .15em .04em; border-bottom: 1px solid currentColor; }
+.frac > .fd { padding: .04em .15em 0; }
+
+.pv-toast { position: fixed; left: 50%; bottom: 80px; transform: translateX(-50%); background: #3a2f25; color: #fff; padding: 12px 22px; border-radius: 999px; font-size: 18px; box-shadow: 0 8px 24px rgba(0,0,0,.4); }

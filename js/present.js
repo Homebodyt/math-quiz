@@ -1,0 +1,147 @@
+// 발표 전용 화면 (030, 2026-12 사용자 요청): 교실 컴퓨터에서 로그인 없이 수업 코드(6자리, 그날 밤 12시까지)로 그 수업 자료만 띄움.
+// - 코드 칸은 별표(사용자 요청: 유출 방지), 열면 이 탭에만 기억(sessionStorage) → 탭을 닫으면 다시 넣어야 함
+// - 장 넘기기: ◀ ▶ · 키보드 화살표/PageUp·PageDown(발표용 리모컨)/스페이스 · 그림 왼쪽/오른쪽 누르기
+// - 연결된 문제지가 있으면 수업 모드 시작/끝(사용자 선택: 교실 컴퓨터에서도 가능) · 상태(숫자만) · 결과(문항별 정답률, 이름 없음)
+// - 선생님이 코드를 끄거나 시간이 지나면 다음 확인(5초) 때 코드 화면으로 돌아감
+import { api } from './api.js?v=28';
+import { esc, CHOICE_MARKS } from './grade.js';
+import { fracText } from './paper.js?v=9';
+
+const $ = (id) => document.getElementById(id);
+const KEY = 'math-quiz-present-code';
+let code = null, deck = null, idx = 0, status = null, poll = null, busy = false;
+
+function toast(msg) {
+  const t = $('pv-toast'); t.textContent = msg; t.classList.remove('hidden');
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.add('hidden'), 3000);
+}
+function show(id) { for (const v of ['pv-code', 'pv-show', 'pv-res']) $(v).classList.toggle('hidden', v !== id); }
+
+// ── 코드 넣기
+function toCode(msg = '') {
+  code = null; deck = null; status = null; clearInterval(poll);
+  try { sessionStorage.removeItem(KEY); } catch { /* 무시 */ }
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  $('pv-in').value = ''; $('pv-err').textContent = msg;
+  show('pv-code'); $('pv-in').focus();
+}
+$('pv-in').addEventListener('input', () => { $('pv-in').value = $('pv-in').value.replace(/\D/g, '').slice(0, 6); $('pv-err').textContent = ''; });
+$('pv-form').addEventListener('submit', (e) => { e.preventDefault(); open($('pv-in').value); });
+
+async function open(c) {
+  if (!/^\d{6}$/.test(c)) { $('pv-err').textContent = '코드 6자리를 넣어 주세요.'; return; }
+  $('pv-go').disabled = true;
+  try {
+    deck = await api.presentOpen(c);
+    code = c;
+    try { sessionStorage.setItem(KEY, c); } catch { /* 무시 */ }
+    document.title = `${deck.title} · 발표 화면`;
+    idx = 0; show('pv-show'); draw();
+    clearInterval(poll);
+    if (deck.set) { await refresh(); poll = setInterval(refresh, 5000); } else setLiveUi();
+  } catch (err) { $('pv-err').textContent = err.message; $('pv-in').value = ''; }
+  finally { $('pv-go').disabled = false; }
+}
+
+// ── 슬라이드
+function draw() {
+  const n = deck.pages.length;
+  idx = Math.max(0, Math.min(idx, n - 1));
+  $('pv-img').src = deck.pages[idx] || '';
+  $('pv-pg').textContent = `${idx + 1} / ${n}`;
+  $('pv-prev').disabled = idx === 0; $('pv-next').disabled = idx === n - 1;
+  for (const k of [idx + 1, idx - 1]) if (deck.pages[k]) { const im = new Image(); im.src = deck.pages[k]; }   // 앞뒤 장 미리 받기
+}
+const go = (d) => { if (deck) { idx += d; draw(); } };
+$('pv-prev').addEventListener('click', () => go(-1));
+$('pv-next').addEventListener('click', () => go(1));
+$('pv-stage').addEventListener('click', (e) => { const r = e.currentTarget.getBoundingClientRect(); go(e.clientX - r.left < r.width / 3 ? -1 : 1); });
+document.addEventListener('keydown', (e) => {
+  if (!$('pv-res').classList.contains('hidden')) { if (e.key === 'Escape') closeResult(); return; }
+  if ($('pv-show').classList.contains('hidden')) return;
+  if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); go(1); }
+  else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); go(-1); }
+  else if (e.key === 'Home') { idx = 0; draw(); }
+  else if (e.key === 'End') { idx = deck.pages.length - 1; draw(); }
+  else if (e.key === 'f' || e.key === 'F') fullscreen();
+});
+function fullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else document.documentElement.requestFullscreen?.().catch(() => toast('이 브라우저는 전체 화면을 못 해요. F11 키를 눌러 보세요.'));
+}
+$('pv-full').addEventListener('click', fullscreen);
+document.addEventListener('fullscreenchange', () => { $('pv-full').textContent = document.fullscreenElement ? '전체 화면 끝' : '전체 화면'; barWake(); });
+$('pv-out').addEventListener('click', () => { if (confirm('발표 화면을 나갈까요? 다시 열려면 코드를 넣어야 해요.')) toCode(); });
+
+// 전체 화면에서는 마우스를 3초 안 움직이면 아래 줄을 숨김
+let barT = null;
+function barWake() {
+  $('pv-bar').classList.remove('pv-hide'); document.body.classList.remove('pv-nocursor');
+  clearTimeout(barT);
+  if (document.fullscreenElement) barT = setTimeout(() => { $('pv-bar').classList.add('pv-hide'); document.body.classList.add('pv-nocursor'); }, 3000);
+}
+document.addEventListener('mousemove', barWake);
+
+// ── 수업 모드 (연결된 문제지)
+async function refresh() {
+  if (!code) return;
+  try { status = await api.presentStatus(code); }
+  catch (err) {
+    if (/코드 시간이 지났/.test(err.message)) toCode('선생님이 코드를 껐거나 시간이 지났어요. 새 코드를 넣어 주세요.');
+    return;   // 인터넷이 잠깐 끊긴 것 등은 그냥 다음 확인 때 다시
+  }
+  setLiveUi();
+}
+function setLiveUi() {
+  const has = !!deck?.set && !!status?.set;
+  const chip = $('pv-chip'), live = $('pv-live'), res = $('pv-result');
+  live.classList.toggle('hidden', !has);
+  res.classList.toggle('hidden', !has || !status.results);
+  chip.classList.toggle('hidden', !has || !status.live_on);
+  if (!has) return;
+  if (status.live_on) {
+    chip.innerHTML = `<span class="pv-dot"></span>수업 중 · 들어옴 ${status.joined}명 · 다 푼 학생 ${status.done}명${status.submitted ? ` · 제출 ${status.submitted}명` : ''}`;
+    live.textContent = '수업 끝내기'; live.className = 'pv-end';
+  } else {
+    live.textContent = '수업 시작'; live.className = 'pv-start';
+  }
+}
+$('pv-live').addEventListener('click', async () => {
+  if (busy || !status?.set) return;
+  const on = !status.live_on;
+  const msg = on ? `'${status.set.title}' 수업을 시작할까요?\n학생 화면 맨 위에 '수업 중'이 떠서 들어올 수 있어요.`
+    : '수업을 끝낼까요?\n학생들이 푼 것은 저절로 제출돼요.';
+  if (!confirm(msg)) return;
+  busy = true; $('pv-live').disabled = true;
+  try { await api.presentLive(code, on); toast(on ? '수업을 시작했어요' : '수업을 끝냈어요. 학생 답이 모이면 [결과 보기]가 나와요'); await refresh(); }
+  catch (err) { toast(err.message); }
+  finally { busy = false; $('pv-live').disabled = false; }
+});
+
+// ── 결과 (이름 없이 숫자만)
+const ansText = (it, g) => (it.kind === 'choice' && /^\d+$/.test(g) ? `${CHOICE_MARKS[Number(g) - 1] ?? g} ${fracText(it.choices?.[Number(g) - 1] ?? '')}` : fracText(g));
+async function openResult() {
+  try {
+    const r = await api.presentResult(code);
+    $('pv-res-title').textContent = `${r.title} · 문항별 정답률`;
+    $('pv-res-sub').textContent = `제출 ${r.students}명 · 이름 없이 숫자만 보여요`;
+    $('pv-res-body').innerHTML = r.items.map((it) => {
+      const pct = it.n ? Math.round((it.ok / it.n) * 100) : null;
+      const wrong = it.wrong?.length ? `<div class="pv-wrong">많이 쓴 오답: ${it.wrong.map((w) => `<span>${ansText(it, String(w.given))} <b>${w.n}명</b></span>`).join(' · ')}</div>` : '';
+      return `<div class="pv-row"><span class="pv-no">${esc(it.label)}번</span>
+        <div class="pv-track"><div class="pv-fill${pct != null && pct < 60 ? ' low' : ''}" style="width:${pct ?? 0}%"></div></div>
+        <b class="pv-pct">${pct == null ? '–' : pct + '%'}</b>${wrong}</div>`;
+    }).join('') || '<p>아직 제출한 학생이 없어요.</p>';
+    show('pv-res');
+  } catch (err) { toast(err.message); }
+}
+function closeResult() { show('pv-show'); }
+$('pv-result').addEventListener('click', openResult);
+$('pv-res-close').addEventListener('click', closeResult);
+
+// 시작: 이 탭에서 연 코드가 있으면 바로
+(() => {
+  let saved = null;
+  try { saved = sessionStorage.getItem(KEY); } catch { /* 무시 */ }
+  if (saved) open(saved); else { show('pv-code'); $('pv-in').focus(); }
+})();

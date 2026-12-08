@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>수학 한 걸음 교무실</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=117">
+  <link rel="stylesheet" href="css/style.css?v=118">
   <link rel="manifest" href="manifest-teacher.webmanifest?v=7">
   <link rel="icon" href="icons/teacher-192.png?v=3">
   <link rel="apple-touch-icon" href="icons/teacher-192.png?v=3">
@@ -112,6 +112,12 @@
 
     <!-- 문제지 -->
     <section id="tab-sets" class="hidden">
+      <!-- 수업 자료(발표 화면, 030) -->
+      <div class="card deck-card">
+        <div class="card-head"><h2>수업 자료</h2><button id="btn-new-deck" class="primary small-btn owner-only">+ PDF 올리기</button></div>
+        <p class="muted small">PowerPoint에서 <b>PDF로 저장</b>해 올리세요. 교실 컴퓨터에서 <b id="present-url">발표 화면</b>을 열고 코드를 넣으면 떠요.</p>
+        <ul id="deck-list" class="list"></ul>
+      </div>
       <div class="card">
         <div class="card-head">
           <h2>문제지</h2>
@@ -402,6 +408,20 @@
   </dialog>
 
   <!-- 학생 정보 고치기 -->
+  <dialog id="dlg-deck">
+    <form id="form-deck" method="dialog">
+      <div class="dlg-body">
+        <h2 id="dlg-deck-title">수업 자료 올리기</h2>
+        <label class="field" id="dk-file-row"><span>PDF 파일</span><input id="dk-file" type="file" accept="application/pdf,.pdf"></label>
+        <label class="field"><span>제목</span><input id="dk-title" type="text" maxlength="80" required placeholder="예: 3차시 중복조합"></label>
+        <label class="field"><span>문제지 연결 (수업 모드 · 결과 보기에 씀)</span><select id="dk-set"></select></label>
+        <p id="dk-progress" class="small muted"></p>
+        <div id="dk-error" class="error"></div>
+      </div>
+      <div class="dlg-foot"><button type="button" data-close>취소</button><button class="primary" type="submit" id="dk-save">올리기</button></div>
+    </form>
+  </dialog>
+
   <dialog id="dlg-my-pw">
     <form id="form-my-pw" method="dialog">
       <div class="dlg-body">
@@ -430,6 +450,6 @@
   </dialog>
 
   <div id="tooltip" class="tooltip hidden" role="tooltip"></div>
-  <script type="module" src="js/teacher.js?v=64"></script>
+  <script type="module" src="js/teacher.js?v=65"></script>
 </body>
 </html>

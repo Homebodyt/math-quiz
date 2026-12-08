@@ -120,6 +120,37 @@ const supabaseApi = {
   async signIn(email, password) { ok(await (await client()).auth.signInWithPassword({ email, password })); },
   async signOut() { await (await client()).auth.signOut(); },
   async isTeacher() { return ok(await (await client()).rpc('is_teacher')); },
+  // 수업 자료(발표 화면, 030)
+  async listDecks() { return ok(await (await client()).from('decks').select('*').order('created_at', { ascending: false })); },
+  // blobs: 장마다 그림, onProgress(i, n)
+  async createDeck(title, setId, blobs, onProgress) {
+    const c = await client();
+    const d = ok(await c.from('decks').insert({ title, set_id: setId || null }).select().single());
+    const dir = `${d.id}/${crypto.randomUUID().slice(0, 8)}`;
+    const pages = [];
+    try {
+      for (let i = 0; i < blobs.length; i++) {
+        const path = `${dir}/p${String(i + 1).padStart(3, '0')}.${blobs[i].type === 'image/webp' ? 'webp' : 'jpg'}`;
+        ok(await c.storage.from('deck-pages').upload(path, blobs[i], { contentType: blobs[i].type, cacheControl: '31536000' }));
+        pages.push(c.storage.from('deck-pages').getPublicUrl(path).data.publicUrl);
+        onProgress?.(i + 1, blobs.length);
+      }
+      return ok(await c.from('decks').update({ pages }).eq('id', d.id).select().single());
+    } catch (e) { await this.deleteDeck({ ...d, pages }).catch(() => {}); throw e; }
+  },
+  async updateDeck(id, title, setId) { ok(await (await client()).from('decks').update({ title, set_id: setId || null }).eq('id', id)); },
+  async deleteDeck(d) {
+    const c = await client();
+    const paths = (d.pages || []).map((u) => decodeURIComponent(String(u).split('/deck-pages/')[1] || '')).filter(Boolean);
+    if (paths.length) await c.storage.from('deck-pages').remove(paths);
+    ok(await c.from('decks').delete().eq('id', d.id));
+  },
+  async deckCode(id, on) { return ok(await (await client()).rpc('deck_code', { p_deck: id, p_on: on })); },
+  // 교실 컴퓨터(로그인 없음): 코드로만
+  async presentOpen(code) { return unwrap(ok(await (await client()).rpc('present_open', { p_code: code }))); },
+  async presentLive(code, on) { return unwrap(ok(await (await client()).rpc('present_live', { p_code: code, p_on: on }))); },
+  async presentStatus(code) { return unwrap(ok(await (await client()).rpc('present_status', { p_code: code }))); },
+  async presentResult(code) { return unwrap(ok(await (await client()).rpc('present_result', { p_code: code }))); },
   // 동료 교사(보기 권한, 029): 'owner' | 'viewer'
   async myRole() { return ok(await (await client()).rpc('my_role')) || 'owner'; },
   async listTeachers() { return ok(await (await client()).rpc('list_teachers')); },
@@ -301,6 +332,16 @@ function demoTwinEligible(db, no, problemId) {
   return db.responses.some((r) => ids.has(r.attempt_id) && r.problem_id === problemId && !r.is_correct);
 }
 const demoReviewFrom = (t) => (t && t.is_correct === false ? new Date((kstDay(t.created_at) + RETRY_DAYS) * 864e5).toISOString().slice(0, 10) : null);
+// 데모 수업 자료: 처음엔 그림 3장짜리 예시 하나 (첫 확통 문제지에 연결)
+function demoDeckSeed(db) {
+  if (db.decks) return;
+  const slide = (t, l1, l2) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900"><rect width="1600" height="900" fill="#fff"/><text x="120" y="190" font-size="76" font-weight="700" fill="#3a2f25" font-family="sans-serif">${t}</text><rect x="120" y="225" width="200" height="10" fill="#b9895a"/><text x="120" y="400" font-size="52" fill="#222" font-family="serif">${l1}</text><text x="120" y="520" font-size="52" fill="#222" font-family="serif">${l2}</text></svg>`);
+  const set = db.sets.find((x) => (x.subject || '').includes('확률')) || db.sets[0];
+  db.decks = [{ id: 'deck-demo-1', title: '예시 · 중복조합 수업', set_id: set?.id || null, code: null, code_until: null, created_at: new Date().toISOString(),
+    pages: [slide('오늘 배울 것', '1. 중복조합의 뜻', '2. 중복조합의 수 구하기'), slide('중복조합', '서로 다른 n개에서 중복을 허락하여', 'r개를 택하는 조합 → nHr = n+r−1Cr'), slide('같이 풀어 봐요', '학생 태블릿에서 문제를 풀어요', '선생님이 [수업 시작]을 누르면 열려요')] }];
+  save(db);
+}
+const demoDeckByCode = (db, code) => (db.decks || []).find((d) => d.code && d.code === String(code || '').trim() && new Date(d.code_until) > new Date());
 const demoApi = {
   async listOpenSets() {
     const db = load();
@@ -539,6 +580,68 @@ const demoApi = {
   async signIn() {},
   async signOut() {},
   async isTeacher() { return true; },
+  // 수업 자료(데모): 그림은 data 주소로 기기에 (저장 공간이 작음)
+  async listDecks() { const db = load(); demoDeckSeed(db); return delay([...db.decks].sort((a, b) => b.created_at.localeCompare(a.created_at))); },
+  async createDeck(title, setId, blobs, onProgress) {
+    const db = load(); demoDeckSeed(db);
+    const pages = [];
+    for (let i = 0; i < blobs.length; i++) { pages.push(await blobToDataUrl(blobs[i])); onProgress?.(i + 1, blobs.length); }
+    const d = { id: uid(), title, set_id: setId || null, pages, code: null, code_until: null, created_at: new Date().toISOString() };
+    db.decks.push(d);
+    try { save(db); } catch { throw new Error('데모는 기기 저장 공간이 작아서 이 PDF를 넣지 못했어요. 장 수가 적은 PDF로 해 보세요.'); }
+    return delay(d);
+  },
+  async updateDeck(id, title, setId) { const db = load(); const d = db.decks.find((x) => x.id === id); Object.assign(d, { title, set_id: setId || null }); save(db); return delay(); },
+  async deleteDeck(d) { const db = load(); db.decks = db.decks.filter((x) => x.id !== d.id); save(db); return delay(); },
+  async deckCode(id, on) {
+    const db = load(); demoDeckSeed(db); const d = db.decks.find((x) => x.id === id);
+    if (!on) { d.code = null; d.code_until = null; }
+    else {
+      let c; do c = String(Math.floor(Math.random() * 1e6)).padStart(6, '0'); while (db.decks.some((x) => x.code === c));
+      const end = new Date(); end.setHours(24, 0, 0, 0);
+      d.code = c; d.code_until = end.toISOString();
+    }
+    save(db); return delay({ code: d.code, code_until: d.code_until });
+  },
+  async presentOpen(code) {
+    const db = load(); const d = demoDeckByCode(db, code);
+    if (!d) throw new Error('코드가 맞지 않거나 시간이 지났어요. 선생님 화면의 코드를 확인해 주세요.');
+    const s = db.sets.find((x) => x.id === d.set_id);
+    return delay({ title: d.title, pages: d.pages, code_until: d.code_until, set: s ? { id: s.id, title: s.title } : null });
+  },
+  async presentLive(code, on) {
+    const db = load(); const d = demoDeckByCode(db, code);
+    if (!d) throw new Error('코드 시간이 지났어요. 선생님 화면에서 코드를 다시 받아 주세요.');
+    if (!d.set_id) throw new Error('이 자료에 연결된 문제지가 없어요.');
+    return this.setLive(d.set_id, on);
+  },
+  async presentStatus(code) {
+    const db = load(); const d = demoDeckByCode(db, code);
+    if (!d) throw new Error('코드 시간이 지났어요.');
+    const s = db.sets.find((x) => x.id === d.set_id);
+    if (!s) return delay({ set: null });
+    const total = s.problem_ids.length;
+    const seen = (db.liveSeen || []).filter((x) => x.set_id === s.id && x.live_at === s.live_at);
+    const res = s.live_at ? db.attempts.filter((a) => a.set_id === s.id && a.in_class && a.created_at >= s.live_at).length : 0;
+    return delay({ set: { id: s.id, title: s.title }, live_on: !!s.live_on, live_at: s.live_at || null, total,
+      joined: seen.length, done: seen.filter((x) => x.submitted_at || (x.answered || 0) >= total).length, submitted: seen.filter((x) => x.submitted_at).length, results: res });
+  },
+  async presentResult(code) {
+    const db = load(); const d = demoDeckByCode(db, code);
+    if (!d) throw new Error('코드 시간이 지났어요.');
+    const s = db.sets.find((x) => x.id === d.set_id);
+    if (!s) throw new Error('이 자료에 연결된 문제지가 없어요.');
+    const atts = new Set(db.attempts.filter((a) => a.set_id === s.id && a.in_class && s.live_at && a.created_at >= s.live_at).map((a) => a.id));
+    const items = s.problem_ids.map((pid, i) => {
+      const p = db.problems.find((x) => x.id === pid);
+      const rs = db.responses.filter((r) => atts.has(r.attempt_id) && r.problem_id === pid && !r.carried);
+      const wc = new Map();
+      for (const r of rs) if (!r.is_correct && String(r.given || '').trim()) wc.set(r.given, (wc.get(r.given) || 0) + 1);
+      return { label: p.label || String(i + 1), kind: p.kind, choices: p.choices, n: rs.length, ok: rs.filter((r) => r.is_correct).length,
+        wrong: [...wc].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([given, n]) => ({ given, n })) };
+    });
+    return delay({ title: s.title, students: atts.size, items });
+  },
   // 데모: localStorage 'math-quiz-demo-role' = 'viewer'면 보기 권한 화면
   async myRole() { try { return localStorage.getItem('math-quiz-demo-role') || 'owner'; } catch { return 'owner'; } },
   async listTeachers() {

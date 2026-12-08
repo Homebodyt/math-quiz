@@ -1668,3 +1668,24 @@ body.viewer #set-list [data-toggle], body.viewer [data-tk-open], body.viewer [da
 .col-form button { margin: 0; }
 .col-help { margin-top: 10px; }
 .col-help ol { margin: 6px 0 0; padding-left: 1.3em; line-height: 1.6; }
+
+/* 수업 자료(발표 화면, 030) */
+#deck-list > li.deck-li { display: grid; grid-template-columns: 72px 1fr; column-gap: 12px; align-items: start; padding: 12px 0; }
+.deck-li .img-link { flex: none; }
+#deck-list .deck-code-row, #deck-list .deck-acts { grid-column: 1 / -1; }
+.deck-thumb { width: 72px; height: 40.5px; object-fit: cover; border-radius: 6px; border: 1px solid #e6dccb; background: #f3ede3; display: block; }
+.deck-t { line-height: 1.35; }
+.deck-code-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 8px 12px; border-radius: 12px; background: #f6efe4; }
+.deck-code-row .small { white-space: nowrap; }
+.deck-code { font-size: 1.45rem; font-weight: 800; letter-spacing: .12em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.deck-code-row .spacer { flex: 1; }
+.deck-code-row .link, .deck-acts .link { margin: 0; white-space: nowrap; padding-left: 0; padding-right: 0; }
+.deck-code-row .spacer { min-width: 0; }
+.deck-acts { display: flex; align-items: center; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+.deck-acts .small-btn { margin: 0; }
+#present-url { word-break: break-all; }
+body.viewer .owner-only { display: none !important; }
+#deck-list .deck-code-row { gap: 8px; padding: 8px 14px; }
+#deck-list .deck-code-row .spacer { display: none; }
+#deck-list .deck-code-row .link { margin-left: auto; flex: none; }
+#deck-list .deck-acts { gap: 16px; }

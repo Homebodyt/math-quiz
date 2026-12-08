@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=27';
+import { api, isDemo, demoByUrl } from './api.js?v=28';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
@@ -63,7 +63,7 @@ function setTab(tab) {
   for (const t of ['dash', 'bank', 'sets', 'students', 'tasks']) $('tab-' + t).classList.toggle('hidden', t !== tab);
   if (tab === 'dash') renderDash();
   if (tab === 'bank') renderBank();
-  if (tab === 'sets') renderSets();
+  if (tab === 'sets') { renderSets(); renderDecks(); }
   if (tab === 'students') { renderStudents(); renderColleagues(); }
   if (tab === 'tasks') renderTasks();
 }
@@ -1486,6 +1486,82 @@ setupBack(() => {
   if (state.tab !== 'dash') { setTab('dash'); window.scrollTo({ top: 0 }); return true; }
   if (dashView !== 'set' || picks.set !== 'all' || picks.cat !== 'all' || picks.stu !== 'all') { goHome(); return true; }
   return false;
+});
+
+// ---------------- 수업 자료(발표 화면, 030) ----------------
+// PDF → 장마다 그림(js/deck.js) → 올림. 교실 컴퓨터는 present.html에서 6자리 코드로만 엶(그날 밤 12시까지)
+let decks = [], editingDeck = null;
+const presentUrl = () => new URL('present.html' + (demoByUrl ? '?demo' : ''), location.href).href;
+async function renderDecks() {
+  $('present-url').textContent = presentUrl().replace(/^https?:\/\//, '').replace(/\?demo$/, '');
+  $('deck-list').innerHTML = '<li class="muted small">불러오는 중…</li>';
+  try { decks = await api.listDecks(); } catch (e) { $('deck-list').innerHTML = `<li class="error small">${esc(e.message)}</li>`; return; }
+  const setTitle = (id) => state.sets.find((x) => x.id === id)?.title;
+  const live = (d) => d.code && new Date(d.code_until) > new Date();
+  $('deck-list').innerHTML = decks.map((d) => `
+    <li class="deck-li" data-deck="${esc(d.id)}">
+      ${d.pages?.[0] ? imgHtml(d.pages[0], 'deck-thumb') : '<span class="deck-thumb"></span>'}
+      <div class="grow">
+        <div class="deck-t"><strong>${esc(d.title)}</strong></div>
+        <div class="small muted">${(d.pages || []).length}장 · ${setTitle(d.set_id) ? `문제지 '${esc(setTitle(d.set_id))}' 연결` : '문제지 연결 없음'}</div></div>
+        ${live(d) ? `<div class="deck-code-row"><span class="deck-code">${esc(d.code.slice(0, 3))} ${esc(d.code.slice(3))}</span><span class="small muted">오늘 밤 12시까지</span><span class="spacer"></span><button class="link small" data-deck-off>코드 끄기</button></div>`
+          : `<div class="deck-acts"><button class="small-btn primary" data-deck-on>발표 코드 받기</button><button class="link small owner-only" data-deck-edit>수정</button><button class="link small danger owner-only" data-deck-del>삭제</button></div>`}
+      </li>`).join('')
+    || '<li class="muted small">아직 올린 수업 자료가 없어요.</li>';
+}
+function deckSetOptions(sel) {
+  $('dk-set').innerHTML = '<option value="">연결 안 함</option>' + state.sets.map((x) => `<option value="${esc(x.id)}"${x.id === sel ? ' selected' : ''}>${esc(x.title)}</option>`).join('');
+}
+function openDeckDialog(d) {
+  editingDeck = d;
+  $('form-deck').reset();
+  $('dlg-deck-title').textContent = d ? '수업 자료 고치기' : '수업 자료 올리기';
+  $('dk-file-row').classList.toggle('hidden', !!d);
+  $('dk-file').required = !d;
+  $('dk-title').value = d?.title || '';
+  deckSetOptions(d?.set_id || '');
+  $('dk-progress').textContent = ''; $('dk-error').textContent = '';
+  $('dk-save').textContent = d ? '저장' : '올리기'; $('dk-save').disabled = false;
+  $('dlg-deck').showModal();
+}
+$('btn-new-deck').addEventListener('click', () => openDeckDialog(null));
+$('dk-file').addEventListener('change', () => {
+  const f = $('dk-file').files[0];
+  if (f && !$('dk-title').value.trim()) $('dk-title').value = f.name.replace(/\.pdf$/i, '').slice(0, 80);
+});
+$('form-deck').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('dk-error').textContent = '';
+  const title = $('dk-title').value.trim(), setId = $('dk-set').value || null;
+  const btn = $('dk-save'); btn.disabled = true;
+  try {
+    if (editingDeck) { await api.updateDeck(editingDeck.id, title, setId); toast('저장했어요'); }
+    else {
+      const f = $('dk-file').files[0];
+      if (!f) throw new Error('PDF 파일을 골라 주세요.');
+      $('dk-progress').textContent = 'PDF를 그림으로 바꾸는 중…';
+      const { pdfToImages } = await import('./deck.js?v=1');
+      const blobs = await pdfToImages(f, (i, n) => { $('dk-progress').textContent = `그림으로 바꾸는 중 ${i} / ${n}장`; });
+      await api.createDeck(title, setId, blobs, (i, n) => { $('dk-progress').textContent = `올리는 중 ${i} / ${n}장`; });
+      toast(`${blobs.length}장을 올렸어요`);
+    }
+    $('dlg-deck').close();
+    renderDecks();
+  } catch (err) { $('dk-error').textContent = err.message; $('dk-progress').textContent = ''; btn.disabled = false; }
+});
+$('deck-list').addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const d = decks.find((x) => x.id === b.closest('[data-deck]')?.dataset.deck); if (!d) return;
+  try {
+    if (b.matches('[data-deck-on]')) { b.disabled = true; await api.deckCode(d.id, true); renderDecks(); }
+    else if (b.matches('[data-deck-off]')) { await api.deckCode(d.id, false); toast('코드를 껐어요. 교실 컴퓨터 화면도 곧 닫혀요'); renderDecks(); }
+    else if (isViewer()) return;
+    else if (b.matches('[data-deck-edit]')) openDeckDialog(d);
+    else if (b.matches('[data-deck-del]')) {
+      if (!confirm(`'${d.title}' 수업 자료를 지울까요?`)) return;
+      await api.deleteDeck(d); toast('지웠어요'); renderDecks();
+    }
+  } catch (err) { fail(err); b.disabled = false; }
 });
 
 // ---------------- 로그인 / 시작 ----------------

@@ -1567,3 +1567,5 @@ details.acc[hidden] { display: none; }
 #view-login label.remember { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 12px 2px 0; font-size: .86rem; line-height: 1.4; }
 #view-login label.remember input { width: 18px; height: 18px; flex: none; padding: 0; margin: 0; accent-color: var(--accent); }
 #view-login label.remember .muted { font-size: .78rem; }
+.rec-basis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 340px) { .rec-basis { font-size: .78rem; } }

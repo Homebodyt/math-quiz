@@ -45,22 +45,24 @@ function rng(seed) {
 
 export function makeDemoData() {
   const rand = rng(20261205);
-  const t0 = Date.parse('2026-11-02T09:00:00+09:00');
+  // 문제지 날짜: 약 45일 · 37일 · 13일 · 4일 전 (기간 '최근 1주 · 한 달' 보기용). 마지막 문제지(실전 점검)가 며칠 전이 되도록 오늘 기준으로 날짜를 정함 (기간 '최근 1주 · 한 달' 보기용)
+  const day0 = new Date(Date.now() - 46 * 864e5); day0.setHours(9, 0, 0, 0);
+  const t0 = day0.getTime();
   const problems = PROBLEMS.map(([category, kind, body, choices, answer, explanation], i) => ({
     id: `demo-p${i + 1}`, category, kind, body, choices, answer, explanation, difficulty: (i % 5) + 1,
     created_at: new Date(t0 + i * 1000).toISOString(),
   }));
   const sets = [
     { id: 'demo-s1', title: '1단원 형성평가 (다항식·나머지정리·인수분해)', is_open: true, mode: 'all', subject: '대수', problem_ids: problems.slice(0, 9).map((p) => p.id), created_at: new Date(t0).toISOString() },
-    { id: 'demo-s2', title: '2단원 형성평가 (복소수·이차방정식·이차함수)', is_open: true, mode: 'timed', subject: '미적분Ⅰ', problem_ids: problems.slice(9, 18).map((p) => p.id), created_at: new Date(t0 + 86400000 * 7).toISOString() },
-    { id: 'demo-s3', title: '1차시 중복순열 · 같은 것이 있는 순열 · 중복조합', is_open: true, mode: 'timed', subject: '확률과 통계', kind: '학습지', problem_ids: problems.slice(18).map((p) => p.id), created_at: new Date(t0 + 86400000 * 14).toISOString() },
-    { id: 'demo-s4', title: '실전 점검 1 : 경우의 수', is_open: true, mode: 'timed', subject: '확률과 통계', kind: '실전 점검', problem_ids: [...problems.slice(18)].reverse().map((p) => p.id), created_at: new Date(t0 + 86400000 * 21).toISOString() },
+    { id: 'demo-s2', title: '2단원 형성평가 (복소수·이차방정식·이차함수)', is_open: true, mode: 'timed', subject: '미적분Ⅰ', problem_ids: problems.slice(9, 18).map((p) => p.id), created_at: new Date(t0 + 86400000 * 8).toISOString() },
+    { id: 'demo-s3', title: '1차시 중복순열 · 같은 것이 있는 순열 · 중복조합', is_open: true, mode: 'timed', subject: '확률과 통계', kind: '학습지', problem_ids: problems.slice(18).filter((_, k) => k % 2 === 0).map((p) => p.id), created_at: new Date(t0 + 86400000 * 32).toISOString() },
+    { id: 'demo-s4', title: '실전 점검 1 : 경우의 수', is_open: true, mode: 'timed', subject: '확률과 통계', kind: '실전 점검', problem_ids: problems.slice(18).filter((_, k) => k % 2 === 1).map((p) => p.id), created_at: new Date(t0 + 86400000 * 41).toISOString() },
   ];
   const attempts = [];
   const responses = [];
   const byId = new Map(problems.map((p) => [p.id, p]));
 
-  function take(set, no, name, skill, when, bonus = 0, rush = false) {
+  function take(set, no, name, skill, when, bonus = 0, rush = false, speed = 1) {
     const a = { id: `demo-a${attempts.length + 1}`, set_id: set.id, student_no: no, student_name: name, created_at: new Date(when).toISOString() };
     let score = 0;
     for (const pid of set.problem_ids) {
@@ -75,7 +77,7 @@ export function makeDemoData() {
       // 시간 재며 풀기 문제지만 풀이 시간(초)을 가상으로 넣음: 어려운 유형일수록 오래 걸림
       // 가끔 찍은 답(5초 이하), rush면 답만 빨리 입력한 응시(모두 10초 이하) — 시간 계산에서 빠지는지 보기용
       const seconds = rush ? 3 + Math.floor(rand() * 7) : rand() < 0.04 ? 2 + Math.floor(rand() * 3)
-        : Math.round((30 + (1 - BASE[p.category]) * 200 + rand() * 60) * (1 - skill));
+        : Math.round((30 + (1 - BASE[p.category]) * 200 + rand() * 60) * (1 - skill) * speed);
       responses.push({ id: responses.length + 1, attempt_id: a.id, problem_id: pid, given, is_correct: ok, seconds });
     }
     a.score = score; a.total = set.problem_ids.length;
@@ -90,7 +92,8 @@ export function makeDemoData() {
     take(sets[1], no, name, skill, Date.parse(sets[1].created_at) + 86400000 + i * 600000);
     if (i % 5 === 0) take(sets[0], no, name, skill, Date.parse(sets[0].created_at) + 3 * 86400000 + i * 600000, 0.15); // 재응시
     if (i % 9 !== 4) take(sets[2], no, name, skill, Date.parse(sets[2].created_at) + 86400000 + i * 600000, 0, i === 13);
-    if (i % 3 !== 2) take(sets[3], no, name, skill, Date.parse(sets[3].created_at) + 86400000 + i * 600000, 0.05);
+    // 실전 점검: 절반은 연습해서 빨라짐(풀이 속도 '빨라지고 있어요' 알림 보기용)
+    if (i % 3 !== 2) take(sets[3], no, name, skill, Date.parse(sets[3].created_at) + 86400000 + i * 600000, 0.05, false, i % 2 ? 1 : 0.7);
     students[no] = { name, pin: DEMO_PIN, created_at: new Date(t0 - 86400000 + i * 60000).toISOString() };
   });
   // 수행평가 하나 (받는 중, 몇 명 제출)

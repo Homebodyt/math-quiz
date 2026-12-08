@@ -1328,9 +1328,24 @@ body.no-pen .cl-problem { flex: 1; max-height: none; border-bottom: 0; padding: 
 .item-time { line-height: 1.6; }
 
 /* 목표 등급 풀이 시간 (025) */
-.tg-head { display: flex; justify-content: flex-end; margin: -4px 0 8px; }
-.tg-pick { display: inline-flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--text-2); }
-.tg-pick select { width: auto; padding: 4px 26px 4px 10px; font-size: .9rem; }
+.tg-head { display: flex; gap: 6px; margin: 0 0 10px; }
+.tg-head .sel-box { flex: 1; flex-direction: column; align-items: stretch; gap: 0; padding: 5px 0 0 10px; border-radius: 14px; }
+.tg-head .sel-box > span { font-size: .7rem; line-height: 1.1; }
+.tg-head .sel-box select { padding: 2px 4px 7px 0; font-size: .92rem; }
+/* 내 기록 탭 [유형별 정답률 | 풀이 시간] */
+.rec-seg { border: none; background: #f1e8da; border-radius: 999px; padding: 4px; gap: 4px; margin: 0 0 12px; }
+.rec-seg button, .rec-seg button + button { font-family: inherit; border: none; border-radius: 999px; background: transparent; color: var(--text-2); padding: 9px 4px; margin: 0; font-size: .95rem; }
+.rec-seg button[aria-selected=true] { background: #fff; color: var(--accent); font-weight: 700; box-shadow: 0 2px 8px -3px rgba(90, 60, 20, .4); }
+/* 목록 위 '풀이 속도가 빨라지고 있어요' */
+.speed-note { background: #e9f1e9; border-left: 4px solid #8fb59a; padding: 10px 14px 8px; }
+.sp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: #2f5d3d; }
+.sp-head .link { color: var(--text-2); }
+.sp-line { margin: 4px 0; font-size: .9rem; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
+.sp-name { font-weight: 700; }
+.sp-x b { color: #3d7a4f; }
+.sp-goal { font-size: .8rem; color: var(--text-2); }
+.sp-goal b { color: #3d7a4f; }
+.speed-note > .link { padding: 2px 0; color: #2f5d3d; font-weight: 700; }
 .tg-types { margin: 12px 0 6px; }
 .tg-sub { font-weight: 700; margin-bottom: 6px; }
 .tg-row { padding: 8px 0; border-top: 1px solid var(--line, #eee5d8); }
@@ -1358,3 +1373,5 @@ b.fast, small.fast { color: #3d7a4f; }
 .acc-tx.fast { background: #e3efe6; color: #3d7a4f; }
 .tix-line { margin: 8px 0 4px; }
 .tg-none { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.time-kpis small span.fast { color: #3d7a4f; } .time-kpis small span.slow { color: #a43d2f; }
+.tg-one { flex: none; font-size: .7rem; }

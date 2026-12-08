@@ -933,7 +933,7 @@ const whenK = (s) => { let d = new Date(s); const midnight = d.getHours() === 0 
   const today = d.toDateString() === new Date().toDateString();
   if (midnight) return `${today ? '오늘' : `${d.getMonth() + 1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]})`} 밤 12시`;
   return `${today ? '오늘' : `${d.getMonth() + 1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]})`} ${d.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })}`; };
-const SCHOOL_END = [16, 40];   // 하교 시간 (오후 4:40)
+const SCHOOL_START = [8, 40], SCHOOL_END = [16, 30];   // 등교 ~ 하교 (오전 8:40 ~ 오후 4:30)
 const tkNowWins = (t) => (t.windows || []).filter((w) => new Date(w.s) <= new Date() && new Date(w.e) > new Date());
 const tkLater = (t) => (t.windows || []).filter((w) => new Date(w.s) > new Date());   // 아직 시작 안 한 예약
 const tkManual = (t) => !!t.is_open && (!t.open_until || new Date(t.open_until) > new Date());
@@ -1040,6 +1040,7 @@ $('task-list').addEventListener('click', async (e) => {
 
 // 제출 받기 열기 창: 바로 열기 + [날짜 · 시간 정해서 받기](예약 창)
 const pad2 = (n) => String(n).padStart(2, '0');
+const schoolStart = (d = new Date()) => { const x = new Date(d); x.setHours(SCHOOL_START[0], SCHOOL_START[1], 0, 0); return x; };
 const schoolEnd = (d = new Date()) => { const x = new Date(d); x.setHours(SCHOOL_END[0], SCHOOL_END[1], 0, 0); return x; };
 const DAYK = '일월화수목금토';
 const dayK = (d) => `${d.getMonth() + 1}/${d.getDate()}(${DAYK[d.getDay()]})`;
@@ -1049,7 +1050,7 @@ function openDlgOpen(t) {
   tkState.opening = t; $('op-title').textContent = t.title; $('op-error').textContent = '';
   const past = new Date() >= schoolEnd();
   $('op-school').disabled = past;
-  $('op-school').querySelector('small').textContent = past ? '(오늘은 지났어요)' : '(오후 4:40)';
+  $('op-school').querySelector('small').textContent = past ? '(오늘은 지났어요)' : '(오전 8:40 ~ 오후 4:30)';
   const n = tkLater(t).length;
   $('op-sched-n').textContent = n ? `(예약 ${n}개)` : '(예약)';
   $('dlg-open').showModal();
@@ -1098,7 +1099,7 @@ function openPick(i) {
   else {
     const last = sc.wins[sc.wins.length - 1];
     if (last) { pk.s = new Date(+last.s + 864e5); pk.e = new Date(+last.e + 864e5); }   // 마지막 예약 다음 날, 같은 시각
-    else { const d = new Date(Date.now() + 864e5); pk.s = atHM(d, 9, 0); pk.e = schoolEnd(d); }
+    else { const d = new Date(Date.now() + 864e5); pk.s = schoolStart(d); pk.e = schoolEnd(d); }
   }
   pk.month = new Date(pk.s.getFullYear(), pk.s.getMonth(), 1);
   $('pk-ok').textContent = i >= 0 ? '바꾸기' : '넣기';
@@ -1179,9 +1180,16 @@ async function openTaskFor(min) {
 $('dlg-open').addEventListener('click', async (e) => {
   const b = e.target.closest('button[data-min]'); if (!b) return;
   let min = null;
-  if (b.dataset.min === 'school') {
-    min = Math.ceil((schoolEnd() - Date.now()) / 60e3);
-    if (min < 1) { $('op-error').textContent = '오늘 하교 시간이 지났어요.'; return; }
+  if (b.dataset.min === 'school') {   // 오늘 8:40 ~ 4:30만 (예약으로 넣음: 8:40 전이면 그때 열림)
+    const s = schoolStart(), e2 = schoolEnd();
+    if (e2 <= new Date()) { $('op-error').textContent = '오늘 하교 시간이 지났어요.'; return; }
+    const t = tkState.opening;
+    const keep = (t.windows || []).filter((w) => new Date(w.e) > new Date() && !(new Date(w.s) < e2 && new Date(w.e) > s));
+    try {
+      await api.setTaskWindows(t.id, [...keep, { s: s.toISOString(), e: e2.toISOString() }]);
+      $('dlg-open').close(); toast(new Date() < s ? '오전 8:40에 열려요 (오후 4:30까지)' : '오후 4:30까지 열었어요'); renderTasks();
+    } catch (err) { $('op-error').textContent = err.message; }
+    return;
   } else if (b.dataset.min) min = Number(b.dataset.min);
   openTaskFor(min);
 });

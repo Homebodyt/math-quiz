@@ -1147,10 +1147,10 @@ function renderTodo(list, P, plabel) {
   const speed = list.filter((x) => x.q === '연습').sort((a, b) => b.idx - a.idx);
   const miss = list.filter((x) => x.q === '실수').sort((a, b) => a.acc - b.acc);
   const rows = [
-    ['concept', '개념부터', '개념 · 틀린 문제 해설 다시 보기', concept.map((x) => chipT(x, ` <small>${x.acc}%</small>`)).join('')
+    ['concept', '개념부터', '개념 다시 보고 틀린 문제 해설 보기', concept.map((x) => chipT(x, ` <small>${x.acc}%</small>`)).join('')
       + (concept.some((x) => x.a && x.a.ok < x.a.n) ? `<button type="button" class="link small todo-wrong" data-goto-wrong="${esc(concept.find((x) => x.a && x.a.ok < x.a.n).c)}">틀린 문제 보기 ›</button>` : '')],
-    ['speed', '속도 연습', `${targetGrade}등급보다 느림 · 시간 재며 다시 풀기`, speed.map((x) => chipT(x, ` <small>${fmtX(x.idx)}</small>`)).join('')],
-    ['miss', '실수 줄이기', '빠르지만 자주 틀림 · 검토 습관', miss.map((x) => chipT(x, ` <small>${x.acc}%</small>`)).join('')],
+    ['speed', '속도 연습', `맞히지만 ${targetGrade}등급보다 느려요 · 시간 재며 다시 풀기`, speed.map((x) => chipT(x, ` <small>${fmtX(x.idx)}</small>`)).join('')],
+    ['miss', '실수 줄이기', '빠르지만 자주 틀려요 · 검토 습관', miss.map((x) => chipT(x, ` <small>${x.acc}%</small>`)).join('')],
   ].filter((r, i) => [concept, speed, miss][i].length);
   $('rec-weak').innerHTML = rows.length ? rows.map(([k, t, d, chips]) => `<div class="todo-row todo-${k}">
       <div class="todo-h"><b>${t}</b><span class="muted small">${d}</span></div><div class="todo-chips">${chips}</div></div>`).join('')

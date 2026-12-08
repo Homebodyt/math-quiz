@@ -1040,3 +1040,8 @@ dialog { border: none; border-radius: 22px; box-shadow: 0 24px 50px -20px rgba(1
 #set-list > li.set-todo { box-shadow: inset 6px 0 0 #f2795f, var(--shadow); }
 #set-list > li.set-done { box-shadow: inset 6px 0 0 #f7cfc2, var(--shadow); }
 #set-list > li.set-perfect { box-shadow: inset 6px 0 0 #7cc79e, var(--shadow); }
+/* 로고: 사차함수 곡선 (증감이 있지만 결국 올라감 — '수학 한 걸음', 사용자 선택) */
+svg.logo { width: 26px; height: 23px; flex: none; color: var(--accent); background: none; border-radius: 0; }
+body:has(#view-sets:not(.hidden)) .topbar svg.logo, .topbar:has(.top-links) svg.logo { color: #fff; }
+.login-emblem { padding: 0; }
+.login-emblem .emblem-curve { width: 38px; height: 34px; color: #fff; }

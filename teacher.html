@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>수학 한 걸음 교무실</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=89">
+  <link rel="stylesheet" href="css/style.css?v=90">
   <link rel="manifest" href="manifest-teacher.webmanifest?v=7">
   <link rel="icon" href="icons/teacher-192.png?v=3">
   <link rel="apple-touch-icon" href="icons/teacher-192.png?v=3">
@@ -275,16 +275,43 @@
         <button type="button" data-min="50">50분 동안 <small>(수업 한 시간)</small></button>
         <button type="button" data-min="school" id="op-school">하교 시간까지 <small>(오후 4:40)</small></button>
         <button type="button" data-min="">제가 닫을 때까지</button>
-      </div>
-      <div class="open-sched">
-        <div class="os-head"><strong>날짜 · 시간 정해서 받기</strong><small class="muted">정한 시간에만 저절로 열리고 닫혀요. 띄엄띄엄 여러 번 넣을 수 있어요.</small></div>
-        <ol id="op-wins" class="op-wins"></ol>
-        <button type="button" id="op-add" class="soft">+ 날짜 추가</button>
-        <button type="button" id="op-save" class="primary">예약 저장</button>
+        <button type="button" id="op-sched">날짜 · 시간 정해서 받기 <small id="op-sched-n">(예약)</small></button>
       </div>
       <div id="op-error" class="error"></div>
     </div>
     <div class="dlg-foot"><button type="button" data-close>취소</button></div>
+  </dialog>
+  <!-- 예약 목록 -->
+  <dialog id="dlg-sched" class="dlg-retry">
+    <div class="dlg-body">
+      <h2>날짜 · 시간 정해서 받기</h2>
+      <p id="sc-title" class="muted"></p>
+      <p class="small muted sc-help">정한 시간에만 저절로 열리고 닫혀요. 띄엄띄엄 여러 번 넣을 수 있어요.</p>
+      <ol id="sc-wins" class="sc-wins"></ol>
+      <button type="button" id="sc-add" class="soft">+ 날짜 추가</button>
+      <div id="sc-error" class="error"></div>
+    </div>
+    <div class="dlg-foot"><button type="button" data-close>취소</button><button type="button" id="sc-save" class="primary">예약 저장</button></div>
+  </dialog>
+  <!-- 날짜 · 시간 고르기 -->
+  <dialog id="dlg-pick" class="dlg-retry dlg-pick">
+    <div class="dlg-body">
+      <div class="pk-seg">
+        <button type="button" data-side="0" class="on"><small>시작</small><b id="pk-s"></b></button>
+        <button type="button" data-side="1"><small>끝</small><b id="pk-e"></b></button>
+      </div>
+      <div class="pk-mon"><button type="button" id="pk-prev" aria-label="이전 달">‹</button><strong id="pk-month"></strong><button type="button" id="pk-next" aria-label="다음 달">›</button></div>
+      <div class="pk-week"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
+      <div id="pk-days" class="pk-days"></div>
+      <div class="pk-time">
+        <label class="sel-box"><span>시간</span><select id="pk-ap"><option value="0">오전</option><option value="1">오후</option></select></label>
+        <label class="sel-box"><span>시</span><select id="pk-h"></select></label>
+        <label class="sel-box"><span>분</span><select id="pk-m"></select></label>
+      </div>
+      <div class="pk-quick"><button type="button" class="chip" data-hm="9:00">오전 9:00 <small>수업 시작</small></button><button type="button" class="chip" data-hm="16:40">오후 4:40 <small>하교</small></button></div>
+      <div id="pk-error" class="error"></div>
+    </div>
+    <div class="dlg-foot"><button type="button" data-close>취소</button><button type="button" id="pk-ok" class="primary">넣기</button></div>
   </dialog>
   <!-- 제출 현황 -->
   <dialog id="dlg-subs" class="dlg-live">
@@ -372,6 +399,6 @@
   </dialog>
 
   <div id="tooltip" class="tooltip hidden" role="tooltip"></div>
-  <script type="module" src="js/teacher.js?v=37"></script>
+  <script type="module" src="js/teacher.js?v=38"></script>
 </body>
 </html>

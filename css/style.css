@@ -1252,17 +1252,50 @@ body:has(#view-sets:not(.hidden)) { background: var(--sunset) top / 100% 136px n
 @media (max-width: 440px) { .hero-art { width: 80px; height: 61px; } }
 
 /* 수행평가 예약 (시작 ~ 끝, 여러 개) */
-.open-sched { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); display: grid; gap: 8px; }
-.os-head { display: grid; gap: 2px; }
-.os-head small { font-size: 12.5px; line-height: 1.45; }
-.op-wins { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.op-wins li { border: 1px solid var(--border); border-radius: 14px; padding: 8px 12px 10px; display: grid; gap: 6px; background: #fffdf9; }
-.ow-top { display: flex; align-items: center; justify-content: space-between; }
-.ow-n { font-size: 13px; color: var(--accent); }
-.ow-f { display: grid; grid-template-columns: 34px 1fr; align-items: center; gap: 6px; margin: 0; }
-.ow-f span { font-size: 13px; color: var(--text-2); }
-.ow-f input { width: 100%; min-width: 0; box-sizing: border-box; font: inherit; font-size: 15px; padding: 7px 8px; }
-#op-add { justify-self: start; }
 .open-choices button:disabled { opacity: .5; }
 .tk-later { margin: -2px 0 2px; }
 .tk-later .link { color: var(--accent); padding: 0; }
+.sc-help { margin: 2px 0 10px; line-height: 1.5; }
+.sc-wins { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
+.sc-wins li { display: flex; align-items: center; gap: 4px; }
+.sc-wins .sc-row { flex: 1; min-width: 0; display: flex; gap: 10px; align-items: baseline; text-align: left; padding: 12px 16px; }
+.sc-row b { color: var(--accent); font-size: 13px; flex: none; }
+.sc-row span { font-size: 15px; }
+.sc-wins li.sc-empty { padding: 6px 2px; }
+#sc-add { justify-self: start; }
+/* 날짜 · 시간 고르기 */
+dialog.dlg-pick { width: min(380px, 94vw); }
+.dlg-pick .dlg-body { padding: 16px 18px 12px; }
+.pk-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.pk-seg button { display: grid; gap: 1px; text-align: left; padding: 8px 14px; border-radius: 16px; }
+.pk-seg small { font-size: 12px; color: var(--text-2); }
+.pk-seg b { font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pk-seg button.on { background: var(--btn-grad); border-color: transparent; color: #fff; }
+.pk-seg button.on small { color: #e6dccb; }
+.pk-mon { display: flex; align-items: center; justify-content: space-between; margin: 2px 0 6px; }
+.pk-mon strong { font-size: 15.5px; }
+.pk-mon button { width: 36px; height: 36px; padding: 0; font-size: 20px; line-height: 1; border: none; background: none; }
+.pk-week, .pk-days { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; }
+.pk-week span { font-size: 12px; color: var(--text-2); padding: 2px 0 4px; }
+.pk-week span:first-child { color: #c0563f; }
+.pk-days { row-gap: 2px; }
+.pk-days button { position: relative; height: 38px; padding: 0; border: none; border-radius: 999px; background: none; font-size: 14.5px; color: var(--text); }
+.pk-days button.sun { color: #c0563f; }
+.pk-days button:disabled { color: #cfc5b6; opacity: 1; }
+.pk-days button.today { box-shadow: inset 0 0 0 1px #cdbca4; }
+.pk-days button.in { background: #efe5d6; border-radius: 0; }
+.pk-days button.is-s, .pk-days button.is-e { background: var(--btn-grad); color: #fff; font-weight: 700; }
+.pk-days button.has::after { content: ''; position: absolute; left: 50%; bottom: 4px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: #b9895a; }
+.pk-days button.is-s.has::after, .pk-days button.is-e.has::after { background: #fff; }
+.pk-time { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 12px; }
+.pk-time .sel-box { flex-direction: column; align-items: stretch; gap: 0; padding: 6px 4px 0 12px; }
+.pk-time .sel-box > span { font-size: 11.5px; }
+.pk-time .sel-box select { padding: 2px 0 8px; font-size: 15px; }
+.pk-quick { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.pk-quick .chip { padding: 7px 12px; font-size: 14px; }
+.pk-quick small { color: var(--text-2); margin-left: 3px; }
+.pk-seg b { display: grid; line-height: 1.3; }
+.pk-seg b span { font-weight: 600; font-size: 13.5px; }
+.sc-wins .sc-row { align-items: center; padding: 10px 16px; }
+.sc-row span { line-height: 1.45; }
+.sc-row span strong { font-size: 15px; }

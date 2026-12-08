@@ -1027,7 +1027,7 @@ $('task-list').addEventListener('click', async (e) => {
     else if (b.dataset.tkDel) {
       if (!confirm(`‘${t.title}’을(를) 지울까요?\n제출한 것(${t.sub_count}명)도 앱에서 모두 지워져요. 이미 드라이브로 옮긴 파일은 드라이브에 남아요.`)) return;
       await api.deleteTask(t.id); toast('지웠어요'); renderTasks();
-    } else if (b.dataset.tkSched) openDlgOpen(t);
+    } else if (b.dataset.tkSched) openSched(t);
     else if (b.dataset.tkOpen) {
       if (tkOpen(t)) {
         const later = tkLater(t).length;
@@ -1038,73 +1038,137 @@ $('task-list').addEventListener('click', async (e) => {
   } catch (err) { fail(err); }
 });
 
-// 제출 받기 열기 창: 바로 열기 + 예약(시작 ~ 끝, 여러 개)
+// 제출 받기 열기 창: 바로 열기 + [날짜 · 시간 정해서 받기](예약 창)
 const pad2 = (n) => String(n).padStart(2, '0');
-const toLocal = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 const schoolEnd = (d = new Date()) => { const x = new Date(d); x.setHours(SCHOOL_END[0], SCHOOL_END[1], 0, 0); return x; };
-function winRow(s, e) {
-  const li = document.createElement('li');
-  li.innerHTML = `<div class="ow-top"><b class="ow-n"></b><button type="button" class="link small danger ow-del">빼기</button></div>
-    <label class="ow-f"><span>시작</span><input type="datetime-local" class="ow-s" value="${toLocal(s)}"></label>
-    <label class="ow-f"><span>끝</span><input type="datetime-local" class="ow-e" value="${toLocal(e)}"></label>`;
-  $('op-wins').append(li); numberWins();
-}
-const numberWins = () => [...$('op-wins').children].forEach((li, i) => { li.querySelector('.ow-n').textContent = `${i + 1}번`; });
+const DAYK = '일월화수목금토';
+const dayK = (d) => `${d.getMonth() + 1}/${d.getDate()}(${DAYK[d.getDay()]})`;
+const timeK = (d) => `${d.getHours() < 12 ? '오전' : '오후'} ${d.getHours() % 12 || 12}:${pad2(d.getMinutes())}`;
+const sameDay = (a, b) => a.toDateString() === b.toDateString();
 function openDlgOpen(t) {
   tkState.opening = t; $('op-title').textContent = t.title; $('op-error').textContent = '';
   const past = new Date() >= schoolEnd();
   $('op-school').disabled = past;
   $('op-school').querySelector('small').textContent = past ? '(오늘은 지났어요)' : '(오후 4:40)';
-  $('op-wins').innerHTML = '';
-  const keep = (t.windows || []).filter((w) => new Date(w.e) > new Date());
-  if (keep.length) keep.forEach((w) => winRow(new Date(w.s), new Date(w.e)));
-  else {   // 처음: 내일 수업 시작(9시) ~ 하교 시간
-    const s = new Date(Date.now() + 864e5); s.setHours(9, 0, 0, 0);
-    winRow(s, schoolEnd(s));
-  }
+  const n = tkLater(t).length;
+  $('op-sched-n').textContent = n ? `(예약 ${n}개)` : '(예약)';
   $('dlg-open').showModal();
 }
-$('op-add').addEventListener('click', () => {
-  const last = $('op-wins').lastElementChild;
-  let s, e;
-  if (last) {   // 마지막 줄 다음 날, 같은 시각
-    s = new Date(last.querySelector('.ow-s').value); e = new Date(last.querySelector('.ow-e').value);
-    if (isNaN(s) || isNaN(e)) { s = new Date(); e = schoolEnd(); }
-    s = new Date(s.getTime() + 864e5); e = new Date(e.getTime() + 864e5);
-  } else { s = new Date(Date.now() + 864e5); s.setHours(9, 0, 0, 0); e = schoolEnd(s); }
-  winRow(s, e);
-  $('op-wins').lastElementChild.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+$('op-sched').addEventListener('click', () => { $('dlg-open').close(); openSched(tkState.opening); });
+
+// 예약 목록 창
+const sc = { wins: [] };   // [{s: Date, e: Date}]
+function openSched(t) {
+  tkState.opening = t; $('sc-title').textContent = t.title; $('sc-error').textContent = '';
+  sc.wins = (t.windows || []).filter((w) => new Date(w.e) > new Date()).map((w) => ({ s: new Date(w.s), e: new Date(w.e) }));
+  renderSched();
+  $('dlg-sched').showModal();
+  if (!sc.wins.length) openPick(-1);   // 처음이면 바로 날짜 고르기
+}
+function renderSched() {
+  sc.wins.sort((a, b) => a.s - b.s);
+  $('sc-wins').innerHTML = sc.wins.map((w, i) => `<li><button type="button" class="sc-row" data-i="${i}"><b>${i + 1}번</b><span><strong>${esc(dayK(w.s))}${sameDay(w.s, w.e) ? '' : ' ~ ' + esc(dayK(w.e))}</strong><br>${esc(timeK(w.s))} ~ ${esc(timeK(w.e))}</span></button>
+    <button type="button" class="link small danger" data-del="${i}">빼기</button></li>`).join('')
+    || '<li class="sc-empty muted small">아직 예약이 없어요. [+ 날짜 추가]를 누르세요.</li>';
+}
+$('sc-wins').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.del != null) { sc.wins.splice(Number(b.dataset.del), 1); renderSched(); }
+  else if (b.dataset.i != null) openPick(Number(b.dataset.i));
 });
-$('op-wins').addEventListener('click', (e) => {
-  const b = e.target.closest('.ow-del'); if (!b) return;
-  b.closest('li').remove(); numberWins();
-});
-// 시작을 바꾸면 끝도 같은 길이만큼 따라감
-$('op-wins').addEventListener('focusin', (e) => { if (e.target.matches('.ow-s')) e.target.dataset.prev = e.target.value; });
-$('op-wins').addEventListener('change', (e) => {
-  if (!e.target.matches('.ow-s')) return;
-  const li = e.target.closest('li'), endIn = li.querySelector('.ow-e');
-  const prev = new Date(e.target.dataset.prev || ''), s = new Date(e.target.value), end = new Date(endIn.value);
-  if (isNaN(s)) return;
-  if (!isNaN(prev) && !isNaN(end) && end > prev) endIn.value = toLocal(new Date(s.getTime() + (end - prev)));
-  else if (isNaN(end) || end <= s) endIn.value = toLocal(s.getDate() === schoolEnd(s).getDate() && schoolEnd(s) > s ? schoolEnd(s) : new Date(s.getTime() + 50 * 60e3));
-  e.target.dataset.prev = e.target.value;
-});
-$('op-save').addEventListener('click', async () => {
-  $('op-error').textContent = '';
-  const wins = [];
-  for (const [i, li] of [...$('op-wins').children].entries()) {
-    const s = new Date(li.querySelector('.ow-s').value), e = new Date(li.querySelector('.ow-e').value);
-    if (isNaN(s) || isNaN(e)) { $('op-error').textContent = `${i + 1}번: 날짜와 시간을 모두 골라 주세요.`; return; }
-    if (e <= s) { $('op-error').textContent = `${i + 1}번: 끝 시각이 시작보다 뒤여야 해요.`; return; }
-    if (e <= new Date()) { $('op-error').textContent = `${i + 1}번: 이미 지난 시간이에요.`; return; }
-    if (e - Date.now() > 60 * 864e5) { $('op-error').textContent = `${i + 1}번: 60일 안으로 정해 주세요.`; return; }
-    wins.push({ s: s.toISOString(), e: e.toISOString() });
-  }
+$('sc-add').addEventListener('click', () => openPick(-1));
+$('sc-save').addEventListener('click', async () => {
+  $('sc-error').textContent = '';
+  const bad = sc.wins.findIndex((w) => w.e <= new Date());
+  if (bad >= 0) { $('sc-error').textContent = `${bad + 1}번은 이미 지난 시간이에요. 고치거나 빼 주세요.`; return; }
   try {
-    await api.setTaskWindows(tkState.opening.id, wins);
-    $('dlg-open').close(); toast(wins.length ? `예약했어요 (${wins.length}번)` : '예약을 지웠어요'); renderTasks();
-  } catch (err) { $('op-error').textContent = err.message; }
+    await api.setTaskWindows(tkState.opening.id, sc.wins.map((w) => ({ s: w.s.toISOString(), e: w.e.toISOString() })));
+    $('dlg-sched').close(); toast(sc.wins.length ? `예약했어요 (${sc.wins.length}번)` : '예약을 지웠어요'); renderTasks();
+  } catch (err) { $('sc-error').textContent = err.message; }
+});
+
+// 날짜 · 시간 고르기 창 (앱 모양의 달력 + 시간 상자)
+const pk = { i: -1, s: null, e: null, side: 0, month: null };
+$('pk-h').innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1}시</option>`).join('');
+$('pk-m').innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i * 5}">${pad2(i * 5)}분</option>`).join('');
+const atHM = (d, h, m) => { const x = new Date(d); x.setHours(h, m, 0, 0); return x; };
+function openPick(i) {
+  pk.i = i; pk.side = 0; $('pk-error').textContent = '';
+  if (i >= 0) { pk.s = new Date(sc.wins[i].s); pk.e = new Date(sc.wins[i].e); }
+  else {
+    const last = sc.wins[sc.wins.length - 1];
+    if (last) { pk.s = new Date(+last.s + 864e5); pk.e = new Date(+last.e + 864e5); }   // 마지막 예약 다음 날, 같은 시각
+    else { const d = new Date(Date.now() + 864e5); pk.s = atHM(d, 9, 0); pk.e = schoolEnd(d); }
+  }
+  pk.month = new Date(pk.s.getFullYear(), pk.s.getMonth(), 1);
+  $('pk-ok').textContent = i >= 0 ? '바꾸기' : '넣기';
+  renderPick();
+  $('dlg-pick').showModal();
+}
+function renderPick() {
+  $('pk-s').innerHTML = `${esc(dayK(pk.s))}<span>${esc(timeK(pk.s))}</span>`;
+  $('pk-e').innerHTML = `${esc(sameDay(pk.s, pk.e) ? '같은 날' : dayK(pk.e))}<span>${esc(timeK(pk.e))}</span>`;
+  document.querySelectorAll('.pk-seg button').forEach((b) => b.classList.toggle('on', Number(b.dataset.side) === pk.side));
+  const m = pk.month, today = new Date(); today.setHours(0, 0, 0, 0);
+  const max = new Date(Date.now() + 60 * 864e5);
+  $('pk-month').textContent = `${m.getFullYear()}년 ${m.getMonth() + 1}월`;
+  $('pk-prev').disabled = m <= new Date(today.getFullYear(), today.getMonth(), 1);
+  $('pk-next').disabled = new Date(m.getFullYear(), m.getMonth() + 1, 1) > max;
+  const first = m.getDay(), n = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
+  const s0 = new Date(pk.s); s0.setHours(0, 0, 0, 0); const e0 = new Date(pk.e); e0.setHours(0, 0, 0, 0);
+  const others = sc.wins.filter((_, j) => j !== pk.i);
+  let h = '<span></span>'.repeat(first);
+  for (let d = 1; d <= n; d++) {
+    const day = new Date(m.getFullYear(), m.getMonth(), d);
+    const cls = [day.getDay() === 0 ? 'sun' : day.getDay() === 6 ? 'sat' : '',
+      +day === +s0 ? 'is-s' : '', +day === +e0 ? 'is-e' : '', day > s0 && day < e0 ? 'in' : '',
+      +day === +today ? 'today' : '', others.some((w) => sameDay(w.s, day)) ? 'has' : ''].filter(Boolean).join(' ');
+    h += `<button type="button" data-d="${d}" class="${cls}"${day < today || day > max ? ' disabled' : ''}>${d}</button>`;
+  }
+  $('pk-days').innerHTML = h;
+  const cur = pk.side ? pk.e : pk.s;
+  $('pk-ap').value = cur.getHours() < 12 ? '0' : '1';
+  $('pk-h').value = String(cur.getHours() % 12 || 12);
+  const mm = Math.round(cur.getMinutes() / 5) * 5;
+  $('pk-m').value = String(mm >= 60 ? 55 : mm);
+}
+// 시작을 바꾸면 끝도 같은 길이만큼 따라감
+function setPick(d) {
+  if (pk.side === 0) { const len = pk.e - pk.s; pk.s = d; pk.e = new Date(+d + (len > 0 ? len : 50 * 60e3)); }
+  else pk.e = d;
+  $('pk-error').textContent = '';
+  renderPick();
+}
+document.querySelector('.pk-seg').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  pk.side = Number(b.dataset.side);
+  const cur = pk.side ? pk.e : pk.s; pk.month = new Date(cur.getFullYear(), cur.getMonth(), 1);
+  renderPick();
+});
+$('pk-prev').addEventListener('click', () => { pk.month = new Date(pk.month.getFullYear(), pk.month.getMonth() - 1, 1); renderPick(); });
+$('pk-next').addEventListener('click', () => { pk.month = new Date(pk.month.getFullYear(), pk.month.getMonth() + 1, 1); renderPick(); });
+$('pk-days').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-d]'); if (!b || b.disabled) return;
+  const cur = pk.side ? pk.e : pk.s;
+  const d = new Date(pk.month.getFullYear(), pk.month.getMonth(), Number(b.dataset.d), cur.getHours(), cur.getMinutes());
+  setPick(d);
+});
+['pk-ap', 'pk-h', 'pk-m'].forEach((id) => $(id).addEventListener('change', () => {
+  const h = (Number($('pk-h').value) % 12) + ($('pk-ap').value === '1' ? 12 : 0);
+  setPick(atHM(pk.side ? pk.e : pk.s, h, Number($('pk-m').value)));
+}));
+document.querySelector('.pk-quick').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-hm]'); if (!b) return;
+  const [h, m] = b.dataset.hm.split(':').map(Number);
+  setPick(atHM(pk.side ? pk.e : pk.s, h, m));
+});
+$('pk-ok').addEventListener('click', () => {
+  if (pk.e <= pk.s) { $('pk-error').textContent = '끝은 시작보다 뒤여야 해요.'; return; }
+  if (pk.e <= new Date()) { $('pk-error').textContent = '이미 지난 시간이에요.'; return; }
+  if (pk.e - Date.now() > 60 * 864e5) { $('pk-error').textContent = '60일 안으로 골라 주세요.'; return; }
+  if (pk.i >= 0) sc.wins[pk.i] = { s: pk.s, e: pk.e };
+  else { if (sc.wins.length >= 30) { $('pk-error').textContent = '예약은 30개까지 넣을 수 있어요.'; return; } sc.wins.push({ s: pk.s, e: pk.e }); }
+  $('dlg-pick').close(); renderSched();
 });
 async function openTaskFor(min) {
   try {

@@ -848,17 +848,6 @@ async function showReview(setId, title, btn) {
   } catch (e) { $('global-error').textContent = e.message; }
   finally { if (btn) btn.disabled = false; }
 }
-// 작은 꺾은선 (0~100%), 점이 하나면 점만
-function sparkline(ps) {
-  const W = 64, H = 22, pad = 3;
-  const x = (k) => ps.length === 1 ? W / 2 : pad + (k * (W - 2 * pad)) / (ps.length - 1);
-  const y = (v) => H - pad - (v / 100) * (H - 2 * pad);
-  const pts = ps.map((v, k) => `${x(k).toFixed(1)},${y(v).toFixed(1)}`);
-  return `<svg class="spark" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">
-    <line x1="0" y1="${H - pad}" x2="${W}" y2="${H - pad}" class="spark-base"/>
-    ${ps.length > 1 ? `<polyline points="${pts.join(' ')}" class="spark-line"/>` : ''}
-    ${pts.map((p, k) => `<circle cx="${p.split(',')[0]}" cy="${p.split(',')[1]}" r="${k === ps.length - 1 ? 2.6 : 2}" class="spark-dot"/>`).join('')}</svg>`;
-}
 // 해설 글: 한 줄씩, 문자·지수·첨자는 시험지처럼
 const expHtml = (t) => String(t).split('\n').map((l) => l.trim() ? `<p>${mathText(l)}</p>` : '').join('');
 
@@ -909,7 +898,7 @@ async function showRecord() {
   $('global-error').textContent = '';
   show('view-record');
   $('rec-summary').innerHTML = '<p class="muted">불러오는 중…</p>';
-  for (const id of ['rec-weak', 'rec-wrong', 'rec-attempts', 'rec-time']) $(id).innerHTML = '';
+  for (const id of ['rec-weak', 'rec-wrong', 'rec-time']) $(id).innerHTML = '';
   let rec;
   try {
     [rec, lastTime] = await Promise.all([api.getMyRecord(student.no, student.name, student.pin),
@@ -939,7 +928,6 @@ function renderRecord() {
     $('rec-summary').innerHTML = '<p>아직 푼 문제지가 없습니다. 문제지를 풀면 여기에 기록이 쌓입니다.</p>';
     $('rec-weak-card').classList.add('hidden');
     $('rec-wrong').innerHTML = '<p class="muted">없음</p>';
-    $('rec-attempts').innerHTML = '<li class="muted">없음</li>';
     return;
   }
   // 고난도(★5)는 정답률 · 더 공부할 유형에서 빼고 따로 한 줄로 보여 줌 (틀린 문제 목록에는 그대로 나옴)
@@ -981,26 +969,6 @@ function renderRecord() {
           ${r.explanation ? `<div class="exp"><div class="exp-h">해설</div><div class="paper-text exp-body">${expHtml(r.explanation)}</div></div>` : ''}
         </div>`).join('')}
     </details>`).join('') : '<p class="muted">틀린 문제가 없습니다.</p>';
-
-  // 점수 변화: 문제지마다 1회 → 2회 → 3회 (최근에 푼 문제지부터)
-  const bySet = new Map();
-  for (const a of [...rec.attempts].sort((x, y) => x.created_at.localeCompare(y.created_at))) {
-    const k = a.set_id || a.set_title;
-    if (!bySet.has(k)) bySet.set(k, { title: a.set_title, list: [] });
-    bySet.get(k).list.push(a);
-  }
-  const trends = [...bySet.values()].sort((x, y) => y.list.at(-1).created_at.localeCompare(x.list.at(-1).created_at));
-  $('rec-attempts').innerHTML = trends.map(({ title, list }) => {
-    const ps = list.map((a) => pct(a.score, a.total));
-    const diff = ps.length > 1 ? ps.at(-1) - ps.at(-2) : null;   // 바로 전보다
-    return `
-    <li class="trend-row">
-      <div class="trend-title">${esc(title)} <span class="muted small">${(d => `${d.getMonth() + 1}/${d.getDate()}`)(new Date(list.at(-1).created_at))}</span></div>
-      <div class="trend-line">${sparkline(ps)}
-        <span class="trend-ps">${list.map((a, k) => `<span class="tr-p${k === list.length - 1 ? ' last' : ''}" title="${k + 1}회 ${a.score}/${a.total}">${ps[k]}%</span>`).join('<span class="tr-arrow">→</span>')}</span>
-        ${diff == null ? '' : `<span class="tr-diff ${diff > 0 ? 'up' : diff < 0 ? 'down' : ''}">${diff > 0 ? '▲' : diff < 0 ? '▼' : ''}${Math.abs(diff)}%p</span>`}</div>
-    </li>`;
-  }).join('');
 }
 // 풀이 시간: 목표 등급(9등급제) 기준 시간과 비교. 기준 시간 = 그 문제를 처음 푼 학생 모두를
 // '맞힌 학생(빠른 순) → 틀린 학생' 순으로 줄 세웠을 때 그 등급 끝자리 학생의 시간. 끝자리가 틀린 학생이면 '맞히기만 하면 달성'

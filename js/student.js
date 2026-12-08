@@ -230,9 +230,8 @@ function renderSetList() {
   const saved = localStorage.getItem(SUBJECT_KEY);
   const subjects = [...new Set([...SUBJECTS, ...sets.map(subjOf)])];
   const sel = saved && subjects.includes(saved) ? saved : 'all';
-  const count = (sub) => sets.filter((s) => sub === 'all' || subjOf(s) === sub).length;
   $('f-subject').innerHTML = ['all', ...subjects].map((sub) =>
-    `<option value="${esc(sub)}"${sub === sel ? ' selected' : ''}>${sub === 'all' ? '전체' : esc(sub)} (${count(sub)})</option>`).join('');
+    `<option value="${esc(sub)}"${sub === sel ? ' selected' : ''}>${sub === 'all' ? '전체' : esc(sub)}</option>`).join('');
   $('subject-hint').innerHTML = saved ? ''
     : `<span class="subject-first">‘과목’ 상자를 눌러 내 과목을 골라 주세요. 다음부터 그 과목 문제지만 먼저 보여요.</span>`;
   const bySubject = sets.filter((s) => sel === 'all' || subjOf(s) === sel);

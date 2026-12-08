@@ -1,8 +1,8 @@
-import { api, isDemo, demoByUrl } from './api.js?v=21';
+import { api, isDemo, demoByUrl } from './api.js?v=22';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=1';
-import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars, SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=13';
+import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars, DEFAULT_TARGET_GRADE, SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=14';
 
 const $ = (id) => document.getElementById(id);
 const state = { problems: [], sets: [], summary: [], tab: 'dash', last: null };
@@ -68,8 +68,9 @@ $('tabs').addEventListener('click', (e) => { const b = e.target.closest('button[
 
 async function loadAll() {
   $('global-error').textContent = '';
-  const [problems, sets] = await Promise.all([api.listProblems(), api.listSets(), loadSummary()]);
-  Object.assign(state, { problems, sets });
+  const [problems, sets, , tix] = await Promise.all([api.listProblems(), api.listSets(), loadSummary(),
+    api.dashTimeIndex().catch(() => null)]);   // 시간 지수는 실패해도 대시보드는 보임
+  Object.assign(state, { problems, sets, tix });
   detail.clear();
 }
 // 서버에서 합친 요약 → 기록 한 줄과 같은 모양(맞은 수 ok · 푼 수 n 이 들어 있음)
@@ -187,12 +188,14 @@ async function renderDash() {
   const seq = ++dashSeq;
   // 유형별·학생별: '학습지 제외'를 켜면 종류가 '학습지'인 문제지(수업용)를 빼고 실전 점검 등만으로 계산
   $('ex-box').classList.toggle('hidden', dashView === 'set');
+  $('f-grade').classList.toggle('hidden', dashView === 'set' || !state.tix);
   let src = state.summary;
   if (dashView !== 'set' && $('f-ex').checked) {
     const lesson = new Set(state.sets.filter((x) => kindOf(x) === '학습지').map((x) => x.id));
     src = src.filter((r) => !lesson.has(r.set_id));
   }
   const all = analyze(src);
+  timeIndex(all);
   fillPick(all);
   let a = all;
   if (dashView === 'set' && picks.set !== 'all') {
@@ -244,6 +247,36 @@ function topPct(times, f = 0.04) {
   const a = [...times].sort((x, y) => x - y), pos = (a.length - 1) * f, lo = Math.floor(pos);
   return a[lo] + (a[Math.min(lo + 1, a.length - 1)] - a[lo]) * (pos - lo);
 }
+// 목표 등급 시간 지수(025 dash_time_index): 내 시간 ÷ 그 등급 기준 시간(맞힌 처음 풀이, 푼 학생 10명 이상 문항만)
+// 1.0 = 그 등급 학생만큼 빠름. 위 상자(반 · 난이도 · 학습지 제외)를 똑같이 적용. '최근 응시만'과 상관없이 처음 푼 기록
+const TIX_MIN = 2;   // 학생 한 명의 한 유형은 문항 2개부터
+let tixGrade = Number(localStorage.getItem('math-quiz-dash-grade')) || DEFAULT_TARGET_GRADE;
+$('f-grade').value = String(tixGrade);
+$('f-grade').addEventListener('change', (e) => { tixGrade = Number(e.target.value); localStorage.setItem('math-quiz-dash-grade', String(tixGrade)); renderDash(); });
+function timeIndex(a) {
+  for (const c of a.catList) { c.tix = null; c.tixStu = []; }
+  for (const st of a.stuList) st.tix = new Map();
+  if (!state.tix) return;
+  const cls = $('f-class').value, dmax = Number($('f-diff').value) || 99, noLesson = dashView !== 'set' && $('f-ex').checked;
+  const gi = tixGrade - 1, cat = new Map(), stu = new Map();
+  for (const r of state.tix) {
+    const [no, category, diff, lesson, cnt] = r;
+    if ((cls !== 'all' && classOf(no) !== cls) || +diff > dmax || (noLesson && lesson)) continue;
+    const sum = +r[5 + gi], okN = +r[13 + gi];
+    const c = cat.get(category) || { n: 0, sum: 0, ok: 0 }; c.n += +cnt; c.sum += sum; c.ok += okN; cat.set(category, c);
+    const k = no + '|' + category, s = stu.get(k) || { no, category, n: 0, sum: 0, ok: 0 }; s.n += +cnt; s.sum += sum; s.ok += okN; stu.set(k, s);
+  }
+  const stuOf = new Map(a.stuList.map((st) => [st.no, st]));
+  for (const s of stu.values()) { const st = stuOf.get(s.no); if (st && s.n >= TIX_MIN) st.tix.set(s.category, { v: s.sum / s.n, n: s.n, ok: s.ok }); }
+  for (const c of a.catList) {
+    const x = cat.get(c.name);
+    if (x) c.tix = { v: x.sum / x.n, n: x.n, ok: x.ok };
+    c.tixStu = a.stuList.filter((st) => st.tix.has(c.name)).map((st) => ({ st, t: st.tix.get(c.name) }));
+  }
+}
+const fmtX = (v) => `×${v.toFixed(1)}`;
+const isSlow = (v) => v >= 1.05;   // 보이는 값(소수 첫째 자리)이 ×1.1 이상일 때만 '느림'
+const tixTag = (t) => (t ? `<span class="acc-tx ${isSlow(t.v) ? 'slow' : 'fast'}" title="${tixGrade}등급 기준 시간 대비">${tixGrade}등급 ${fmtX(t.v)}</span>` : '');
 // 학생 이름 칸 (왼쪽 색 띠: 빨강 = 미도달/틀림, 초록 = 도달). 누르면 학생별로 이동
 const whoList = (arr, kind) => `<ul class="who-list">${arr.map(({ st, v, extra }) => {
   const low = kind ? kind === 'low' : v < threshold();
@@ -341,12 +374,13 @@ function catHtml(a, th) {
     <details class="acc" data-cat="${esc(c.name)}"${one ? ' open' : ''}>
       <summary>
         <div class="acc-1"><span class="acc-name">${esc(c.name)}</span>${timeTag(c)}<span class="acc-val${c.acc < th ? ' bad' : ''}">${c.acc}%</span></div>
-        <div class="acc-2">${mbar(c.acc, th)}<span class="acc-meta">${low.length ? `<b class="bad">미도달 ${low.length}명</b>` : '<span class="good">모두 도달</span>'} / ${allS.length}명</span></div>
+        <div class="acc-2">${mbar(c.acc, th)}${tixTag(c.tix)}<span class="acc-meta">${low.length ? `<b class="bad">미도달 ${low.length}명</b>` : '<span class="good">모두 도달</span>'} / ${allS.length}명</span></div>
       </summary>
       <div class="acc-body">
         ${low.length ? `${subH('low', '미도달', low.length, `정답률 ${th}% 미만`)}${whoList(low, 'low')}`
         : `<p class="muted small">이 유형은 모든 학생이 기준(${th}%) 이상이에요.</p>`}
         ${pass.length ? (one ? `${subH('ok', '도달', pass.length)}${whoList(pass, 'ok')}` : `<p class="muted small pass-line">도달 ${pass.length}명: ${pass.map(({ st }) => esc(st.name)).join(', ')}</p>`) : ''}
+        ${slowHtml(c)}
         <p class="muted small">${c.ok} / ${c.n} 응답 정답${c.secN ? ` · 평균 풀이 시간 ${fmtSec(c.sec / c.secN)}` : ''}</p>
         <div class="acc-actions">
           ${low.length ? `<button class="small-btn" data-copy="${esc(low.map(({ st }) => `${st.no} ${st.name}`).join('\n'))}">미도달 명단 복사</button>` : ''}
@@ -355,6 +389,16 @@ function catHtml(a, th) {
       </div>
     </details>`;
   }).join('')}</div>`;
+}
+
+// 유형 펼치면: 목표 등급보다 느린 학생 (지수 큰 순). 정답률이 기준 이상인데 느리면 '연습 필요'
+function slowHtml(c) {
+  if (!state.tix) return '';
+  if (!c.tix) return `<p class="muted small">풀이 시간: 푼 학생 10명 이상인 문항이 아직 없어 ${tixGrade}등급 기준을 못 정해요.</p>`;
+  const slow = c.tixStu.filter((x) => isSlow(x.t.v)).sort((x, y) => y.t.v - x.t.v || byNo(x.st, y.st));
+  return `<p class="small tix-line">${tixGrade}등급 기준 시간 대비 <b class="${isSlow(c.tix.v) ? 'slow' : 'fast'}">${fmtX(c.tix.v)}</b> <span class="muted">· 맞힌 풀이 ${c.tix.n}개 중 ${c.tix.ok}개 달성</span></p>
+    ${slow.length ? `${subH('low', `${tixGrade}등급보다 느린 학생`, slow.length, '맞힌 문항 2개부터')}${whoList(slow.map(({ st, t }) => ({ st, extra: `<span class="who-v slow">${fmtX(t.v)}</span>` })), 'low')}`
+      : c.tixStu.length ? `<p class="muted small">비교할 수 있는 ${c.tixStu.length}명 모두 ${tixGrade}등급 시간 안이에요.</p>` : ''}`;
 }
 
 // 학생별: 누르면(또는 위에서 고르면) 유형별 정답률
@@ -378,12 +422,19 @@ function stuHtml(a, th) {
       </summary>
       <div class="acc-body">
         <ul class="cat-rows">${cats.map((c) => `<li><span class="cr-name">${esc(c.name)}</span>${mbar(c.v, th)}<span class="cr-v${c.v < th ? ' bad' : ''}">${c.v}%</span><span class="muted small cr-n">${c.ok}/${c.n}</span></li>`).join('')}</ul>
+        ${practiceHtml(st, th)}
         <div class="acc-actions"><button class="small-btn" data-detail="${esc(st.no)}">틀린 문제 · 응시 기록</button></div>
       </div>
     </details>`;
   }).join('')}</div>`;
 }
 
+// 학생 펼치면: 정답률은 기준 이상인데 목표 등급보다 느린 유형 = 연습 필요
+function practiceHtml(st, th) {
+  if (!state.tix || !st.tix?.size) return '';
+  const list = [...st.tix].map(([name, t]) => ({ name, t, sc: st.cats.get(name) })).filter((x) => x.sc && pct(x.sc.ok, x.sc.n) >= th && isSlow(x.t.v)).sort((x, y) => y.t.v - x.t.v);
+  return `<p class="small tix-line">연습 필요 <span class="muted">(맞히지만 ${tixGrade}등급보다 느림)</span>: ${list.length ? list.map((x) => `${esc(x.name)} <b class="slow">${fmtX(x.t.v)}</b>`).join(' · ') : '<span class="muted">없음</span>'}</p>`;
+}
 $('f-ex').addEventListener('change', renderDash);
 $('f-diff').addEventListener('change', renderDash);
 for (const id of ['f-class', 'f-th']) $(id).addEventListener(id === 'f-th' ? 'input' : 'change', renderDash);

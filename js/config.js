@@ -22,3 +22,10 @@ export const MAX_TRIES = 3;
 export const RETRY_DAYS = 3;
 // 한국 날짜 번호(1970-01-01부터 며칠째)
 export const kstDay = (t) => Math.floor((new Date(t).getTime() + 9 * 3600e3) / 864e5);
+
+// 풀이 시간 목표 등급 (9등급제 누적 비율, 1등급 4% … 8등급 96%). SQL grade_cuts() 와 같게
+export const GRADE_CUTS = [0.04, 0.11, 0.23, 0.40, 0.60, 0.77, 0.89, 0.96];
+export const DEFAULT_TARGET_GRADE = 2;   // 처음 목표 등급 (학생이 '내 기록'에서 바꿈, 기기에 기억)
+export const TIME_MIN_TAKERS = 10;       // 기준 시간을 계산할 최소 응시 학생 수. SQL time_min_takers() 와 같게
+// 문항 하나의 등급별 기준 시간 → 맞힌 문제의 시간 지수 (기준이 없으면(맞히기만 하면 달성) 1, 3배에서 자름)
+export const timeRatio = (sec, target) => (target == null ? 1 : Math.min(sec / Math.max(target, 1), 3));

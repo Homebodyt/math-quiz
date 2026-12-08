@@ -1,5 +1,5 @@
 // 데이터 저장소: Supabase(실제 운영) 또는 데모(브라우저 localStorage)
-import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, RETRY_DAYS, kstDay, kindOf } from './config.js?v=13';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, RETRY_DAYS, kstDay, kindOf, GRADE_CUTS, TIME_MIN_TAKERS, timeRatio } from './config.js?v=14';
 import { answersMatch, easyPinReason } from './grade.js';
 import { makeDemoData } from './demo-data.js';
 import { blobToDataUrl } from './image.js';
@@ -143,6 +143,8 @@ const supabaseApi = {
   // 대시보드 요약 { rows: (학습지·학생·유형)마다 [set_id, student_no, 이름, 유형, 맞은 수, 푼 수, 시간 합, 시간 기록 수, 마지막 응시],
   //                 items: 문항마다 [problem_id, 맞은 수, 푼 수] }
   async dashSummary(latest = false) { return ok(await (await client()).rpc('dash_summary', { p_latest: latest })); },
+  // 풀이 시간 지수 (학생 · 유형 · 난이도 · 학습지 여부마다, 등급 8개). rows: [학번, 유형, 난이도, 학습지?, 문항 수, 지수 합 ×8, 달성 수 ×8]
+  async dashTimeIndex() { return ok(await (await client()).rpc('dash_time_index')); },
   // 풀이 기록 하나하나: 한 학습지({set_id}) 또는 한 학생({student_no})만 (1000행씩 나눠 받기)
   async listResponses(filter = {}) {
     const c = await client();
@@ -227,6 +229,23 @@ function demoFastAttempts(db) {
   const by = new Map();
   for (const r of db.responses) if (!r.carried) (by.get(r.attempt_id) || by.set(r.attempt_id, []).get(r.attempt_id)).push(r);
   return new Set([...by].filter(([, xs]) => xs.some((r) => r.seconds != null) && xs.every((r) => r.seconds == null || r.seconds <= 10)).map(([id]) => id));
+}
+// 데모: 문항마다 기준이 되는 처음 푼 기록 + 등급별 기준 시간 (SQL first_pool · grade_targets 와 같음)
+function demoTimePool(db) {
+  const atts = new Map(db.attempts.map((a) => [a.id, a]));
+  const rs = db.responses.filter((r) => !r.carried && atts.has(r.attempt_id)).map((r) => ({ ...r, a: atts.get(r.attempt_id) }))
+    .sort((x, y) => x.a.created_at.localeCompare(y.a.created_at));
+  const fast = demoFastAttempts(db);
+  const first = new Map();   // 학생/문항 → 처음 푼 기록
+  for (const r of rs) { const k = r.a.student_no + '/' + r.problem_id; if (!first.has(k)) first.set(k, r); }
+  const pool = [...first.values()].filter((r) => r.seconds != null && !(r.is_correct && r.seconds <= 5) && !fast.has(r.attempt_id));
+  const stats = new Map();
+  for (const r of pool) { const x = stats.get(r.problem_id) || { n_all: 0, ts: [] }; x.n_all++; if (r.is_correct) x.ts.push(r.seconds); stats.set(r.problem_id, x); }
+  for (const x of stats.values()) {
+    x.ts.sort((a, b) => a - b);
+    x.targets = GRADE_CUTS.map((c) => { const k = Math.max(1, Math.ceil(c * x.n_all)); return k <= x.ts.length ? x.ts[k - 1] : null; });
+  }
+  return { first, fast, pool, stats };
 }
 // 데모: response_view 와 같은 모양의 풀이 기록
 function demoRows(db) {
@@ -322,24 +341,33 @@ const demoApi = {
     if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('아직 등록되지 않은 학생입니다.');
     const db = load(); no = String(no).trim();
     const setOf = new Map(db.sets.map((s) => [s.id, s])), prob = new Map(db.problems.map((p) => [p.id, p]));
-    const atts = new Map(db.attempts.map((a) => [a.id, a]));
-    const rs = db.responses.filter((r) => !r.carried && atts.has(r.attempt_id)).map((r) => ({ ...r, a: atts.get(r.attempt_id) }))
-      .sort((x, y) => x.a.created_at.localeCompare(y.a.created_at));
-    const byAtt = new Map(); for (const r of rs) (byAtt.get(r.attempt_id) || byAtt.set(r.attempt_id, []).get(r.attempt_id)).push(r);
-    const fast = new Set([...byAtt].filter(([, xs]) => xs.some((r) => r.seconds != null) && xs.every((r) => r.seconds == null || r.seconds <= 10)).map(([id]) => id));
-    const first = new Map();   // 학생/문항 → 처음 푼 기록
-    for (const r of rs) { const k = r.a.student_no + '/' + r.problem_id; if (!first.has(k)) first.set(k, r); }
+    const { first, fast, stats } = demoTimePool(db);
     const out = [];
     for (const r of first.values()) {
       if (r.a.student_no !== no || r.seconds == null || !prob.has(r.problem_id)) continue;
-      const pool = [...first.values()].filter((x) => x.problem_id === r.problem_id && x.is_correct && x.seconds > 5 && !fast.has(x.attempt_id)).map((x) => x.seconds).sort((a, b) => a - b);
-      const q = (arr, f) => { if (!arr.length) return null; const pos = (arr.length - 1) * f, lo = Math.floor(pos); return Math.round(arr[lo] + (arr[Math.min(lo + 1, arr.length - 1)] - arr[lo]) * (pos - lo)); };
-      const p = prob.get(r.problem_id), st = setOf.get(r.a.set_id);
+      const p = prob.get(r.problem_id), st = setOf.get(r.a.set_id), x = stats.get(r.problem_id) || { n_all: 0, ts: [], targets: GRADE_CUTS.map(() => null) };
       out.push({ problem_id: r.problem_id, set_id: r.a.set_id, set_title: st?.title || '', label: p.label || null, category: p.category, difficulty: p.difficulty || 2,
         at: r.a.created_at, position: st ? st.problem_ids.indexOf(r.problem_id) : 0, my_sec: r.seconds, my_ok: r.is_correct, fast: fast.has(r.attempt_id), guess: r.is_correct && r.seconds <= 5,
-        n: pool.length, avg_sec: pool.length ? Math.round(pool.reduce((a, b) => a + b, 0) / pool.length) : null, top_sec: q(pool, 0.04) });
+        n: x.ts.length, n_all: x.n_all, avg_sec: x.ts.length ? Math.round(x.ts.reduce((a, b) => a + b, 0) / x.ts.length) : null, top_sec: x.targets[0], targets: x.targets });
     }
     return delay(out.sort((x, y) => y.at.localeCompare(x.at) || x.position - y.position));
+  },
+  async dashTimeIndex() {
+    const db = load();
+    const prob = new Map(db.problems.map((p) => [p.id, p])), setOf = new Map(db.sets.map((s) => [s.id, s]));
+    const { pool, stats } = demoTimePool(db);
+    const g = new Map();
+    for (const r of pool) {
+      const x = stats.get(r.problem_id), p = prob.get(r.problem_id);
+      if (!r.is_correct || !x || x.n_all < TIME_MIN_TAKERS || !p) continue;
+      const lesson = (setOf.get(r.a.set_id)?.kind || '') === '학습지';
+      const k = [r.a.student_no, p.category, p.difficulty || 2, lesson].join('|');
+      let row = g.get(k);
+      if (!row) { row = [r.a.student_no, p.category, p.difficulty || 2, lesson, 0, ...Array(8).fill(0), ...Array(8).fill(0)]; g.set(k, row); }
+      row[4]++;
+      x.targets.forEach((t, i) => { const v = timeRatio(r.seconds, t); row[5 + i] += v; if (v <= 1) row[13 + i]++; });
+    }
+    return delay([...g.values()]);
   },
   async resetStudentPin(no) { const db = load(); if (db.students?.[no]) db.students[no].pin = null; save(db); },
   async deleteStudent(no) { const db = load(); if (db.students) delete db.students[no]; save(db); },

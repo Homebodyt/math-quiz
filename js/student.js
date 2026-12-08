@@ -1,9 +1,9 @@
-import { api, isDemo, demoByUrl } from './api.js?v=21';
+import { api, isDemo, demoByUrl } from './api.js?v=22';
 import { problemHtml, bodyHtml, mathText } from './paper.js?v=8';
 import { Pad, drawWorkThumb, workIsEmpty } from './pad.js?v=1';
 import { resizeImage } from './image.js?v=2';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
-import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay } from './config.js?v=13';
+import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay, GRADE_CUTS, DEFAULT_TARGET_GRADE, TIME_MIN_TAKERS, timeRatio } from './config.js?v=14';
 
 const $ = (id) => document.getElementById(id);
 // 데모(?demo)는 다른 이름으로 저장 → 실제 로그인 정보와 섞이지 않음
@@ -1014,46 +1014,94 @@ function renderRecord() {
     </li>`;
   }).join('');
 }
-// 풀이 시간: 문항마다 내가 처음 푼 시간 vs 그 문항을 맞힌 학생 중 상위 4% · 평균 (처음 푼 기록 기준)
-const TIME_MIN_N = 3;   // 맞힌 학생이 이보다 적으면 비교 안 함
-const fmtGap = (d) => (Math.abs(d) < 1 ? '같음' : `${d > 0 ? '+' : '−'}${fmtSec(Math.round(Math.abs(d)))}`);
-const gapCls = (d) => (d > 0 ? 'slow' : d < 0 ? 'fast' : '');
+// 풀이 시간: 목표 등급(9등급제) 기준 시간과 비교. 기준 시간 = 그 문제를 처음 푼 학생 모두를
+// '맞힌 학생(빠른 순) → 틀린 학생' 순으로 줄 세웠을 때 그 등급 끝자리 학생의 시간. 끝자리가 틀린 학생이면 '맞히기만 하면 달성'
+const TARGET_KEY = 'math-quiz-target-grade';
+let targetGrade = Number(localStorage.getItem(TARGET_KEY)) || DEFAULT_TARGET_GRADE;
+const fmtX = (v) => `×${v.toFixed(1)}`;
+const isSlow = (v) => v >= 1.05;   // 보이는 값(소수 첫째 자리)이 ×1.1 이상일 때만 '느림'
+const QUAD = { 개념: ['개념 부족', 'q-bad'], 연습: ['연습 필요', 'q-slow'], 실수: ['실수 주의', 'q-miss'], 완성: ['완성', 'q-good'] };
+const QUAD_ORDER = ['개념', '연습', '실수', '완성'];
+const idxOf = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 function renderTimeStats(rows) {
   const card = $('rec-time-card');
   if (!rows) { card.classList.add('hidden'); return; }
   card.classList.remove('hidden');
   if (!rows.length) { $('rec-time').innerHTML = '<p class="muted small">아직 시간을 잰 문제가 없어요. 문제지를 풀면 문제마다 시간이 기록돼요.</p>'; return; }
-  const cmp = rows.filter((r) => r.my_ok && !r.fast && !r.guess && r.n >= TIME_MIN_N);
-  const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
-  const myAvg = cmp.length ? mean(cmp.map((r) => r.my_sec)) : null;
-  const dTop = cmp.length ? mean(cmp.map((r) => r.my_sec - r.top_sec)) : null;
-  const dAvg = cmp.length ? mean(cmp.map((r) => r.my_sec - r.avg_sec)) : null;
-  const sum = cmp.length ? `
+  const g = targetGrade, gi = g - 1;
+  const enough = (r) => (r.n_all ?? 0) >= TIME_MIN_TAKERS;
+  const tgt = (r) => (r.targets || [])[gi] ?? null;
+  // 지수를 셀 수 있는 문항: 빨리 넘긴 응시 · 찍은 답 빼고, 내가 맞히고, 푼 학생 10명 이상
+  const ratioOf = (r) => (!r.fast && !r.guess && r.my_ok && enough(r) ? timeRatio(r.my_sec, tgt(r)) : null);
+  const valid = rows.filter((r) => !r.fast);
+  const idxRows = valid.filter((r) => ratioOf(r) != null);
+  const sel = `<label class="tg-pick"><span>목표 등급</span><select id="f-target-grade">${[1, 2, 3, 4, 5, 6, 7, 8].map((k) => `<option value="${k}"${k === g ? ' selected' : ''}>${k}등급</option>`).join('')}</select></label>`;
+  const all = idxOf(idxRows.map(ratioOf));
+  const reach = idxRows.filter((r) => !isSlow(ratioOf(r))).length;
+  const sum = idxRows.length ? `
     <div class="kpi-strip rec-kpis time-kpis">
-      <div><span>내 시간 (1문제)</span><b>${fmtSec(Math.round(myAvg))}</b><small>맞힌 ${cmp.length}문항 평균</small></div>
-      <div><span>상위 4%보다</span><b class="${gapCls(dTop)}">${fmtGap(dTop)}</b><small>1문제마다</small></div>
-      <div><span>평균보다</span><b class="${gapCls(dAvg)}">${fmtGap(dAvg)}</b><small>1문제마다</small></div>
-    </div>` : '<p class="muted small">비교할 수 있는 문제가 아직 없어요. (내가 맞히고, 같은 문제를 맞힌 학생이 3명 이상일 때 비교해요)</p>';
-  // 문제지마다 묶기 (최근에 푼 것부터)
+      <div><span>내 시간 (1문제)</span><b>${fmtSec(Math.round(idxOf(idxRows.map((r) => r.my_sec))))}</b><small>맞힌 ${idxRows.length}문항 평균</small></div>
+      <div><span>목표 달성</span><b>${reach} / ${idxRows.length}</b><small>${g}등급 시간 안</small></div>
+      <div><span>목표보다</span><b class="${all > 1.05 ? 'slow' : all < 0.95 ? 'fast' : ''}">${fmtX(all)}</b><small>×1.0 = 목표와 같음</small></div>
+    </div>` : `<p class="muted small">아직 비교할 문제가 없어요. (내가 맞히고, 그 문제를 푼 학생이 ${TIME_MIN_TAKERS}명 이상일 때 비교해요)</p>`;
+  // 유형별: 정답률(처음 푼 기록) × 시간 지수 → 네 칸
+  const cats = new Map();
+  for (const r of valid) { const c = r.category || '기타'; if (!cats.has(c)) cats.set(c, []); cats.get(c).push(r); }
+  const typeRows = [...cats.entries()].map(([c, list]) => {
+    const acc = Math.round(100 * list.filter((r) => r.my_ok).length / list.length);
+    const ix = list.filter((r) => ratioOf(r) != null);
+    const idx = ix.length >= 2 ? idxOf(ix.map(ratioOf)) : null;
+    const q = idx == null ? null : acc >= DEFAULT_THRESHOLD ? (!isSlow(idx) ? '완성' : '연습') : (!isSlow(idx) ? '실수' : '개념');
+    // 변화: 가장 최근에 푼 문제지 vs 그 전 문제지들
+    let trend = '';
+    const bySet = new Map();
+    for (const r of ix) { const k = r.set_id; if (!bySet.has(k)) bySet.set(k, { at: r.at, v: [] }); bySet.get(k).v.push(ratioOf(r)); }
+    const ss = [...bySet.values()].sort((a, b) => a.at.localeCompare(b.at));
+    if (ss.length >= 2) {
+      const now = idxOf(ss.at(-1).v), before = idxOf(ss.slice(0, -1).flatMap((s) => s.v)), d = now - before;
+      trend = `<span class="tg-trend">지난번 ${fmtX(before)} → 이번 ${fmtX(now)} ${Math.abs(d) < 0.05 ? '' : d < 0 ? '<b class="fast">▼ 빨라짐</b>' : '<b class="slow">▲ 느려짐</b>'}</span>`;
+    }
+    return { c, acc, n: list.length, ixN: ix.length, idx, q, trend };
+  }).sort((a, b) => (a.q ? QUAD_ORDER.indexOf(a.q) : 9) - (b.q ? QUAD_ORDER.indexOf(b.q) : 9) || (b.idx ?? 0) - (a.idx ?? 0));
+  const MAXX = 2.5;
+  const types = `<div class="tg-types">
+    <div class="tg-sub">유형별 <span class="muted small">정답률 · 목표 대비 시간</span></div>
+    ${typeRows.map((t) => `<div class="tg-row">
+      <div class="tg-top"><b class="tg-name">${esc(t.c)}</b>${t.q ? `<span class="tg-q ${QUAD[t.q][1]}">${QUAD[t.q][0]}</span>` : ''}</div>
+      <div class="tg-mid"><span class="tg-acc${t.acc < DEFAULT_THRESHOLD ? ' bad' : ''}">정답 ${t.acc}%</span>
+        ${t.idx == null ? `<span class="muted small tg-none">시간: 비교할 문항 ${t.ixN}개 (2개부터)</span>` : `<span class="tg-bar"><i style="width:${Math.min(t.idx / MAXX, 1) * 100}%" class="${isSlow(t.idx) ? 'slow' : 'fast'}"></i><em style="left:${100 / MAXX}%"></em></span><b class="tg-x ${isSlow(t.idx) ? 'slow' : 'fast'}">${fmtX(t.idx)}</b>`}</div>
+      ${t.trend}
+    </div>`).join('')}
+    <p class="muted small time-foot">완성: 맞히고 빠름 · 연습 필요: 맞히지만 느림 · 실수 주의: 빠르지만 자주 틀림 · 개념 부족: 틀리고 느림. 정답 ${DEFAULT_THRESHOLD}%와 목표 시간(×1.0, 막대의 세로선)으로 나눠요.</p>
+  </div>`;
+  // 문제지마다 표 (최근에 푼 것부터)
   const sets = new Map();
   for (const r of rows) { const k = r.set_id || r.set_title; if (!sets.has(k)) sets.set(k, { title: r.set_title, at: r.at, fast: r.fast, list: [] }); sets.get(k).list.push(r); }
-  const body = [...sets.values()].map((g, gi) => `
-    <details class="time-set"${gi === 0 ? ' open' : ''}>
-      <summary>${esc(g.title || '문제지')} <span class="muted small">${(d => `${d.getMonth() + 1}/${d.getDate()}`)(new Date(g.at))}</span></summary>
-      ${g.fast ? '<p class="muted small time-note">문제를 너무 빨리 지나가서(모두 10초 이하) 답만 입력한 것으로 보고 비교에서 뺐어요.</p>' : ''}
-      <table class="time-tbl"><thead><tr><th>번호</th><th>내 시간</th><th>상위 4%</th><th>평균</th></tr></thead><tbody>
-      ${g.list.sort((a, b) => (a.position ?? 0) - (b.position ?? 0)).map((r, i) => {
-        const ok = r.n >= TIME_MIN_N && !g.fast && !r.guess;
-        return `<tr><td>${esc(r.label || String(i + 1))}${r.my_ok ? '' : ' <span class="bad small">✗</span>'}</td>
-          <td><b>${fmtSec(r.my_sec)}</b></td>
-          ${ok ? `<td>${fmtSec(r.top_sec)}<small class="${gapCls(r.my_sec - r.top_sec)}">${fmtGap(r.my_sec - r.top_sec)}</small></td>
-                  <td>${fmtSec(r.avg_sec)}<small class="${gapCls(r.my_sec - r.avg_sec)}">${fmtGap(r.my_sec - r.avg_sec)}</small></td>`
-               : `<td colspan="2" class="muted small">${g.fast ? '비교 안 함' : r.guess ? '5초 이하라 찍은 것으로 봐서 비교 안 함' : `맞힌 학생 ${r.n}명 · 비교하기엔 적어요`}</td>`}</tr>`;
+  const cell = (r, t) => (t == null ? '<td class="small">맞히면 달성</td>' : `<td>${fmtSec(t)}</td>`);
+  const body = [...sets.values()].map((s, si) => `
+    <details class="time-set"${si === 0 ? ' open' : ''}>
+      <summary>${esc(s.title || '문제지')} <span class="muted small">${(d => `${d.getMonth() + 1}/${d.getDate()}`)(new Date(s.at))}</span></summary>
+      ${s.fast ? '<p class="muted small time-note">문제를 너무 빨리 지나가서(모두 10초 이하) 답만 입력한 것으로 보고 비교에서 뺐어요.</p>' : ''}
+      <table class="time-tbl"><thead><tr><th>번호</th><th>내 시간</th><th>목표(${g}등급)</th><th>1등급</th></tr></thead><tbody>
+      ${s.list.sort((a, b) => (a.position ?? 0) - (b.position ?? 0)).map((r, i) => {
+        const v = ratioOf(r);
+        const mine = `<td><b>${fmtSec(r.my_sec)}</b>${v == null ? '' : !isSlow(v) ? '<small class="fast">달성</small>' : `<small class="slow">${fmtX(v)}</small>`}</td>`;
+        const rest = s.fast ? '<td colspan="2" class="muted small">비교 안 함</td>'
+          : !enough(r) ? `<td colspan="2" class="muted small">자료 부족 (푼 학생 ${r.n_all ?? 0}명 · ${TIME_MIN_TAKERS}명부터)</td>`
+          : r.guess ? '<td colspan="2" class="muted small">5초 이하라 찍은 것으로 봐서 비교 안 함</td>'
+          : cell(r, tgt(r)) + cell(r, (r.targets || [])[0] ?? null);
+        return `<tr><td>${esc(r.label || String(i + 1))}${r.my_ok ? '' : ' <span class="bad small">✗</span>'}</td>${mine}${rest}</tr>`;
       }).join('')}
       </tbody></table>
     </details>`).join('');
-  $('rec-time').innerHTML = sum + body + '<p class="muted small time-foot">상위 4% · 평균은 그 문제를 <b>맞힌 학생</b>들이 <b>처음 풀 때</b> 쓴 시간이에요(5초 이하로 맞힌 답은 찍은 것으로 보고 뺌). ✗는 내가 틀린 문제(위 요약에서는 빼요).</p>';
+  $('rec-time').innerHTML = `<div class="tg-head">${sel}</div>` + sum + types + body +
+    `<p class="muted small time-foot">목표 시간: 그 문제를 <b>처음 푼</b> 학생 모두를 맞힌 학생(빠른 순) → 틀린 학생 순으로 세웠을 때 ${g}등급(상위 ${Math.round(GRADE_CUTS[gi] * 100)}%) 끝자리 학생의 시간이에요. '맞히면 달성'은 그 자리까지 틀린 학생이라 맞히기만 하면 된다는 뜻. 5초 이하로 맞힌 답 · 모두 10초 이하로 넘긴 응시는 뺍니다. ✗는 내가 틀린 문제.</p>`;
 }
+$('rec-time').addEventListener('change', (ev) => {
+  if (ev.target.id !== 'f-target-grade') return;
+  targetGrade = Number(ev.target.value); localStorage.setItem(TARGET_KEY, String(targetGrade));
+  renderTimeStats(lastTime);
+});
 // 해설 '이해했어요 / 모르겠어요': 누른 것을 다시 누르면 표시 지움. 선생님 대시보드 문항별로 모임
 $('result-list').addEventListener('click', async (ev) => {
   const b = ev.target.closest('.fb-btn');

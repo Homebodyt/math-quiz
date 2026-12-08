@@ -1353,6 +1353,18 @@ $('sb-body').addEventListener('click', async (e) => {
   }
 });
 
+// 왼쪽 위 '수학 한 걸음 교무실'을 누르면 처음 화면(대시보드 · 차시별 · 전체)으로 (사용자 요청). 반 · 난이도 상자는 그대로
+function goHome() {
+  if ($('tabs').classList.contains('hidden')) return;   // 로그인 전
+  picks.set = picks.cat = picks.stu = 'all';
+  dashView = 'set';
+  document.querySelectorAll('#dash-seg button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === 'set')));
+  setTab('dash');
+  window.scrollTo({ top: 0 });
+}
+$('brand-home').addEventListener('click', goHome);
+$('brand-home').addEventListener('keydown', (e) => { if (e.key === 'Enter') goHome(); });
+
 // ---------------- 로그인 / 시작 ----------------
 async function enter() {
   $('view-login').classList.add('hidden');

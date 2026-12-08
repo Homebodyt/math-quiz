@@ -5,7 +5,7 @@
 export const PAD_W = 1000;
 export const PAD_COLORS = ['#1b1b1b', '#1d4ed8', '#c62828'];
 const LINE = 3.2;          // 펜 굵기 (1000칸 기준)
-const ERASE_R = 14;        // 지우개 반경
+const ERASE_R = 16;        // 지우개 반경 (문지른 부분만 지움)
 const GROW = 600;          // [칸 늘리기] 한 번에 늘어나는 높이
 const MAX_H = 4200;
 const MIN_STEP = 1.6;      // 이보다 가까운 점은 버림 (데이터 줄이기)
@@ -207,6 +207,7 @@ export class Pad {
     this.active = null;
     if (a.scroll) return;
     if (a.erase) {
+      this.redraw();   // 지우개 동그라미 지우기
       if (a.removed) { this.undoStack.push(a.before); this.redoStack = []; this.onChange(); }
       return;
     }
@@ -215,20 +216,59 @@ export class Pad {
     this.redraw();
     this.onChange();
   }
+  // 지우개: 문지른 부분만 지움 — 닿은 획은 지우개 원 밖에 남은 조각들로 나눔
   eraseAt([x, y]) {
-    const r2 = ERASE_R * ERASE_R;
-    const hit = (pts) => {
-      for (let i = 0; i < pts.length; i += 2) {
-        const ax = pts[i], ay = pts[i + 1];
-        const bx = pts[i + 2] ?? ax, by = pts[i + 3] ?? ay;
-        const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
-        const t = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L)) : 0;
-        const qx = ax + t * dx - x, qy = ay + t * dy - y;
-        if (qx * qx + qy * qy <= r2) return true;
+    const a = this.active;
+    // 빨리 문질러도 사이가 비지 않게 앞 위치와 사이를 촘촘히
+    const spots = [];
+    if (a.last) {
+      const [lx, ly] = a.last, d = Math.hypot(x - lx, y - ly), n = Math.ceil(d / (ERASE_R / 2));
+      for (let i = 1; i <= n; i++) spots.push([lx + ((x - lx) * i) / n, ly + ((y - ly) * i) / n]);
+    } else spots.push([x, y]);
+    a.last = [x, y];
+    const R = ERASE_R, r2 = R * R;
+    const near = (px, py) => spots.some(([sx, sy]) => (px - sx) ** 2 + (py - sy) ** 2 <= r2);
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const [sx, sy] of spots) { minX = Math.min(minX, sx - R); maxX = Math.max(maxX, sx + R); minY = Math.min(minY, sy - R); maxY = Math.max(maxY, sy + R); }
+    let changed = false;
+    const out = [];
+    for (const st of this.strokes) {
+      const pts = st.pts;
+      // 빠른 거르기: 획 둘레 상자가 지우개 범위와 안 겹치면 그대로
+      let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+      for (let i = 0; i < pts.length; i += 2) { bx0 = Math.min(bx0, pts[i]); bx1 = Math.max(bx1, pts[i]); by0 = Math.min(by0, pts[i + 1]); by1 = Math.max(by1, pts[i + 1]); }
+      if (bx1 + LINE < minX || bx0 - LINE > maxX || by1 + LINE < minY || by0 - LINE > maxY) { out.push(st); continue; }
+      // 점 사이를 3칸 간격으로 채운 뒤, 지우개 안의 점을 빼고 남은 조각으로 나눔
+      const dense = [pts[0], pts[1]];
+      for (let i = 2; i < pts.length; i += 2) {
+        const x0 = pts[i - 2], y0 = pts[i - 1], x1 = pts[i], y1 = pts[i + 1];
+        const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 3));
+        for (let j = 1; j <= n; j++) dense.push(Math.round(x0 + ((x1 - x0) * j) / n), Math.round(y0 + ((y1 - y0) * j) / n));
       }
-      return false;
-    };
-    const left = this.strokes.filter((s) => !hit(s.pts));
-    if (left.length !== this.strokes.length) { this.strokes = left; this.active.removed = true; this.redraw(); }
+      let hit = false, run = [];
+      const pieces = [];
+      for (let i = 0; i < dense.length; i += 2) {
+        if (near(dense[i], dense[i + 1])) { hit = true; if (run.length >= 4) pieces.push(run); run = []; }
+        else run.push(dense[i], dense[i + 1]);
+      }
+      if (!hit) { out.push(st); continue; }
+      if (run.length >= 4) pieces.push(run);
+      changed = true;
+      for (const pc of pieces) {   // 다시 줄이기 (너무 가까운 점 빼기)
+        const q = [pc[0], pc[1]];
+        for (let i = 2; i < pc.length; i += 2) {
+          const last = i === pc.length - 2;
+          if (!last && Math.hypot(pc[i] - q[q.length - 2], pc[i + 1] - q[q.length - 1]) < 2.5) continue;
+          q.push(pc[i], pc[i + 1]);
+        }
+        out.push({ c: st.c, pts: q });
+      }
+    }
+    if (changed) { this.strokes = out; a.removed = true; }
+    this.redraw();
+    // 지우개 위치 표시 (동그라미)
+    const k = this.k, ctx = this.ctx;
+    ctx.save(); ctx.strokeStyle = 'rgba(120,100,80,.55)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(x * k, y * k, R * k, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
   }
 }

@@ -1,6 +1,6 @@
 import { api, isDemo, demoByUrl } from './api.js?v=26';
 import { problemHtml, bodyHtml, mathText } from './paper.js?v=8';
-import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=2';
+import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=3';
 import { resizeImage } from './image.js?v=2';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
 import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay, GRADE_CUTS, DEFAULT_TARGET_GRADE, TIME_MIN_TAKERS, timeRatio } from './config.js?v=14';
@@ -8,7 +8,16 @@ import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstD
 const $ = (id) => document.getElementById(id);
 // 데모(?demo)는 다른 이름으로 저장 → 실제 로그인 정보와 섞이지 않음
 const STUDENT_KEY = isDemo ? 'math-quiz-student-demo' : 'math-quiz-student';   // 학번·이름 (다음에 자동 입력)
-const PIN_KEY = isDemo ? 'math-quiz-pin-demo' : 'math-quiz-pin';             // 비밀번호는 이 창을 닫으면 사라짐 (sessionStorage)
+const PIN_KEY = isDemo ? 'math-quiz-pin-demo' : 'math-quiz-pin';
+// '이 기기에서 비밀번호 기억하기'(학생 개인 기기용): localStorage에 30일 (로그아웃 · 비밀번호 틀림이면 지움)
+const PIN_KEEP_KEY = PIN_KEY + '-keep';
+const PIN_KEEP_DAYS = 30;
+function keepPin(pin) { localStorage.setItem(PIN_KEEP_KEY, JSON.stringify({ pin, until: Date.now() + PIN_KEEP_DAYS * 864e5 })); }
+function keptPin() {
+  try { const d = JSON.parse(localStorage.getItem(PIN_KEEP_KEY)); if (d?.pin && d.until > Date.now()) return d.pin; } catch { /* 무시 */ }
+  localStorage.removeItem(PIN_KEEP_KEY);
+  return null;
+}             // 비밀번호는 이 창을 닫으면 사라짐 (sessionStorage)
 const VIEWS = ['view-login', 'view-sets', 'view-result', 'view-record', 'view-class', 'view-task', 'view-note'];
 let student = null; // { no, name, pin }
 let current = null; // { set, problems, answers, times, idx, done }
@@ -59,6 +68,7 @@ $('form-login').addEventListener('submit', async (ev) => {
     student = { no, name, pin };
     localStorage.setItem(STUDENT_KEY, JSON.stringify({ no, name }));
     sessionStorage.setItem(PIN_KEY, pin);
+    if ($('in-remember').checked) keepPin(pin); else localStorage.removeItem(PIN_KEEP_KEY);
     resetNewBox();
     setWho();
     showSets();
@@ -79,6 +89,7 @@ for (const id of ['in-no', 'in-name']) $(id).addEventListener('input', () => { i
 function logout() {
   if (inSolve()) { tStop(); saveDraft(); leaveClass(); }
   sessionStorage.removeItem(PIN_KEY);
+  localStorage.removeItem(PIN_KEEP_KEY);
   student = null;
   setWho();
   $('in-pin').value = ''; $('in-pin2').value = '';
@@ -573,7 +584,7 @@ function wirePadTools(bar, padOf) { bar.addEventListener('click', (e) => {
   });
 }); }
 // 바탕 버튼 글자 (모든 펜 칸 같은 바탕)
-function showPadBg() { document.querySelectorAll('.pt-bg').forEach((b) => { b.textContent = '바탕: ' + padBgName(); }); }
+function showPadBg() { document.querySelectorAll('.pt-bg').forEach((b) => { b.textContent = padBgName(); b.setAttribute('aria-label', '바탕: ' + padBgName()); }); }
 showPadBg();
 wirePadTools(document.querySelector('#view-class .pad-tools'), getPad);
 // 바뀐 풀이를 서버로 (실패하면 남겨 두고 다음에 다시)
@@ -1201,6 +1212,8 @@ let timePeriod = localStorage.getItem(PERIOD_KEY) || 'all';
 const PERIODS = { all: ['전체', 0], month: ['최근 한 달', 30], week: ['최근 1주', 7] };
 const fmtX = (v) => `×${v.toFixed(1)}`;
 const isSlow = (v) => v >= 1.05;   // 보이는 값(소수 첫째 자리)이 ×1.1 이상일 때만 '느림'
+// ×지수를 쉬운 말로 (사용자 요청: 학생이 숫자만 보고는 뜻을 모를 수 있음)
+const speedWord = (v) => (!isSlow(v) ? '목표 달성' : v < 1.35 ? '조금 느림' : v < 2 ? '느림' : '많이 느림');
 const QUAD = { 개념: ['개념 부족', 'q-bad'], 연습: ['연습 필요', 'q-slow'], 실수: ['실수 주의', 'q-miss'], 완성: ['완성', 'q-good'] };
 const QUAD_ORDER = ['개념', '연습', '실수', '완성'];
 const idxOf = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
@@ -1265,7 +1278,7 @@ function renderTypes() {
     <div class="kpi-strip rec-kpis time-kpis">
       <div><span>내 시간 (1문제)</span><b>${fmtSec(Math.round(idxOf(m.idxRows.map((r) => r.my_sec))))}</b><small>맞힌 ${m.idxRows.length}문항 평균</small></div>
       <div><span>목표 달성</span><b>${m.reach} / ${m.idxRows.length}</b><small>${g}등급 시간 안</small></div>
-      <div><span>목표보다</span><b class="${allCls}">${fmtX(m.all)}</b><small>${m.prevAll != null ? `그 전 ${fmtX(m.prevAll)}${m.all < m.prevAll - 0.05 ? ' <span class="fast">▼</span>' : m.all > m.prevAll + 0.05 ? ' <span class="slow">▲</span>' : ''}` : '×1.0 = 목표와 같음'}</small></div>
+      <div><span>목표보다</span><b class="${allCls}">${fmtX(m.all)}</b><small>${m.prevAll != null ? `${speedWord(m.all)} · 그 전 ${fmtX(m.prevAll)}${m.all < m.prevAll - 0.05 ? ' <span class="fast">▼</span>' : m.all > m.prevAll + 0.05 ? ' <span class="slow">▲</span>' : ''}` : speedWord(m.all)}</small></div>
     </div>` : `<p class="muted small">${P === 'all' ? '' : `${plabel} 동안 `}시간을 비교할 문제가 아직 없어요. (내가 맞히고, 그 문제를 푼 학생이 ${TIME_MIN_TAKERS}명 이상일 때 비교해요)</p>`;
   // 유형 목록: 정답률이 있는 유형 + 시간만 있는 유형(★ 고난도만 푼 경우 등)
   const names = [...new Set([...accMap.keys(), ...tMap.keys()])];
@@ -1282,7 +1295,7 @@ function renderTypes() {
       <div class="tg-mid">
         ${x.acc == null ? '<span class="muted small tg-none">정답률: ★ 고난도 문제만 풀었어요</span>'
           : `<span class="tg-bar acc"><i style="width:${x.acc}%" class="${x.acc < th ? 'low' : ''}"></i><em class="th" style="left:${th}%"></em></span><span class="tg-acc${x.acc < th ? ' bad' : ''}"><b>${x.acc}%</b> <small class="muted">${x.a.ok}/${x.a.n}</small></span>`}
-        ${!rows ? '' : x.idx == null ? `<span class="tg-x none" title="시간을 비교할 문항이 부족해요">시간 –</span>` : `<b class="tg-x ${isSlow(x.idx) ? 'slow' : 'fast'}" title="${g}등급 기준 시간 대비">${fmtX(x.idx)}</b>`}
+        ${!rows ? '' : x.idx == null ? `<span class="tg-x none" title="시간을 비교할 문항이 부족해요">시간 –</span>` : `<b class="tg-x ${isSlow(x.idx) ? 'slow' : 'fast'}" title="${g}등급 학생보다 ${x.idx.toFixed(1)}배 걸림">${fmtX(x.idx)}<small>${speedWord(x.idx)}</small></b>`}
       </div>
       ${x.t?.prev != null ? trendHtml(x.t.prev, x.t.now, tlabel) : ''}
     </div>`).join('')}
@@ -1430,6 +1443,7 @@ $('form-pin').addEventListener('submit', async (ev) => {
     await api.changePin(student.no, student.name, oldPin, newPin);
     student.pin = newPin;
     sessionStorage.setItem(PIN_KEY, newPin);
+    if (keptPin()) keepPin(newPin);
     $('dlg-pin').close();
     $('pin-done').classList.remove('hidden');
     setTimeout(() => $('pin-done').classList.add('hidden'), 4000);
@@ -1437,6 +1451,10 @@ $('form-pin').addEventListener('submit', async (ev) => {
   finally { $('cp-ok').disabled = false; }
 });
 
+// 내 기록 처음 볼 때 한 번만 '보는 법' 안내 ([알겠어요]를 누르면 다시 안 뜸)
+const REC_GUIDE_KEY = 'math-quiz-rec-guide-off';
+$('rec-guide').classList.toggle('hidden', localStorage.getItem(REC_GUIDE_KEY) === '1');
+$('rec-guide-ok').addEventListener('click', () => { localStorage.setItem(REC_GUIDE_KEY, '1'); $('rec-guide').classList.add('hidden'); });
 $('btn-record').addEventListener('click', showRecord);
 $('btn-result-record').addEventListener('click', showRecord);
 $('btn-record-back').addEventListener('click', showSets);
@@ -1446,7 +1464,7 @@ $('demo-banner').classList.toggle('hidden', !isDemo);
 if (demoByUrl) $('demo-banner').innerHTML = '<b>데모</b> · 가짜 학생 데이터예요 (실제 기록과 섞이지 않음). 학번 10101~10312 · 이름 · 비밀번호 3847 <a href="?demo=0">데모 끝내기</a>';
 let saved = null;
 try { saved = JSON.parse(localStorage.getItem(STUDENT_KEY)); } catch { saved = null; }
-const savedPin = sessionStorage.getItem(PIN_KEY);
+const savedPin = sessionStorage.getItem(PIN_KEY) || keptPin();
 if (saved?.no && saved?.name && savedPin) {
   student = { ...saved, pin: savedPin };
   setWho();

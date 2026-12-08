@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>수학 한 걸음</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=109">
+  <link rel="stylesheet" href="css/style.css?v=110">
   <!-- 주소가 …/math-quiz/ 로 끝나면 …/index.html 로 (설치한 앱 범위가 index.html 이라서) -->
   <script>if (location.pathname.endsWith('/')) history.replaceState(null, '', location.pathname + 'index.html' + location.search + location.hash);</script>
   <link rel="manifest" href="manifest-student.webmanifest?v=4">
@@ -45,6 +45,7 @@
           <label class="field"><span>한 번 더</span>
             <input id="in-pin2" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off"></label>
         </div>
+        <label class="remember"><input id="in-remember" type="checkbox"> 비밀번호 기억하기 <span class="muted">(내 기기일 때만 · 30일)</span></label>
         <button id="btn-login" class="primary" type="submit">시작하기</button>
         <div id="login-error" class="error"></div>
       </form>
@@ -104,9 +105,9 @@
             <span class="pt-gap"></span>
             <button type="button" data-act="undo" aria-label="되돌리기">↶</button>
             <button type="button" data-act="redo" aria-label="다시 하기">↷</button>
-            <button type="button" data-act="bg" class="pt-bg" title="풀이 칸 바탕 바꾸기 (민무늬 · 줄 · 모눈)">바탕: 줄</button>
-            <button type="button" data-act="grow">칸 늘리기</button>
-            <button type="button" data-act="clear" class="pt-clear">전체 지우기</button>
+            <button type="button" data-act="bg" class="pt-bg" title="풀이 칸 바탕 바꾸기 (민무늬 · 줄 · 모눈)">줄</button>
+            <button type="button" data-act="grow" title="풀이 칸 아래로 늘리기">+칸</button>
+            <button type="button" data-act="clear" class="pt-clear" title="이 문제 풀이 모두 지우기">다 지우기</button>
           </div>
           <div id="pad-wrap" class="pad-wrap"><canvas id="pad"></canvas></div>
         </div>
@@ -157,9 +158,9 @@
             <span class="pt-gap"></span>
             <button type="button" data-act="undo" aria-label="되돌리기">↶</button>
             <button type="button" data-act="redo" aria-label="다시 하기">↷</button>
-            <button type="button" data-act="bg" class="pt-bg" title="풀이 칸 바탕 바꾸기 (민무늬 · 줄 · 모눈)">바탕: 줄</button>
-            <button type="button" data-act="grow">칸 늘리기</button>
-            <button type="button" data-act="clear" class="pt-clear">전체 지우기</button>
+            <button type="button" data-act="bg" class="pt-bg" title="풀이 칸 바탕 바꾸기 (민무늬 · 줄 · 모눈)">줄</button>
+            <button type="button" data-act="grow" title="풀이 칸 아래로 늘리기">+칸</button>
+            <button type="button" data-act="clear" class="pt-clear" title="이 문제 풀이 모두 지우기">다 지우기</button>
           </div>
           <div id="tk-pad-wrap" class="pad-wrap tk-pad-wrap"><canvas id="tk-pad" class="pad-canvas"></canvas></div>
         </div>
@@ -198,6 +199,15 @@
         <p class="muted small">문제지마다 <strong>가장 최근에 푼 결과</strong>로 계산합니다.</p>
         <div class="rec-level"><span>정답률에 넣을 문제</span><select id="f-rec-level" class="mini-select" aria-label="정답률 기준"><option value="4">★4개까지</option><option value="3">★3개까지</option></select></div>
         <div id="rec-summary"></div>
+        <div id="rec-guide" class="rec-guide hidden">
+          <b>내 기록 보는 법</b>
+          <ul>
+            <li><b>오답노트</b>: 틀린 문제를 비슷한 문제로 다시 풀어서 해결해요.</li>
+            <li><b>지금 할 일</b>: 내가 먼저 하면 좋은 공부를 골라 줘요.</li>
+            <li><b>유형별</b>: 막대는 정답률이에요. <b>×1.4</b>는 목표 등급 학생들보다 <b>1.4배 오래</b> 걸렸다는 뜻이에요. ×1.0 이하면 목표 달성!</li>
+          </ul>
+          <button type="button" id="rec-guide-ok" class="soft auto">알겠어요</button>
+        </div>
       </div>
       <div class="card note-card" id="note-card">
         <div class="card-head"><h2>오답노트</h2><span class="muted small" id="note-sub"></span></div>
@@ -254,6 +264,6 @@
       <p class="muted small">틀린 문제만 풀어도 다시 풀기 1번을 써요. 다음 다시 풀기는 3일 뒤부터 할 수 있어요. 점수는 전에 맞힌 문제까지 합쳐서 계산해요.</p>
     </div>
   </dialog>
-  <script type="module" src="js/student.js?v=63"></script>
+  <script type="module" src="js/student.js?v=64"></script>
 </body>
 </html>

@@ -5,8 +5,8 @@
 // - [열기]를 누르면 바로 전체 화면(사용자 요청: 화면 가득)
 // - 연결된 문제지가 있으면 수업 모드 시작/끝(사용자 선택: 교실 컴퓨터에서도 가능) · 상태(숫자만) · 결과(문항별 정답률, 이름 없음)
 // - 선생님이 코드를 끄거나 시간이 지나면 다음 확인(5초) 때 코드 화면으로 돌아감
-import { api } from './api.js?v=31';
-import { SUBJECTS } from './config.js?v=14';
+import { api } from './api.js?v=32';
+import { SUBJECTS } from './config.js?v=15';
 import { esc, CHOICE_MARKS } from './grade.js';
 import { fracText } from './paper.js?v=9';
 

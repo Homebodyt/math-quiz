@@ -1,10 +1,10 @@
-import { api, isDemo, demoByUrl } from './api.js?v=31';
+import { api, isDemo, demoByUrl } from './api.js?v=32';
 import { problemHtml, bodyHtml, mathText, fracText } from './paper.js?v=9';
 import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
 import { resizeImage } from './image.js?v=2';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
-import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay, GRADE_CUTS, DEFAULT_TARGET_GRADE, TIME_MIN_TAKERS, timeRatio } from './config.js?v=14';
+import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay, GRADE_CUTS, DEFAULT_TARGET_GRADE, TIME_MIN_TAKERS, timeRatio } from './config.js?v=15';
 
 const $ = (id) => document.getElementById(id);
 // 데모(?demo)는 다른 이름으로 저장 → 실제 로그인 정보와 섞이지 않음
@@ -1361,7 +1361,7 @@ const idxOf = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : n
 // period 'all': 변화 = 가장 최근 문제지 vs 그 전 / 'month' · 'week': 그 기간 vs 그 전
 function timeModel(rows, grade, period = 'all') {
   const gi = grade - 1;
-  const enough = (r) => (r.n_all ?? 0) >= TIME_MIN_TAKERS;
+  const enough = (r) => Array.isArray(r.targets) || (r.n_all ?? 0) >= TIME_MIN_TAKERS;   // 035부터 예상 시간이 있어 늘 비교
   const tgt = (r) => (r.targets || [])[gi] ?? null;
   const ratioOf = (r) => (!r.fast && !r.guess && r.my_ok && enough(r) ? timeRatio(r.my_sec, tgt(r)) : null);
   const valid = rows.filter((r) => !r.fast);
@@ -1436,7 +1436,7 @@ function renderTypes() {
       <div><span>내 시간 (1문제)</span><b>${fmtSec(Math.round(idxOf(m.idxRows.map((r) => r.my_sec))))}</b><small>맞힌 ${m.idxRows.length}문항 평균</small></div>
       <div><span>목표 달성</span><b>${m.reach} / ${m.idxRows.length}</b><small>${g}등급 시간 안</small></div>
       <div><span>목표보다</span><b class="${allCls}">${fmtX(m.all)}</b><small>${m.prevAll != null ? `${speedWord(m.all)} · 그 전 ${fmtX(m.prevAll)}${m.all < m.prevAll - 0.05 ? ` <span class="trend-ic up" title="빨라졌어요">${ICON_SPARK}</span>` : m.all > m.prevAll + 0.05 ? ` <span class="trend-ic down" title="다음엔 더 빠르게">${ICON_CLIMB}</span>` : ''}` : speedWord(m.all)}</small></div>
-    </div>` : `<p class="muted small">${P === 'all' ? '' : `${plabel} 동안 `}시간을 비교할 문제가 아직 없어요. (내가 맞히고, 그 문제를 푼 학생이 ${TIME_MIN_TAKERS}명 이상일 때 비교해요)</p>`;
+    </div>` : `<p class="muted small">${P === 'all' ? '' : `${plabel} 동안 `}시간을 비교할 문제가 아직 없어요. (내가 맞힌 문제부터 비교해요)</p>`;
   const tlabel = P === 'all' ? '지난번' : '그 전';
   const chip = (q) => (q === '보충' ? '<span class="tg-q q-bad">보충</span>' : q ? `<span class="tg-q ${QUAD[q][1]}">${QUAD[q][0]}</span>` : '');
   const types = list.length ? `<div class="tg-types">
@@ -1460,12 +1460,13 @@ function renderTypes() {
       if (days && !curIds.has(r.set_id) && r.at < from) continue;
       const k = r.set_id || r.set_title; if (!sets.has(k)) sets.set(k, { title: r.set_title, at: r.at, fast: r.fast, list: [] }); sets.get(k).list.push(r);
     }
-    const cell = (t) => (t == null ? '<td class="small">맞히면 달성</td>' : `<td>${fmtSec(t)}</td>`);
+    const est = (r) => (r.est ? ' <small class="muted" title="푼 학생이 적어서 예상 시간을 함께 써요">예상</small>' : '');
+    const cell = (t, r) => (t == null ? `<td class="small">맞히면 달성${est(r)}</td>` : `<td>${fmtSec(t)}${est(r)}</td>`);
     detail = `<details class="time-all"><summary>문제지별 풀이 시간 <span class="muted small">${sets.size}개</span></summary>
     ${[...sets.values()].map((s, si) => `
     <details class="time-set"${si === 0 ? ' open' : ''}>
       <summary>${esc(s.title || '문제지')} <span class="muted small">${(d => `${d.getMonth() + 1}/${d.getDate()}`)(new Date(s.at))}</span></summary>
-      ${s.fast ? '<p class="muted small time-note">문제를 너무 빨리 지나가서(모두 10초 이하) 답만 입력한 것으로 보고 비교에서 뺐어요.</p>' : ''}
+      ${s.fast ? '<p class="muted small time-note">문제를 너무 빨리 지나가고(모두 10초 이하) 많이 틀려서 답만 입력한 것으로 보고 비교에서 뺐어요.</p>' : ''}
       <table class="time-tbl"><thead><tr><th>번호</th><th>내 시간</th><th>목표(${g}등급)</th><th>1등급</th></tr></thead><tbody>
       ${s.list.sort((a, b) => (a.position ?? 0) - (b.position ?? 0)).map((r, i) => {
         const v = m.ratioOf(r);
@@ -1473,12 +1474,12 @@ function renderTypes() {
         const rest = s.fast ? '<td colspan="2" class="muted small">비교 안 함</td>'
           : !m.enough(r) ? `<td colspan="2" class="muted small">자료 부족 (푼 학생 ${r.n_all ?? 0}명 · ${TIME_MIN_TAKERS}명부터)</td>`
           : r.guess ? '<td colspan="2" class="muted small">5초 이하라 찍은 것으로 봐서 비교 안 함</td>'
-          : cell(m.tgt(r)) + cell((r.targets || [])[0] ?? null);
+          : cell(m.tgt(r), r) + cell((r.targets || [])[0] ?? null, r);
         return `<tr><td>${esc(r.label || String(i + 1))}${r.my_ok ? '' : ' <span class="bad small">✗</span>'}</td>${mine}${rest}</tr>`;
       }).join('')}
       </tbody></table>
     </details>`).join('')}
-    <p class="muted small time-foot">목표 시간: 그 문제를 <b>처음 푼</b> 학생 모두를 맞힌 학생(빠른 순) → 틀린 학생 순으로 세웠을 때 ${g}등급(상위 ${Math.round(GRADE_CUTS[g - 1] * 100)}%) 끝자리 학생의 시간. '맞히면 달성'은 그 자리까지 틀린 학생이라 맞히기만 하면 된다는 뜻. 5초 이하로 맞힌 답 · 모두 10초 이하로 넘긴 응시는 뺍니다. ✗는 내가 틀린 문제.</p>
+    <p class="muted small time-foot">목표 시간: 그 문제를 <b>처음 푼</b> 학생 모두를 맞힌 학생(빠른 순) → 틀린 학생 순으로 세웠을 때 ${g}등급(상위 ${Math.round(GRADE_CUTS[g - 1] * 100)}%) 끝자리 학생의 시간. '맞히면 달성'은 그 자리까지 틀린 학생이라 맞히기만 하면 된다는 뜻. <b>예상</b>: 푼 학생이 적을 때는 문제마다 정한 예상 시간을 섞어 써요(10명이면 반반, 많을수록 실제 기록). 찍은 것 같은 답(5초 이하, 객관식은 다른 학생도 빨리 맞힌 문제만 인정)과 모두 10초 이하로 넘기고 많이 틀린 응시는 뺍니다. ✗는 내가 틀린 문제.</p>
     </details>`;
   }
   $('rec-time').innerHTML = head + sum + types + legend + detail;

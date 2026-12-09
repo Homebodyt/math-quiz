@@ -1,5 +1,5 @@
 // 데이터 저장소: Supabase(실제 운영) 또는 데모(브라우저 localStorage)
-import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, RETRY_DAYS, kstDay, kindOf, GRADE_CUTS, TIME_MIN_TAKERS, timeRatio } from './config.js?v=14';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, RETRY_DAYS, kstDay, kindOf, GRADE_CUTS, TIME_MIN_TAKERS, TIME_EST_WEIGHT, timeEst, blendTargets, timeRatio } from './config.js?v=15';
 import { answersMatch, easyPinReason } from './grade.js';
 import { makeDemoData } from './demo-data.js?v=6';
 import { blobToDataUrl } from './image.js';
@@ -286,38 +286,56 @@ function save(db) { localStorage.setItem(KEY, JSON.stringify(db)); }
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
 const delay = (v) => new Promise((r) => setTimeout(() => r(v), 60));
 
-// 답만 빨리 입력한 응시 (시간이 잡힌 문항이 모두 10초 이하) — SQL attempt_is_fast 와 같음
+// 답만 빨리 입력한 응시 (시간이 잡힌 문항이 모두 10초 이하 + 점수 70% 미만) — SQL attempt_is_fast 와 같음
 function demoFastAttempts(db) {
   const by = new Map();
   for (const r of db.responses) if (!r.carried) (by.get(r.attempt_id) || by.set(r.attempt_id, []).get(r.attempt_id)).push(r);
-  return new Set([...by].filter(([, xs]) => xs.some((r) => r.seconds != null) && xs.every((r) => r.seconds == null || r.seconds <= 10)).map(([id]) => id));
+  return new Set([...by].filter(([, xs]) => xs.some((r) => r.seconds != null) && xs.every((r) => r.seconds == null || r.seconds <= 10)
+    && xs.filter((r) => r.is_correct).length < 0.7 * xs.length).map(([id]) => id));
+}
+// 5초 이하로 맞힌 답을 시간에 넣어도 되나 — SQL fast_ok · fast_trusted 와 같음
+function demoFastOk(db) {
+  const fastBy = new Map(), prob = new Map(db.problems.map((p) => [p.id, p])), att = new Map(db.attempts.map((a) => [a.id, a]));
+  for (const r of db.responses) if (!r.carried && r.seconds != null && r.seconds <= 5) {
+    const x = fastBy.get(r.problem_id) || { n: 0, ok: 0 }; x.n++; if (r.is_correct) x.ok++; fastBy.set(r.problem_id, x);
+  }
+  const work = new Set((db.work || []).filter((w) => w.attempt_id).map((w) => w.attempt_id + '|' + w.problem_id));
+  return (attemptId, problemId) => {
+    if (att.get(attemptId)?.in_class && !work.has(attemptId + '|' + problemId)) return false;
+    if (prob.get(problemId)?.kind === 'short') return true;
+    const x = fastBy.get(problemId);
+    return !!x && x.n >= 5 && x.ok > 0.7 * x.n;
+  };
 }
 // 데모: 문항마다 기준이 되는 처음 푼 기록 + 등급별 기준 시간 (SQL first_pool · grade_targets 와 같음)
 function demoTimePool(db) {
   const atts = new Map(db.attempts.map((a) => [a.id, a]));
   const rs = db.responses.filter((r) => !r.carried && atts.has(r.attempt_id)).map((r) => ({ ...r, a: atts.get(r.attempt_id) }))
     .sort((x, y) => x.a.created_at.localeCompare(y.a.created_at));
-  const fast = demoFastAttempts(db);
+  const fast = demoFastAttempts(db), fastOk = demoFastOk(db);
   const first = new Map();   // 학생/문항 → 처음 푼 기록
   for (const r of rs) { const k = r.a.student_no + '/' + r.problem_id; if (!first.has(k)) first.set(k, r); }
-  const pool = [...first.values()].filter((r) => r.seconds != null && !(r.is_correct && r.seconds <= 5) && !fast.has(r.attempt_id));
+  const pool = [...first.values()].filter((r) => r.seconds != null && !(r.is_correct && r.seconds <= 5 && !fastOk(r.attempt_id, r.problem_id)) && !fast.has(r.attempt_id));
   const stats = new Map();
   for (const r of pool) { const x = stats.get(r.problem_id) || { n_all: 0, ts: [] }; x.n_all++; if (r.is_correct) x.ts.push(r.seconds); stats.set(r.problem_id, x); }
   for (const x of stats.values()) {
     x.ts.sort((a, b) => a - b);
     x.targets = GRADE_CUTS.map((c) => { const k = Math.max(1, Math.ceil(c * x.n_all)); return k <= x.ts.length ? x.ts[k - 1] : null; });
   }
-  return { first, fast, pool, stats };
+  // 예상 시간과 섞기 (SQL blend_targets)
+  const prob = new Map(db.problems.map((p) => [p.id, p]));
+  const blended = (pid) => { const p = prob.get(pid), x = stats.get(pid); return blendTargets(timeEst(p?.difficulty || 2, p?.time_factor), x?.targets, x?.n_all || 0); };
+  return { first, fast, fastOk, pool, stats, blended };
 }
 // 데모: response_view 와 같은 모양의 풀이 기록
 function demoRows(db) {
   const att = new Map(db.attempts.map((a) => [a.id, a]));
-  const fast = demoFastAttempts(db);
+  const fast = demoFastAttempts(db), fastOk = demoFastOk(db);
   const prob = new Map(db.problems.map((p) => [p.id, p]));
   return db.responses.filter((r) => att.has(r.attempt_id) && prob.has(r.problem_id)).map((r) => {
     const a = att.get(r.attempt_id);
     return { id: r.id, attempt_id: a.id, set_id: a.set_id, student_no: a.student_no, student_name: a.student_name, created_at: a.created_at, problem_id: r.problem_id, category: prob.get(r.problem_id).category, given: r.given, is_correct: r.is_correct, seconds: r.seconds ?? null, difficulty: prob.get(r.problem_id).difficulty || 2, carried: !!r.carried,
-      time_ok: r.seconds != null && r.seconds > 5 && !fast.has(r.attempt_id) };
+      time_ok: r.seconds != null && (r.seconds > 5 || (r.is_correct && fastOk(a.id, r.problem_id))) && !fast.has(r.attempt_id) };
   });
 }
 
@@ -490,31 +508,33 @@ const demoApi = {
     if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('아직 등록되지 않은 학생입니다.');
     const db = load(); no = String(no).trim();
     const setOf = new Map(db.sets.map((s) => [s.id, s])), prob = new Map(db.problems.map((p) => [p.id, p]));
-    const { first, fast, stats } = demoTimePool(db);
+    const { first, fast, fastOk, stats, blended } = demoTimePool(db);
     const out = [];
     for (const r of first.values()) {
       if (r.a.student_no !== no || r.seconds == null || !prob.has(r.problem_id)) continue;
-      const p = prob.get(r.problem_id), st = setOf.get(r.a.set_id), x = stats.get(r.problem_id) || { n_all: 0, ts: [], targets: GRADE_CUTS.map(() => null) };
+      const p = prob.get(r.problem_id), st = setOf.get(r.a.set_id), x = stats.get(r.problem_id) || { n_all: 0, ts: [] }, t = blended(r.problem_id);
       out.push({ problem_id: r.problem_id, set_id: r.a.set_id, set_title: st?.title || '', label: p.label || null, category: p.category, difficulty: p.difficulty || 2,
-        at: r.a.created_at, position: st ? st.problem_ids.indexOf(r.problem_id) : 0, my_sec: r.seconds, my_ok: r.is_correct, fast: fast.has(r.attempt_id), guess: r.is_correct && r.seconds <= 5,
-        n: x.ts.length, n_all: x.n_all, avg_sec: x.ts.length ? Math.round(x.ts.reduce((a, b) => a + b, 0) / x.ts.length) : null, top_sec: x.targets[0], targets: x.targets });
+        at: r.a.created_at, position: st ? st.problem_ids.indexOf(r.problem_id) : 0, my_sec: r.seconds, my_ok: r.is_correct, fast: fast.has(r.attempt_id), guess: r.is_correct && r.seconds <= 5 && !fastOk(r.attempt_id, r.problem_id),
+        n: x.ts.length, n_all: x.n_all, avg_sec: x.ts.length ? Math.round(x.ts.reduce((a, b) => a + b, 0) / x.ts.length) : null,
+        est: x.n_all < 3 * TIME_EST_WEIGHT, top_sec: t[0], targets: t });
     }
     return delay(out.sort((x, y) => y.at.localeCompare(x.at) || x.position - y.position));
   },
   async dashTimeIndex() {
     const db = load();
     const prob = new Map(db.problems.map((p) => [p.id, p])), setOf = new Map(db.sets.map((s) => [s.id, s]));
-    const { pool, stats } = demoTimePool(db);
+    const { pool, stats, blended } = demoTimePool(db);
     const g = new Map();
     for (const r of pool) {
       const x = stats.get(r.problem_id), p = prob.get(r.problem_id);
-      if (!r.is_correct || !x || x.n_all < TIME_MIN_TAKERS || !p) continue;
+      if (!r.is_correct || !x || !p) continue;
+      const tg = blended(r.problem_id);
       const lesson = (setOf.get(r.a.set_id)?.kind || '') === '학습지';
       const k = [r.a.student_no, p.category, p.difficulty || 2, lesson].join('|');
       let row = g.get(k);
       if (!row) { row = [r.a.student_no, p.category, p.difficulty || 2, lesson, 0, ...Array(8).fill(0), ...Array(8).fill(0)]; g.set(k, row); }
       row[4]++;
-      x.targets.forEach((t, i) => { const v = timeRatio(r.seconds, t); row[5 + i] += v; if (v <= 1) row[13 + i]++; });
+      tg.forEach((t, i) => { const v = timeRatio(r.seconds, t); row[5 + i] += v; if (v <= 1) row[13 + i]++; });
     }
     return delay([...g.values()]);
   },

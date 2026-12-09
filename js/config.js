@@ -26,6 +26,18 @@ export const kstDay = (t) => Math.floor((new Date(t).getTime() + 9 * 3600e3) / 8
 // 풀이 시간 목표 등급 (9등급제 누적 비율, 1등급 4% … 8등급 96%). SQL grade_cuts() 와 같게
 export const GRADE_CUTS = [0.04, 0.11, 0.23, 0.40, 0.60, 0.77, 0.89, 0.96];
 export const DEFAULT_TARGET_GRADE = 2;   // 처음 목표 등급 (학생이 '내 기록'에서 바꿈, 기기에 기억)
-export const TIME_MIN_TAKERS = 10;       // 기준 시간을 계산할 최소 응시 학생 수. SQL time_min_takers() 와 같게
+export const TIME_MIN_TAKERS = 10;
+// 예상 풀이 시간 (035, SQL time_est_base · time_est_weight 와 같게): ★마다 1~8등급 초(null = 맞히면 달성) × 문항 배수(time_factor)
+export const TIME_EST_BASE = {
+  1: [10, 15, 25, 40, 60, 80, 100, null], 2: [40, 60, 90, 120, 150, null, null, null], 3: [90, 135, 180, null, null, null, null, null],
+  4: [180, 270, null, null, null, null, null, null], 5: [360, null, null, null, null, null, null, null] };
+export const TIME_EST_WEIGHT = 10;   // 푼 학생 10명이면 예상 : 실제 = 반반, 30명부터 '예상' 표시 안 함
+export const timeEst = (diff, factor) => (TIME_EST_BASE[diff] || TIME_EST_BASE[2]).map((t) => (t == null ? null : Math.round(t * (factor ?? 1))));
+export const blendTargets = (est, data, n) => {
+  const t = n < TIME_MIN_TAKERS ? [...est]
+    : est.map((e, i) => { const d = data?.[i] ?? null; return e == null || d == null ? d : Math.round((e * TIME_EST_WEIGHT + d * n) / (TIME_EST_WEIGHT + n)); });
+  for (let g = 6; g >= 0; g--) if (t[g] != null && t[g + 1] != null && t[g] > t[g + 1]) t[g] = t[g + 1];   // 높은 등급이 더 길지 않게
+  return t;
+};       // 기준 시간을 계산할 최소 응시 학생 수. SQL time_min_takers() 와 같게
 // 문항 하나의 등급별 기준 시간 → 맞힌 문제의 시간 지수 (기준이 없으면(맞히기만 하면 달성) 1, 3배에서 자름)
 export const timeRatio = (sec, target) => (target == null ? 1 : Math.min(sec / Math.max(target, 1), 3));

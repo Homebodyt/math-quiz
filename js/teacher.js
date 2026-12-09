@@ -1507,7 +1507,7 @@ async function renderDecks() {
         ${live(d) ? `<div class="deck-code-row"><span class="deck-code">${esc(d.code.slice(0, 3))} ${esc(d.code.slice(3))}</span><span class="small muted">오늘 밤 12시까지</span><span class="spacer"></span><button class="link small" data-deck-off>코드 끄기</button></div>`
           : `<div class="deck-acts"><button class="small-btn primary" data-deck-on>발표 코드 받기</button><button class="link small owner-only" data-deck-edit>수정</button><button class="link small danger owner-only" data-deck-del>삭제</button></div>`}
       </li>`).join('')
-    || '<li class="muted small">아직 올린 수업 자료가 없어요.</li>';
+    || '<li class="muted small">아직 올린 수업 자료가 없어요. PDF를 올리면 여기에 [발표 코드 받기] 버튼이 생겨요.</li>';
 }
 function deckSetOptions(sel) {
   $('dk-set').innerHTML = '<option value="">연결 안 함</option>' + state.sets.map((x) => `<option value="${esc(x.id)}"${x.id === sel ? ' selected' : ''}>${esc(x.title)}</option>`).join('');

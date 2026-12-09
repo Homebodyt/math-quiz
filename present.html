@@ -7,19 +7,25 @@
   <meta name="theme-color" content="#2b2520">
   <title>수학 한 걸음 · 발표 화면</title>
   <link rel="icon" href="icons/student-192.png">
-  <link rel="stylesheet" href="css/present.css?v=2">
+  <link rel="stylesheet" href="css/present.css?v=3">
 </head>
 <body>
   <!-- 발표 전용 화면 (030): 로그인 없이 수업 코드로 그 수업 자료만. 학생 이름 · 점수는 나오지 않음 -->
   <section id="pv-code" class="pv-code">
     <h1>수학 한 걸음 · 발표 화면</h1>
-    <p>선생님 휴대폰의 <b>수업 자료</b>에 나온 코드 6자리를 넣으세요</p>
+    <p>선생님 화면 <b>수업 자료</b>의 오늘 코드 6자리를 넣으세요</p>
     <form id="pv-form" autocomplete="off">
       <input id="pv-in" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" aria-label="수업 코드 6자리" placeholder="••••••">
       <button type="submit" id="pv-go">열기</button>
     </form>
     <p id="pv-err" class="pv-err" role="alert"></p>
     <p class="pv-small">이 화면에는 수업 자료만 나와요 · 학생 이름이나 점수는 나오지 않아요</p>
+  </section>
+
+  <section id="pv-pick" class="pv-pick hidden">
+    <div class="pv-pick-head"><h1>수업 자료 고르기</h1><button type="button" id="pv-pick-out" class="pv-ghost">나가기</button></div>
+    <div id="pv-tabs" class="pv-tabs"></div>
+    <div id="pv-grid" class="pv-grid"></div>
   </section>
 
   <section id="pv-show" class="pv-show hidden">
@@ -32,6 +38,7 @@
       <span class="pv-sp"></span>
       <button type="button" id="pv-result" class="hidden">결과 보기</button>
       <button type="button" id="pv-live" class="hidden"></button>
+      <button type="button" id="pv-switch">자료 바꾸기</button>
       <button type="button" id="pv-full">전체 화면</button>
       <button type="button" id="pv-out" class="pv-ghost">나가기</button>
     </div>
@@ -44,6 +51,6 @@
   </section>
 
   <div id="pv-toast" class="pv-toast hidden"></div>
-  <script type="module" src="js/present.js?v=2"></script>
+  <script type="module" src="js/present.js?v=3"></script>
 </body>
 </html>

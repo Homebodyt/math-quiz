@@ -145,12 +145,14 @@ const supabaseApi = {
     if (paths.length) await c.storage.from('deck-pages').remove(paths);
     ok(await c.from('decks').delete().eq('id', d.id));
   },
-  async deckCode(id, on) { return ok(await (await client()).rpc('deck_code', { p_deck: id, p_on: on })); },
+  // 오늘 발표 코드(031): on null = 보기, true = 받기(있으면 그대로), false = 끄기
+  async presentDayCode(on = null) { return ok(await (await client()).rpc('present_day_code', { p_on: on })); },
   // 교실 컴퓨터(로그인 없음): 코드로만
   async presentOpen(code) { return unwrap(ok(await (await client()).rpc('present_open', { p_code: code }))); },
-  async presentLive(code, on) { return unwrap(ok(await (await client()).rpc('present_live', { p_code: code, p_on: on }))); },
-  async presentStatus(code) { return unwrap(ok(await (await client()).rpc('present_status', { p_code: code }))); },
-  async presentResult(code) { return unwrap(ok(await (await client()).rpc('present_result', { p_code: code }))); },
+  async presentDeck(code, deck) { return unwrap(ok(await (await client()).rpc('present_deck', { p_code: code, p_deck: deck }))); },
+  async presentLive(code, deck, on) { return unwrap(ok(await (await client()).rpc('present_live', { p_code: code, p_deck: deck, p_on: on }))); },
+  async presentStatus(code, deck) { return unwrap(ok(await (await client()).rpc('present_status', { p_code: code, p_deck: deck }))); },
+  async presentResult(code, deck) { return unwrap(ok(await (await client()).rpc('present_result', { p_code: code, p_deck: deck }))); },
   // 동료 교사(보기 권한, 029): 'owner' | 'viewer'
   async myRole() { return ok(await (await client()).rpc('my_role')) || 'owner'; },
   async listTeachers() { return ok(await (await client()).rpc('list_teachers')); },
@@ -341,7 +343,8 @@ function demoDeckSeed(db) {
     pages: [slide('오늘 배울 것', '1. 중복조합의 뜻', '2. 중복조합의 수 구하기'), slide('중복조합', '서로 다른 n개에서 중복을 허락하여', 'r개를 택하는 조합 → nHr = n+r−1Cr'), slide('같이 풀어 봐요', '학생 태블릿에서 문제를 풀어요', '선생님이 [수업 시작]을 누르면 열려요')] }];
   save(db);
 }
-const demoDeckByCode = (db, code) => (db.decks || []).find((d) => d.code && d.code === String(code || '').trim() && new Date(d.code_until) > new Date());
+const demoCodeOk = (db, code) => !!(db.presentCode && db.presentCode.code === String(code || '').trim() && new Date(db.presentCode.until) > new Date());
+const demoDeckByCode = (db, code, deck) => (demoCodeOk(db, code) ? (db.decks || []).find((d) => d.id === deck) : null);
 const demoApi = {
   async listOpenSets() {
     const db = load();
@@ -593,32 +596,40 @@ const demoApi = {
   },
   async updateDeck(id, title, setId) { const db = load(); const d = db.decks.find((x) => x.id === id); Object.assign(d, { title, set_id: setId || null }); save(db); return delay(); },
   async deleteDeck(d) { const db = load(); db.decks = db.decks.filter((x) => x.id !== d.id); save(db); return delay(); },
-  async deckCode(id, on) {
-    const db = load(); demoDeckSeed(db); const d = db.decks.find((x) => x.id === id);
-    if (!on) { d.code = null; d.code_until = null; }
-    else {
-      let c; do c = String(Math.floor(Math.random() * 1e6)).padStart(6, '0'); while (db.decks.some((x) => x.code === c));
-      const end = new Date(); end.setHours(24, 0, 0, 0);
-      d.code = c; d.code_until = end.toISOString();
-    }
-    save(db); return delay({ code: d.code, code_until: d.code_until });
+  async presentDayCode(on = null) {
+    const db = load();
+    let pc = db.presentCode && new Date(db.presentCode.until) > new Date() ? db.presentCode : null;
+    if (on === false) pc = null;
+    else if (on && !pc) { const end = new Date(); end.setHours(24, 0, 0, 0); pc = { code: String(Math.floor(Math.random() * 1e6)).padStart(6, '0'), until: end.toISOString() }; }
+    db.presentCode = pc; save(db);
+    return delay({ code: pc?.code || null, code_until: pc?.until || null });
   },
   async presentOpen(code) {
-    const db = load(); const d = demoDeckByCode(db, code);
-    if (!d) throw new Error('코드가 맞지 않거나 시간이 지났어요. 선생님 화면의 코드를 확인해 주세요.');
-    const s = db.sets.find((x) => x.id === d.set_id);
-    return delay({ title: d.title, pages: d.pages, code_until: d.code_until, set: s ? { id: s.id, title: s.title } : null });
+    const db = load(); demoDeckSeed(db);
+    if (!demoCodeOk(db, code)) throw new Error('코드가 맞지 않거나 시간이 지났어요. 선생님 화면의 코드를 확인해 주세요.');
+    return delay({ code_until: db.presentCode.until, decks: [...db.decks].sort((a, b) => b.created_at.localeCompare(a.created_at)).map((d) => {
+      const s = db.sets.find((x) => x.id === d.set_id);
+      return { id: d.id, title: d.title, n: d.pages.length, thumb: d.pages[0] || null, subject: s ? (s.subject || '확률과 통계') : null, set_title: s?.title || null };
+    }) });
   },
-  async presentLive(code, on) {
-    const db = load(); const d = demoDeckByCode(db, code);
-    if (!d) throw new Error('코드 시간이 지났어요. 선생님 화면에서 코드를 다시 받아 주세요.');
-    if (!d.set_id) throw new Error('이 자료에 연결된 문제지가 없어요.');
+  async presentDeck(code, deck) {
+    const db = load();
+    if (!demoCodeOk(db, code)) throw new Error('코드 시간이 지났어요.');
+    const d = demoDeckByCode(db, code, deck);
+    if (!d) throw new Error('수업 자료를 찾을 수 없어요. 목록에서 다시 골라 주세요.');
+    const s = db.sets.find((x) => x.id === d.set_id);
+    return delay({ id: d.id, title: d.title, pages: d.pages, set: s ? { id: s.id, title: s.title } : null });
+  },
+  async presentLive(code, deck, on) {
+    const db = load(); if (!demoCodeOk(db, code)) throw new Error('코드 시간이 지났어요. 선생님 화면에서 코드를 다시 받아 주세요.');
+    const d = demoDeckByCode(db, code, deck);
+    if (!d?.set_id) throw new Error('이 자료에 연결된 문제지가 없어요.');
     return this.setLive(d.set_id, on);
   },
-  async presentStatus(code) {
-    const db = load(); const d = demoDeckByCode(db, code);
-    if (!d) throw new Error('코드 시간이 지났어요.');
-    const s = db.sets.find((x) => x.id === d.set_id);
+  async presentStatus(code, deck) {
+    const db = load(); if (!demoCodeOk(db, code)) throw new Error('코드 시간이 지났어요.');
+    const d = demoDeckByCode(db, code, deck);
+    const s = d && db.sets.find((x) => x.id === d.set_id);
     if (!s) return delay({ set: null });
     const total = s.problem_ids.length;
     const seen = (db.liveSeen || []).filter((x) => x.set_id === s.id && x.live_at === s.live_at);
@@ -626,10 +637,10 @@ const demoApi = {
     return delay({ set: { id: s.id, title: s.title }, live_on: !!s.live_on, live_at: s.live_at || null, total,
       joined: seen.length, done: seen.filter((x) => x.submitted_at || (x.answered || 0) >= total).length, submitted: seen.filter((x) => x.submitted_at).length, results: res });
   },
-  async presentResult(code) {
-    const db = load(); const d = demoDeckByCode(db, code);
-    if (!d) throw new Error('코드 시간이 지났어요.');
-    const s = db.sets.find((x) => x.id === d.set_id);
+  async presentResult(code, deck) {
+    const db = load(); if (!demoCodeOk(db, code)) throw new Error('코드 시간이 지났어요.');
+    const d = demoDeckByCode(db, code, deck);
+    const s = d && db.sets.find((x) => x.id === d.set_id);
     if (!s) throw new Error('이 자료에 연결된 문제지가 없어요.');
     const atts = new Set(db.attempts.filter((a) => a.set_id === s.id && a.in_class && s.live_at && a.created_at >= s.live_at).map((a) => a.id));
     const items = s.problem_ids.map((pid, i) => {

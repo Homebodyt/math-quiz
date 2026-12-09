@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=28';
+import { api, isDemo, demoByUrl } from './api.js?v=29';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
@@ -1493,30 +1493,41 @@ setupBack(() => {
 let decks = [], editingDeck = null;
 const presentUrl = () => new URL('present.html' + (demoByUrl ? '?demo' : ''), location.href).href;
 // 수업 자료 목록(2026-12 사용자 요청: 여러 개면 너무 길어짐 → 한 줄씩, 3개 + 더 보기, 수정 · 삭제는 제목을 눌러 여는 창에서)
+// 발표 코드는 하루 하나(031, 사용자 요청): 교실 컴퓨터에서 코드를 넣고 자료를 고름
 const DECK_SHOW = 3;
 let deckMore = false;
 async function renderDecks() {
   $('present-url').textContent = presentUrl().replace(/^https?:\/\//, '').replace(/\?demo$/, '');
   $('deck-list').innerHTML = '<li class="muted small">불러오는 중…</li>';
-  try { decks = await api.listDecks(); } catch (e) { $('deck-list').innerHTML = `<li class="error small">${esc(e.message)}</li>`; return; }
+  try { [decks] = await Promise.all([api.listDecks(), renderDayCode()]); } catch (e) { $('deck-list').innerHTML = `<li class="error small">${esc(e.message)}</li>`; return; }
   drawDecks();
 }
+async function renderDayCode(pc) {
+  try { pc = pc || await api.presentDayCode(null); } catch { pc = {}; }
+  $('day-code').innerHTML = pc?.code
+    ? `<span class="small muted">오늘 코드</span><span class="deck-code">${esc(pc.code.slice(0, 3))} ${esc(pc.code.slice(3))}</span><span class="small muted">밤 12시까지</span><button type="button" class="link small" data-day-off>끄기</button>`
+    : `<button type="button" class="small-btn primary" data-day-on>오늘 발표 코드 받기</button>`;
+}
+$('day-code').addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  b.disabled = true;
+  try {
+    if (b.matches('[data-day-on]')) await renderDayCode(await api.presentDayCode(true));
+    else if (b.matches('[data-day-off]')) { await renderDayCode(await api.presentDayCode(false)); toast('코드를 껐어요. 교실 컴퓨터 화면도 곧 닫혀요'); }
+  } catch (err) { fail(err); b.disabled = false; }
+});
 function drawDecks() {
   const setTitle = (id) => state.sets.find((x) => x.id === id)?.title;
-  const live = (d) => d.code && new Date(d.code_until) > new Date();
-  const list = [...decks].sort((a, b) => (live(b) ? 1 : 0) - (live(a) ? 1 : 0));   // 코드가 켜진 자료가 맨 위
-  const shown = deckMore ? list : list.slice(0, DECK_SHOW);
+  const shown = deckMore ? decks : decks.slice(0, DECK_SHOW);
   $('deck-list').innerHTML = shown.map((d) => `
     <li class="deck-li" data-deck="${esc(d.id)}">
       ${imgHtml(d.pages?.[0], 'deck-thumb') || '<span class="deck-thumb"></span>'}
       <button type="button" class="deck-main" data-deck-edit>
         <span class="deck-t">${esc(d.title)}</span>
         <span class="deck-i">${(d.pages || []).length}장${setTitle(d.set_id) ? ` · ${esc(setTitle(d.set_id))}` : ''}</span></button>
-      ${live(d) ? '' : '<button class="small-btn primary" data-deck-on>코드 받기</button>'}
-      ${live(d) ? `<div class="deck-code-row"><span class="deck-code">${esc(d.code.slice(0, 3))} ${esc(d.code.slice(3))}</span><span class="small muted">오늘 밤 12시까지</span><button class="link small" data-deck-off>코드 끄기</button></div>` : ''}
     </li>`).join('')
-    + (list.length > DECK_SHOW ? `<li class="deck-more"><button type="button" class="link small" data-deck-more>${deckMore ? '접기' : `더 보기 (${list.length - DECK_SHOW}개)`}</button></li>` : '')
-    || '<li class="muted small">아직 올린 수업 자료가 없어요. PDF를 올리면 여기에 [코드 받기] 버튼이 생겨요.</li>';
+    + (decks.length > DECK_SHOW ? `<li class="deck-more"><button type="button" class="link small" data-deck-more>${deckMore ? '접기' : `더 보기 (${decks.length - DECK_SHOW}개)`}</button></li>` : '')
+    || '<li class="muted small">아직 올린 수업 자료가 없어요.</li>';
 }
 function deckSetOptions(sel) {
   $('dk-set').innerHTML = '<option value="">연결 안 함</option>' + state.sets.map((x) => `<option value="${esc(x.id)}"${x.id === sel ? ' selected' : ''}>${esc(x.title)}</option>`).join('');
@@ -1569,14 +1580,8 @@ $('deck-list').addEventListener('click', async (e) => {
   if (b.matches('[data-deck-more]')) { deckMore = !deckMore; drawDecks(); return; }
   const d = decks.find((x) => x.id === b.closest('[data-deck]')?.dataset.deck); if (!d) return;
   try {
-    if (b.matches('[data-deck-on]')) { b.disabled = true; await api.deckCode(d.id, true); renderDecks(); }
-    else if (b.matches('[data-deck-off]')) { await api.deckCode(d.id, false); toast('코드를 껐어요. 교실 컴퓨터 화면도 곧 닫혀요'); renderDecks(); }
-    else if (isViewer()) return;
-    else if (b.matches('[data-deck-edit]')) openDeckDialog(d);
-    else if (b.matches('[data-deck-del]')) {
-      if (!confirm(`'${d.title}' 수업 자료를 지울까요?`)) return;
-      await api.deleteDeck(d); toast('지웠어요'); renderDecks();
-    }
+    if (isViewer()) return;
+    if (b.matches('[data-deck-edit]')) openDeckDialog(d);
   } catch (err) { fail(err); b.disabled = false; }
 });
 

@@ -1703,3 +1703,11 @@ body.viewer .owner-only { display: none !important; }
 #deck-list > li.deck-more { padding: 6px 0 0; border-bottom: none; text-align: center; }
 #dlg-deck .dlg-foot .spacer { flex: 1; }
 #dlg-deck .dlg-foot .link { margin: 0; padding-left: 0; }
+/* 오늘 발표 코드(031) */
+.day-code { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; margin: 4px 0 6px; padding: 10px 14px; border-radius: 12px; background: #f6efe4; }
+.day-code > * { white-space: nowrap; flex: none; }
+.day-code > .small.muted:last-of-type { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: .78rem; }
+.day-code .deck-code { font-size: 1.3rem; letter-spacing: .08em; }
+.day-code .small-btn { margin: 0; }
+.day-code .link { margin: 0 0 0 auto; padding: 0; }
+body.viewer #deck-list .deck-main { cursor: default; }

@@ -1,27 +1,30 @@
-// 발표 전용 화면 (030, 2026-12 사용자 요청): 교실 컴퓨터에서 로그인 없이 수업 코드(6자리, 그날 밤 12시까지)로 그 수업 자료만 띄움.
+// 발표 전용 화면 (030, 2026-12 사용자 요청): 교실 컴퓨터에서 로그인 없이 수업 코드(6자리, 그날 밤 12시까지)로 수업 자료를 띄움.
+// - 031: 코드는 하루 하나 → 넣으면 수업 자료 목록(과목 탭, 연결 문제지의 과목 · 없으면 '기타')에서 골라 발표, [자료 바꾸기]로 다시 고름
 // - 코드 칸은 별표(사용자 요청: 유출 방지), 열면 이 탭에만 기억(sessionStorage) → 탭을 닫으면 다시 넣어야 함
 // - 장 넘기기: ◀ ▶ · 키보드 화살표/PageUp·PageDown(발표용 리모컨)/스페이스 · 그림 아무 곳이나 누르면 다음 장, 오른쪽 버튼은 앞 장(사용자 요청)
 // - [열기]를 누르면 바로 전체 화면(사용자 요청: 화면 가득)
 // - 연결된 문제지가 있으면 수업 모드 시작/끝(사용자 선택: 교실 컴퓨터에서도 가능) · 상태(숫자만) · 결과(문항별 정답률, 이름 없음)
 // - 선생님이 코드를 끄거나 시간이 지나면 다음 확인(5초) 때 코드 화면으로 돌아감
-import { api } from './api.js?v=28';
+import { api } from './api.js?v=29';
+import { SUBJECTS } from './config.js?v=14';
 import { esc, CHOICE_MARKS } from './grade.js';
 import { fracText } from './paper.js?v=9';
 
 const $ = (id) => document.getElementById(id);
-const KEY = 'math-quiz-present-code';
+const KEY = 'math-quiz-present-code', DKEY = 'math-quiz-present-deck', TKEY = 'math-quiz-present-tab';
+let list = [], tab = null;
 let code = null, deck = null, idx = 0, status = null, poll = null, busy = false;
 
 function toast(msg) {
   const t = $('pv-toast'); t.textContent = msg; t.classList.remove('hidden');
   clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.add('hidden'), 3000);
 }
-function show(id) { for (const v of ['pv-code', 'pv-show', 'pv-res']) $(v).classList.toggle('hidden', v !== id); }
+function show(id) { for (const v of ['pv-code', 'pv-pick', 'pv-show', 'pv-res']) $(v).classList.toggle('hidden', v !== id); }
 
 // ── 코드 넣기
 function toCode(msg = '') {
-  code = null; deck = null; status = null; clearInterval(poll);
-  try { sessionStorage.removeItem(KEY); } catch { /* 무시 */ }
+  code = null; deck = null; list = []; status = null; clearInterval(poll);
+  try { sessionStorage.removeItem(KEY); sessionStorage.removeItem(DKEY); } catch { /* 무시 */ }
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   $('pv-in').value = ''; $('pv-err').textContent = msg;
   show('pv-code'); $('pv-in').focus();
@@ -34,23 +37,62 @@ $('pv-form').addEventListener('submit', (e) => {
   open($('pv-in').value);
 });
 
-async function open(c) {
+async function open(c, deckId = null) {
   if (!/^\d{6}$/.test(c)) { $('pv-err').textContent = '코드 6자리를 넣어 주세요.'; return; }
   $('pv-go').disabled = true;
   try {
-    deck = await api.presentOpen(c);
-    code = c;
+    const r = await api.presentOpen(c);
+    code = c; list = r.decks || [];
     try { sessionStorage.setItem(KEY, c); } catch { /* 무시 */ }
-    document.title = `${deck.title} · 발표 화면`;
-    idx = 0; show('pv-show'); draw();
-    clearInterval(poll);
-    if (deck.set) { await refresh(); poll = setInterval(refresh, 5000); } else setLiveUi();
+    if (deckId && list.some((d) => d.id === deckId)) await pick(deckId); else showPick();
   } catch (err) {
     $('pv-err').textContent = err.message; $('pv-in').value = '';
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }
   finally { $('pv-go').disabled = false; }
 }
+
+// ── 수업 자료 고르기 (과목 탭)
+const subjOf = (d) => d.subject || '기타';
+const safeImg = (u) => (u && /^(https?:\/\/|data:image\/)/i.test(u) ? `<img src="${esc(u)}" alt="" loading="lazy">` : '<span></span>');
+function showPick() {
+  clearInterval(poll); deck = null; status = null;
+  try { sessionStorage.removeItem(DKEY); } catch { /* 무시 */ }
+  document.title = '수업 자료 고르기 · 발표 화면';
+  const subs = [...new Set(list.map(subjOf))].sort((a, b) => (SUBJECTS.indexOf(a) + 1 || 99) - (SUBJECTS.indexOf(b) + 1 || 99));
+  if (!subs.includes(tab)) { let t = null; try { t = localStorage.getItem(TKEY); } catch { /* 무시 */ } tab = subs.includes(t) ? t : (list[0] ? subjOf(list[0]) : null); }   // 처음엔 가장 최근에 올린 자료의 과목
+  $('pv-tabs').innerHTML = subs.length > 1 ? subs.map((x) => `<button type="button" data-tab="${esc(x)}" class="${x === tab ? 'on' : ''}">${esc(x)} <small>${list.filter((d) => subjOf(d) === x).length}</small></button>`).join('') : '';
+  const shown = subs.length > 1 ? list.filter((d) => subjOf(d) === tab) : list;
+  $('pv-grid').innerHTML = shown.map((d) => `<button type="button" class="pv-card" data-id="${esc(d.id)}">${safeImg(d.thumb)}
+    <b>${esc(d.title)}</b><small>${d.n}장${d.set_title ? ` · ${esc(d.set_title)}` : ''}</small></button>`).join('')
+    || '<p class="pv-empty">아직 올린 수업 자료가 없어요. 선생님 화면 → 문제지 → 수업 자료에서 PDF를 올려 주세요.</p>';
+  show('pv-pick');
+}
+$('pv-tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  tab = b.dataset.tab; try { localStorage.setItem(TKEY, tab); } catch { /* 무시 */ }
+  showPick();
+});
+$('pv-grid').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) pick(b.dataset.id); });
+$('pv-pick-out').addEventListener('click', () => { if (confirm('발표 화면을 나갈까요? 다시 열려면 코드를 넣어야 해요.')) toCode(); });
+async function pick(id) {
+  try {
+    deck = await api.presentDeck(code, id);
+    try { sessionStorage.setItem(DKEY, id); } catch { /* 무시 */ }
+    document.title = `${deck.title} · 발표 화면`;
+    idx = 0; status = null; show('pv-show'); draw(); setLiveUi(); barWake();
+    clearInterval(poll);
+    if (deck.set) { await refresh(); poll = setInterval(refresh, 5000); }
+  } catch (err) {
+    if (/코드 시간이 지났/.test(err.message)) toCode('선생님이 코드를 껐거나 시간이 지났어요. 새 코드를 넣어 주세요.');
+    else toast(err.message);
+  }
+}
+// 발표 중 다른 자료로 (목록을 새로 받아 옴: 그사이 올린 자료도 보이게)
+$('pv-switch').addEventListener('click', async () => {
+  try { list = (await api.presentOpen(code)).decks || []; showPick(); }
+  catch (err) { if (/코드/.test(err.message)) toCode('선생님이 코드를 껐거나 시간이 지났어요. 새 코드를 넣어 주세요.'); else toast(err.message); }
+});
 
 // ── 슬라이드
 function draw() {
@@ -94,8 +136,9 @@ document.addEventListener('mousemove', barWake);
 
 // ── 수업 모드 (연결된 문제지)
 async function refresh() {
-  if (!code) return;
-  try { status = await api.presentStatus(code); }
+  if (!code || !deck) return;
+  const id = deck.id;
+  try { const st = await api.presentStatus(code, id); if (deck?.id !== id) return; status = st; }
   catch (err) {
     if (/코드 시간이 지났/.test(err.message)) toCode('선생님이 코드를 껐거나 시간이 지났어요. 새 코드를 넣어 주세요.');
     return;   // 인터넷이 잠깐 끊긴 것 등은 그냥 다음 확인 때 다시
@@ -123,7 +166,7 @@ $('pv-live').addEventListener('click', async () => {
     : '수업을 끝낼까요?\n학생들이 푼 것은 저절로 제출돼요.';
   if (!confirm(msg)) return;
   busy = true; $('pv-live').disabled = true;
-  try { await api.presentLive(code, on); toast(on ? '수업을 시작했어요' : '수업을 끝냈어요. 학생 답이 모이면 [결과 보기]가 나와요'); await refresh(); }
+  try { await api.presentLive(code, deck.id, on); toast(on ? '수업을 시작했어요' : '수업을 끝냈어요. 학생 답이 모이면 [결과 보기]가 나와요'); await refresh(); }
   catch (err) { toast(err.message); }
   finally { busy = false; $('pv-live').disabled = false; }
 });
@@ -132,7 +175,7 @@ $('pv-live').addEventListener('click', async () => {
 const ansText = (it, g) => (it.kind === 'choice' && /^\d+$/.test(g) ? `${CHOICE_MARKS[Number(g) - 1] ?? g} ${fracText(it.choices?.[Number(g) - 1] ?? '')}` : fracText(g));
 async function openResult() {
   try {
-    const r = await api.presentResult(code);
+    const r = await api.presentResult(code, deck.id);
     $('pv-res-title').textContent = `${r.title} · 문항별 정답률`;
     $('pv-res-sub').textContent = `제출 ${r.students}명 · 이름 없이 숫자만 보여요`;
     $('pv-res-body').innerHTML = r.items.map((it) => {
@@ -153,5 +196,7 @@ $('pv-res-close').addEventListener('click', closeResult);
 (() => {
   let saved = null;
   try { saved = sessionStorage.getItem(KEY); } catch { /* 무시 */ }
-  if (saved) open(saved); else { show('pv-code'); $('pv-in').focus(); }
+  let savedDeck = null;
+  try { savedDeck = sessionStorage.getItem(DKEY); } catch { /* 무시 */ }
+  if (saved) open(saved, savedDeck); else { show('pv-code'); $('pv-in').focus(); }
 })();

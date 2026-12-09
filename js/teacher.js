@@ -1493,7 +1493,7 @@ setupBack(() => {
 let decks = [], editingDeck = null;
 const presentUrl = () => new URL('present.html' + (demoByUrl ? '?demo' : ''), location.href).href;
 // 수업 자료 목록(2026-12 사용자 요청: 여러 개면 너무 길어짐 → 한 줄씩, 3개 + 더 보기, 수정 · 삭제는 제목을 눌러 여는 창에서)
-// 발표 코드는 하루 하나(031, 사용자 요청): 교실 컴퓨터에서 코드를 넣고 자료를 고름
+// 발표 코드는 하루 하나, 교사마다 따로(031 · 033, 사용자 요청): 교실 컴퓨터에서 코드를 넣고 자료를 고름
 const DECK_SHOW = 3;
 let deckMore = false;
 async function renderDecks() {
@@ -1505,7 +1505,7 @@ async function renderDecks() {
 async function renderDayCode(pc) {
   try { pc = pc || await api.presentDayCode(null); } catch { pc = {}; }
   $('day-code').innerHTML = pc?.code
-    ? `<span class="small muted">오늘 코드</span><span class="deck-code">${esc(pc.code.slice(0, 3))} ${esc(pc.code.slice(3))}</span><span class="small muted">밤 12시까지</span><button type="button" class="link small" data-day-off>끄기</button>`
+    ? `<span class="small muted">내 오늘 코드</span><span class="deck-code">${esc(pc.code.slice(0, 3))} ${esc(pc.code.slice(3))}</span><span class="small muted">밤 12시까지</span><button type="button" class="link small" data-day-off>끄기</button>`
     : `<button type="button" class="small-btn primary" data-day-on>오늘 발표 코드 받기</button>`;
 }
 $('day-code').addEventListener('click', async (e) => {
@@ -1513,7 +1513,7 @@ $('day-code').addEventListener('click', async (e) => {
   b.disabled = true;
   try {
     if (b.matches('[data-day-on]')) await renderDayCode(await api.presentDayCode(true));
-    else if (b.matches('[data-day-off]')) { await renderDayCode(await api.presentDayCode(false)); toast('코드를 껐어요. 교실 컴퓨터 화면도 곧 닫혀요'); }
+    else if (b.matches('[data-day-off]')) { await renderDayCode(await api.presentDayCode(false)); toast('내 코드를 껐어요. 이 코드로 연 교실 화면이 곧 닫혀요'); }
   } catch (err) { fail(err); b.disabled = false; }
 });
 function drawDecks() {

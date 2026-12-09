@@ -72,20 +72,21 @@ function showPick() {
     return `<button type="button" data-tab="${esc(x)}" class="${x === tab ? 'on' : ''}${n ? '' : ' empty'}">${esc(x)} <small>${n}</small></button>`;
   }).join('');
   const shown = list.filter((d) => inTab(d, tab)).sort(byTitle);
-  // 최근에 띄운 자료: 이 필터 안에서 마지막으로 띄운 것 ±2 (같은 과목 안 가나다 순)
-  const last = shown.filter((d) => d.last_shown_at).sort((a, b) => b.last_shown_at.localeCompare(a.last_shown_at))[0];
-  let near = [];
-  if (last) {
-    const same = shown.filter((d) => subjOf(d) === subjOf(last));
-    const i = same.indexOf(last);
-    const from = Math.max(0, Math.min(i - 2, same.length - 5));
-    near = same.slice(from, from + 5);
-  }
-  $('pv-recent').innerHTML = near.length ? `<h2>최근에 띄운 자료</h2><div class="pv-grid pv-near">${near.map((d) => cardHtml(d, d === last)).join('')}</div>
+  // 최근에 띄운 자료: 과목마다 한 줄(그 과목에서 마지막으로 띄운 것 ±2, 가나다 순) — 방금 띄운 과목이 위, 30일 넘게 안 띄운 과목은 숨김
+  const since = new Date(Date.now() - 30 * 864e5).toISOString();
+  const rows = [...new Set(shown.map(subjOf))].map((sub) => {
+    const same = shown.filter((d) => subjOf(d) === sub);
+    const last = same.filter((d) => d.last_shown_at && d.last_shown_at >= since).sort((x, y) => y.last_shown_at.localeCompare(x.last_shown_at))[0];
+    if (!last) return null;
+    const i = same.indexOf(last), from = Math.max(0, Math.min(i - 2, same.length - 5));
+    return { sub, last, near: same.slice(from, from + 5) };
+  }).filter(Boolean).sort((x, y) => y.last.last_shown_at.localeCompare(x.last.last_shown_at));
+  $('pv-recent').innerHTML = rows.length ? `<h2>최근에 띄운 자료</h2>${rows.map((r) => `<div class="pv-row-near">
+      <span class="pv-sub">${esc(r.sub)}</span><div class="pv-grid pv-near">${r.near.map((d) => cardHtml(d, d === r.last)).join('')}</div></div>`).join('')}
     <h2>${esc(tab)} <small>가나다 순</small></h2>` : '';
   $('pv-grid').innerHTML = shown.map((d) => cardHtml(d, false)).join('')
     || `<p class="pv-empty">${list.length ? `'${esc(tab)}' 과목 수업 자료가 아직 없어요.` : '아직 올린 수업 자료가 없어요. 선생님 화면 → 문제지 → 수업 자료에서 PDF를 올려 주세요.'}</p>`;
-  show('pv-pick');
+  show('pv-pick'); $('pv-pick').scrollTop = 0;
 }
 $('pv-tabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tab]'); if (!b) return;

@@ -22,7 +22,7 @@ create or replace function public.time_est_base(p_diff int) returns int[] langua
     else        array[360, null, null, null, null, null, null, null] end::int[]
 $$;
 create or replace function public.time_est(p_diff int, p_factor real) returns int[] language sql immutable as $$
-  select array_agg(case when t is null then null else round(t * coalesce(p_factor, 1))::int end order by g)
+  select array_agg(case when t is null then null else round((t * coalesce(p_factor, 1))::numeric)::int end order by g)   -- JS Math.round과 같게(.5 올림)
   from unnest(public.time_est_base(p_diff)) with ordinality u(t, g)
 $$;
 -- 섞은 뒤 높은 등급 기준이 낮은 등급보다 길지 않게 (뒤에서부터 작은 값으로)

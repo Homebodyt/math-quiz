@@ -5,14 +5,14 @@
 // - [열기]를 누르면 바로 전체 화면(사용자 요청: 화면 가득)
 // - 연결된 문제지가 있으면 수업 모드 시작/끝(사용자 선택: 교실 컴퓨터에서도 가능) · 상태(숫자만) · 결과(문항별 정답률, 이름 없음)
 // - 선생님이 코드를 끄거나 시간이 지나면 다음 확인(5초) 때 코드 화면으로 돌아감
-import { api } from './api.js?v=29';
+import { api } from './api.js?v=30';
 import { SUBJECTS } from './config.js?v=14';
 import { esc, CHOICE_MARKS } from './grade.js';
 import { fracText } from './paper.js?v=9';
 
 const $ = (id) => document.getElementById(id);
-const KEY = 'math-quiz-present-code', DKEY = 'math-quiz-present-deck', TKEY = 'math-quiz-present-tab';
-let list = [], tab = null;
+const KEY = 'math-quiz-present-code', DKEY = 'math-quiz-present-deck';
+let list = [], tab = '전체';
 let code = null, deck = null, idx = 0, status = null, poll = null, busy = false;
 
 function toast(msg) {
@@ -42,7 +42,7 @@ async function open(c, deckId = null) {
   $('pv-go').disabled = true;
   try {
     const r = await api.presentOpen(c);
-    code = c; list = r.decks || [];
+    code = c; list = r.decks || []; tab = '전체';
     try { sessionStorage.setItem(KEY, c); } catch { /* 무시 */ }
     if (deckId && list.some((d) => d.id === deckId)) await pick(deckId); else showPick();
   } catch (err) {
@@ -52,27 +52,46 @@ async function open(c, deckId = null) {
   finally { $('pv-go').disabled = false; }
 }
 
-// ── 수업 자료 고르기 (과목 탭)
+// ── 수업 자료 고르기 (2026-12 사용자 요청)
+// 맨 윗줄 필터 [전체] + 과목(미적분Ⅱ까지 4과목은 자료가 없어도 늘 보임) + [기타](있을 때만)
+// 맨 위 '최근에 띄운 자료' = 마지막으로 띄운 자료와 같은 과목에서 앞뒤 2개씩(±2차시, 5개), 아래는 가나다 순(숫자는 크기대로: 2차시 → 10차시)
 const subjOf = (d) => d.subject || '기타';
+const byTitle = (a, b) => a.title.localeCompare(b.title, 'ko', { numeric: true });
 const safeImg = (u) => (u && /^(https?:\/\/|data:image\/)/i.test(u) ? `<img src="${esc(u)}" alt="" loading="lazy">` : '<span></span>');
+const cardHtml = (d, last) => `<button type="button" class="pv-card${last ? ' last' : ''}" data-id="${esc(d.id)}">${safeImg(d.thumb)}
+  ${last ? '<em>지난번에 띄움</em>' : ''}<b>${esc(d.title)}</b><small>${d.n}장${d.set_title ? ` · ${esc(d.set_title)}` : ''}</small></button>`;
 function showPick() {
   clearInterval(poll); deck = null; status = null;
   try { sessionStorage.removeItem(DKEY); } catch { /* 무시 */ }
   document.title = '수업 자료 고르기 · 발표 화면';
-  const subs = [...new Set(list.map(subjOf))].sort((a, b) => (SUBJECTS.indexOf(a) + 1 || 99) - (SUBJECTS.indexOf(b) + 1 || 99));
-  if (!subs.includes(tab)) { let t = null; try { t = localStorage.getItem(TKEY); } catch { /* 무시 */ } tab = subs.includes(t) ? t : (list[0] ? subjOf(list[0]) : null); }   // 처음엔 가장 최근에 올린 자료의 과목
-  $('pv-tabs').innerHTML = subs.length > 1 ? subs.map((x) => `<button type="button" data-tab="${esc(x)}" class="${x === tab ? 'on' : ''}">${esc(x)} <small>${list.filter((d) => subjOf(d) === x).length}</small></button>`).join('') : '';
-  const shown = subs.length > 1 ? list.filter((d) => subjOf(d) === tab) : list;
-  $('pv-grid').innerHTML = shown.map((d) => `<button type="button" class="pv-card" data-id="${esc(d.id)}">${safeImg(d.thumb)}
-    <b>${esc(d.title)}</b><small>${d.n}장${d.set_title ? ` · ${esc(d.set_title)}` : ''}</small></button>`).join('')
-    || '<p class="pv-empty">아직 올린 수업 자료가 없어요. 선생님 화면 → 문제지 → 수업 자료에서 PDF를 올려 주세요.</p>';
+  const subs = ['전체', ...SUBJECTS, ...(list.some((d) => !d.subject || !SUBJECTS.includes(d.subject)) ? ['기타'] : [])];
+  const inTab = (d, t) => t === '전체' || (t === '기타' ? !SUBJECTS.includes(d.subject) : d.subject === t);
+  if (!subs.includes(tab)) tab = '전체';
+  $('pv-tabs').innerHTML = subs.map((x) => {
+    const n = list.filter((d) => inTab(d, x)).length;
+    return `<button type="button" data-tab="${esc(x)}" class="${x === tab ? 'on' : ''}${n ? '' : ' empty'}">${esc(x)} <small>${n}</small></button>`;
+  }).join('');
+  const shown = list.filter((d) => inTab(d, tab)).sort(byTitle);
+  // 최근에 띄운 자료: 이 필터 안에서 마지막으로 띄운 것 ±2 (같은 과목 안 가나다 순)
+  const last = shown.filter((d) => d.last_shown_at).sort((a, b) => b.last_shown_at.localeCompare(a.last_shown_at))[0];
+  let near = [];
+  if (last) {
+    const same = shown.filter((d) => subjOf(d) === subjOf(last));
+    const i = same.indexOf(last);
+    const from = Math.max(0, Math.min(i - 2, same.length - 5));
+    near = same.slice(from, from + 5);
+  }
+  $('pv-recent').innerHTML = near.length ? `<h2>최근에 띄운 자료</h2><div class="pv-grid pv-near">${near.map((d) => cardHtml(d, d === last)).join('')}</div>
+    <h2>${esc(tab)} <small>가나다 순</small></h2>` : '';
+  $('pv-grid').innerHTML = shown.map((d) => cardHtml(d, false)).join('')
+    || `<p class="pv-empty">${list.length ? `'${esc(tab)}' 과목 수업 자료가 아직 없어요.` : '아직 올린 수업 자료가 없어요. 선생님 화면 → 문제지 → 수업 자료에서 PDF를 올려 주세요.'}</p>`;
   show('pv-pick');
 }
 $('pv-tabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tab]'); if (!b) return;
-  tab = b.dataset.tab; try { localStorage.setItem(TKEY, tab); } catch { /* 무시 */ }
-  showPick();
+  tab = b.dataset.tab; showPick();
 });
+$('pv-recent').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) pick(b.dataset.id); });
 $('pv-grid').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) pick(b.dataset.id); });
 $('pv-pick-out').addEventListener('click', () => { if (confirm('발표 화면을 나갈까요? 다시 열려면 코드를 넣어야 해요.')) toCode(); });
 async function pick(id) {

@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=35';
+import { api, isDemo, demoByUrl } from './api.js?v=36';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
@@ -71,8 +71,9 @@ $('tabs').addEventListener('click', (e) => { const b = e.target.closest('button[
 
 async function loadAll() {
   $('global-error').textContent = '';
-  const [problems, sets, , tix] = await Promise.all([api.listProblems(), api.listSets(), loadSummary(),
-    api.dashTimeIndex().catch(() => null)]);   // 시간 지수는 실패해도 대시보드는 보임
+  const [problems, sets, , tix, speed] = await Promise.all([api.listProblems(), api.listSets(), loadSummary(),
+    api.dashTimeIndex().catch(() => null), api.speedBoard().catch(() => null)]);   // 시간 지수 · 속도 순위는 실패해도 대시보드는 보임
+  state.speed = speed;
   // 쌍둥이 문제(오답노트 '비슷한 문제', twin_of)는 문제 은행 · 문제지 고르기에서 빼고 원래 문제 → 쌍둥이로 둠
   state.twins = new Map(problems.filter((p) => p.twin_of).map((p) => [p.twin_of, p]));
   Object.assign(state, { problems: problems.filter((p) => !p.twin_of), sets, tix });
@@ -432,7 +433,7 @@ function stuHtml(a, th) {
   if (stuSort === 'low') list = [...list].sort((x, y) => pct(x.ok, x.n) - pct(y.ok, y.n));
   if (stuSort === 'weak') list = [...list].sort((x, y) => y.weak - x.weak || pct(x.ok, x.n) - pct(y.ok, y.n));
   const order = new Map(a.catList.map((c, i) => [c.name, i]));
-  return `${one ? '' : `<div class="view-hint stu-head"><input id="stu-q" type="search" class="stu-q" placeholder="이름 · 학번 찾기" value="${esc(stuQuery)}" autocomplete="off">
+  return `${one ? '' : speedBoardHtml()}${one ? '' : `<div class="view-hint stu-head"><input id="stu-q" type="search" class="stu-q" placeholder="이름 · 학번 찾기" value="${esc(stuQuery)}" autocomplete="off">
       <select id="stu-sort" class="mini-select"><option value="no"${stuSort === 'no' ? ' selected' : ''}>학번순</option><option value="low"${stuSort === 'low' ? ' selected' : ''}>정답률 낮은순</option><option value="weak"${stuSort === 'weak' ? ' selected' : ''}>미도달 많은순</option></select></div>`}
   <div class="acc-list">${list.map((st) => {
     const v = pct(st.ok, st.n);
@@ -452,6 +453,19 @@ function stuHtml(a, th) {
   }).join('')}</div>`;
 }
 
+// 이번 주 속도 1·2·3등 (반마다) + 학년 1위 (039, 학생에게는 본인 것만 보임). 반 상자를 따름
+function speedBoardHtml() {
+  const rows = state.speed?.rows || [], cls = $('f-class').value;
+  const list = rows.filter(([no]) => cls === 'all' || classOf(no) === cls);
+  const w = state.speed?.week ? new Date(+new Date(state.speed.week) + 9 * 3600e3) : null;   // 한국 날짜로 읽기
+  const by = new Map();
+  for (const r of list) { const c = classOf(r[0]); if (!by.has(c)) by.set(c, []); by.get(c).push(r); }
+  const medal = (k) => `<span class="sb-m m${k}">${k}</span>`;
+  return `<details class="speed-board"><summary><b>이번 주 속도 1·2·3등</b> <span class="muted small">${w ? `${w.getUTCMonth() + 1}/${w.getUTCDate()}(월)부터 · ` : ''}지난주 5문제 이상 맞힌 학생 중 · 학생은 본인 것만 봐요</span></summary>
+    ${by.size ? [...by].map(([c, rs]) => `<div class="sb-row"><span class="sb-cls">${esc(c)}</span>${rs.filter((r) => r[2] <= 3).map((r) => `<button type="button" class="sb-who" data-goto-stu="${esc(r[0])}">${medal(r[2])}${esc(r[1] || r[0])}${r[3] ? '<span class="sb-top">학년 1위</span>' : ''}</button>`).join('')}</div>`).join('')
+      : '<p class="muted small" style="margin:6px 0 0">아직 순위에 든 학생이 없어요. (지난주 맞힌 문제 5개 이상 · 맞힌 문제 10개 이상이어야 해요)</p>'}
+</details>`;
+}
 const stuMatch = (t) => !stuQuery || t.replace(/\s/g, '').includes(stuQuery.replace(/\s/g, ''));
 // 학생 펼치면: 정답률은 기준 이상인데 목표 등급보다 느린 유형 = 연습 필요
 function practiceHtml(st, th) {

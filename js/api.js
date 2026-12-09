@@ -75,6 +75,10 @@ const supabaseApi = {
   async submitPractice(no, name, pin, problemId, given, seconds) {
     return unwrap(ok(await (await client()).rpc('submit_practice', { p_student_no: no, p_student_name: name, p_pin: pin, p_problem_id: problemId, p_given: given, p_seconds: seconds })));
   },
+  // 이번 주 속도 순위 (039): 내가 반 1~3등인지 · 학년 1위인지만
+  async getSpeedRank(no, name, pin) {
+    return unwrap(ok(await (await client()).rpc('get_speed_rank', { p_student_no: no, p_student_name: name, p_pin: pin })));
+  },
   // 풀이 시간 비교: 문항마다 내가 처음 푼 시간 · 맞힌 학생 중 상위 4% · 평균 (처음 푼 기록 기준)
   // 처음 화면 등산로: 걸음 계산용 기록 [[시각, 푼 수, 맞힌 수, 제출 보너스], …] (036)
   async getMySteps(no, name, pin) {
@@ -214,6 +218,8 @@ const supabaseApi = {
   async dashSummary(latest = false) { return ok(await (await client()).rpc('dash_summary', { p_latest: latest })); },
   // 풀이 시간 지수 (학생 · 유형 · 난이도 · 학습지 여부마다, 등급 8개). rows: [학번, 유형, 난이도, 학습지?, 문항 수, 지수 합 ×8, 달성 수 ×8]
   async dashTimeIndex() { return ok(await (await client()).rpc('dash_time_index')); },
+  // 이번 주 속도 1·2·3등 (반) + 학년 1위: { week, rows: [[학번, 이름, 반 등수, 학년 1위?, 빠르기]] }
+  async speedBoard() { return ok(await (await client()).rpc('speed_board')); },
   // 풀이 기록 하나하나: 한 학습지({set_id}) 또는 한 학생({student_no})만 (1000행씩 나눠 받기)
   // 오답노트 쌍둥이 문제 푼 기록 (교사): {student_no} 또는 {problem_ids: [...]}
   async listTwinTries(filter = {}) {
@@ -349,6 +355,36 @@ function demoTimePool(db) {
   const prob = new Map(db.problems.map((p) => [p.id, p]));
   const blended = (pid) => { const p = prob.get(pid), x = stats.get(pid); return blendTargets(timeEst(p?.difficulty || 2, p?.time_factor), x?.targets, x?.n_all || 0); };
   return { first, fast, fastOk, pool, stats, blended };
+}
+// 데모: 이번 주 속도 순위 (SQL speed_board_at · speed_ranks 와 같음)
+function demoWeekStart() {
+  const k = new Date(Date.now() + 9 * 3600e3), dow = (k.getUTCDay() + 6) % 7;   // 월요일 = 0
+  return new Date(Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate() - dow) - 9 * 3600e3).toISOString();
+}
+function demoSpeedRanks(db) {
+  const until = demoWeekStart(), weekAgo = new Date(new Date(until) - 7 * 864e5).toISOString();
+  const atts = new Map(db.attempts.map((a) => [a.id, a])), prob = new Map(db.problems.map((p) => [p.id, p]));
+  const fast = demoFastAttempts(db), fastOk = demoFastOk(db);
+  const rs = [...db.responses.filter((r) => !r.carried && atts.has(r.attempt_id)).map((r) => ({ ...r, no: atts.get(r.attempt_id).student_no, at: atts.get(r.attempt_id).created_at })),
+    ...(db.practiceTries || []).map((t) => ({ ...t, attempt_id: null, no: t.student_no, at: t.created_at }))].filter((r) => r.at < until).sort((x, y) => x.at.localeCompare(y.at));
+  const first = new Map();
+  for (const r of rs) { const k = r.no + '/' + r.problem_id; if (!first.has(k)) first.set(k, r); }
+  const by = new Map();
+  for (const r of first.values()) {
+    const p = prob.get(r.problem_id);
+    if (!p || !r.is_correct || r.seconds == null || !/^\d{5}$/.test(r.no) || (r.seconds <= 5 && !fastOk(r.attempt_id, r.problem_id)) || fast.has(r.attempt_id)) continue;
+    const t1 = blendTargets(timeEst(p.difficulty || 2, p.time_factor))[0];
+    (by.get(r.no) || by.set(r.no, []).get(r.no)).push({ at: r.at, ratio: Math.min(r.seconds / Math.max(t1, 1), 3) });
+  }
+  const list = [];
+  for (const [no, xs] of by) {
+    xs.sort((a, b) => b.at.localeCompare(a.at));
+    const recent = xs.slice(0, 20), nWeek = xs.filter((x) => x.at >= weekAgo).length;
+    if (nWeek >= 5 && recent.length >= 10) list.push({ no, cls: no.slice(0, 3), grade: no[0], idx: recent.reduce((a, x) => a + x.ratio, 0) / recent.length });
+  }
+  const rank = (x, key) => 1 + list.filter((y) => y[key] === x[key] && y.idx < x.idx).length;
+  for (const x of list) { x.cls_rank = rank(x, 'cls'); x.grade_rank = rank(x, 'grade'); }
+  return { week: until, list };
 }
 // 데모: response_view 와 같은 모양의 풀이 기록
 function demoRows(db) {
@@ -593,6 +629,16 @@ const demoApi = {
         est: false, top_sec: t[0], targets: t });
     }
     return delay(out.sort((x, y) => y.at.localeCompare(x.at) || (x.position ?? 0) - (y.position ?? 0)));
+  },
+  async getSpeedRank(no, name, pin) {
+    if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('아직 등록되지 않은 학생입니다.');
+    const { week, list } = demoSpeedRanks(load()), me = list.find((x) => x.no === String(no).trim());
+    return delay({ week, cls_rank: me && me.cls_rank <= 3 ? me.cls_rank : null, grade_top: !!me && me.grade_rank === 1 });
+  },
+  async speedBoard() {
+    const db = load(), { week, list } = demoSpeedRanks(db);
+    return delay({ week, rows: list.filter((x) => x.cls_rank <= 3 || x.grade_rank === 1).sort((a, b) => a.cls.localeCompare(b.cls) || a.cls_rank - b.cls_rank)
+      .map((x) => [x.no, db.students?.[x.no]?.name || '', x.cls_rank, x.grade_rank === 1, Math.round(x.idx * 1e4) / 1e4]) });
   },
   async dashTimeIndex() {
     const db = load();

@@ -1798,3 +1798,57 @@ body.viewer #deck-list .deck-main { cursor: default; }
 .climb-svg .cl-me-ic circle { fill: none; }
 .climb-svg .cl-me-ic circle[fill] { fill: #f1e9dc; }
 .sp-st.locked i { background: #fbf8f3; border: 1.5px dashed #e2d3bd; color: #c9b8a2; font-style: normal; font-weight: 700; font-size: .85rem; width: 27px; height: 27px; }
+/* 이번 주 속도 1·2·3등 (교사 학생별) */
+.speed-board { background: var(--surface); border-radius: 14px; box-shadow: var(--shadow); padding: 10px 14px; margin: 0 0 12px; }
+.speed-board summary { cursor: pointer; }
+.sb-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 0 0; }
+.sb-cls { font-size: .78rem; color: var(--text-2); min-width: 64px; }
+.sb-who { display: inline-flex; align-items: center; gap: 5px; width: auto; min-height: 0; margin: 0; padding: 4px 10px 4px 4px; border-radius: 999px; border: 1px solid #eadfcd; background: #fffdf9; font-size: .85rem; color: var(--text); }
+.sb-m { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: .7rem; font-weight: 800; color: #3a2f25; }
+.sb-m.m1 { background: linear-gradient(135deg, #e9c770, #c99a45); }
+.sb-m.m2 { background: linear-gradient(135deg, #e4e6ea, #b4b9c2); }
+.sb-m.m3 { background: linear-gradient(135deg, #e6b48a, #b87b4e); }
+.sb-top { font-size: .68rem; font-weight: 700; color: #7a4f16; background: #f3e2bd; border-radius: 999px; padding: 1px 6px; }
+/* 속도 최상위 숨은 효과 (3·2·1등급 · 이번 주 반 1~3등 · 학년 1위) */
+.sp-badge { position: relative; overflow: hidden; }
+.sp-badge.b3 { box-shadow: 0 0 0 2px #d9b46a; }
+.sp-badge.b2 { background: linear-gradient(100deg, #3a2f25, #6b4a26); box-shadow: 0 0 0 2px #e2b864; }
+.sp-badge.b1 { background: linear-gradient(100deg, #c99a45, #f0d58e 55%, #c99a45); color: #3a2f25; box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px #d9a743, 0 2px 10px rgba(201, 154, 69, .45); }
+.sp-badge.b1 i { background: #3a2f25; color: #f3d48a; }
+.sp-badge .shine { position: absolute; top: 0; bottom: 0; left: -40px; width: 26px; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .55), transparent); transform: skewX(-20deg); animation: fx-shine 4.5s ease-in-out infinite; pointer-events: none; }
+@keyframes fx-shine { 0%, 70% { left: -40px; } 100% { left: 110%; } }
+.fx-pill { display: inline-flex; align-items: center; gap: 4px; font-size: .74rem; font-weight: 700; border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+.fx-pill svg { width: 12px; height: 12px; }
+.fx-pill.p3 { background: #f6ecd9; color: #8a5a2b; }
+.fx-pill.p2 { background: #f3e2bd; color: #7a4f16; }
+.fx-pill.p1 { background: #3a2f25; color: #f3d48a; }
+.fx-pill.rk { background: #fff; border: 1.5px solid #d6c7b0; color: #3a2f25; }
+.fx-pill.rk.r1 { border-color: #d9a743; background: #fbf3df; }
+.fx-pill.rk.r2 { border-color: #b4b9c2; background: #f4f5f7; }
+.fx-pill.rk.r3 { border-color: #c48a5c; background: #f8ece2; }
+.fx-pill.rk.top { border: 0; background: linear-gradient(100deg, #c99a45, #f0d58e 55%, #c99a45); color: #3a2f25; }
+.climb-card.fx-1, .climb-card.fx-2 { position: relative; }
+.climb-card.fx-1::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; border-radius: 18px 18px 0 0; background: linear-gradient(90deg, #c99a45, #f0d58e, #c99a45); }
+.climb-card.fx-1 .cl-done, .climb-card.fx-2 .cl-done { stroke: url(#cl-gold); }
+.climb-card.fx-1 .cl-me-an > circle:not(.cl-halo) { fill: #b07d2e; }
+.climb-svg .cl-me > .cl-halo { fill: #f3d48a; opacity: .45; stroke: none !important; animation: fx-halo 2.6s ease-in-out infinite; }
+@keyframes fx-halo { 50% { opacity: .2; } }
+.climb-svg .ring-1 > circle:not(.cl-halo), .climb-svg .ring-top > circle:not(.cl-halo) { stroke: #e2b864; stroke-width: 3; }
+.climb-svg .ring-2 > circle:not(.cl-halo) { stroke: #b4b9c2; stroke-width: 3; }
+.climb-svg .ring-3 > circle:not(.cl-halo) { stroke: #c48a5c; stroke-width: 3; }
+.climb-svg .ring-top > circle:not(.cl-halo) { stroke-width: 3.5; }
+.dlg-cele { border: 0; padding: 0; border-radius: 22px; background: #3a2f25; color: #f1e9dc; width: min(340px, 90vw); }
+.dlg-cele::backdrop { background: rgba(30, 24, 18, .55); }
+.dlg-cele form { padding: 26px 18px 20px; text-align: center; }
+.cele { position: relative; }
+.cele b { display: block; font-size: 1.2rem; margin: 4px 0; }
+.cele p { margin: 0; color: #cbbba5; font-size: .85rem; line-height: 1.5; }
+.cele-big { width: 80px; height: 80px; border-radius: 50%; margin: 0 auto 12px; display: grid; place-items: center; background: linear-gradient(135deg, #c99a45, #f0d58e); color: #3a2f25; box-shadow: 0 0 0 6px rgba(240, 213, 142, .18), 0 0 0 14px rgba(240, 213, 142, .08); animation: fx-pop .6s cubic-bezier(.2, 1.4, .4, 1) both; }
+.cele-big svg { width: 48px; height: 48px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.cele-s { position: absolute; color: #f0d58e; animation: fx-twinkle 1.8s ease-in-out infinite; }
+.cele-s:nth-child(2n) { animation-delay: .6s; }
+.cele-s svg { width: 100%; height: 100%; }
+@keyframes fx-pop { from { transform: scale(.4); opacity: 0; } }
+@keyframes fx-twinkle { 50% { opacity: .3; transform: scale(.7); } }
+.dlg-cele .cele-ok { margin-top: 16px; width: auto; padding: 9px 26px; border: 0; border-radius: 999px; background: #f0d58e; color: #3a2f25; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .sp-badge .shine, .climb-svg .cl-halo, .cele-big, .cele-s { animation: none; } }

@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=35';
+import { api, isDemo, demoByUrl } from './api.js?v=36';
 import { problemHtml, bodyHtml, mathText, fracText } from './paper.js?v=9';
 import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
@@ -162,7 +162,8 @@ async function loadAll() {
   const notes = await submitLeftovers(sets);
   const [done, tasks, times, steps, prac] = await Promise.all([doneSets(), api.listOpenTasks(student.no, student.name, student.pin).catch(() => []),
     api.getTimeStats(student.no, student.name, student.pin).catch(() => null), api.getMySteps(student.no, student.name, student.pin).catch(() => null),
-    api.getPracticeList(student.no, student.name, student.pin).catch(() => null), loadNote()]);
+    api.getPracticeList(student.no, student.name, student.pin).catch(() => null), loadNote(),
+    api.getSpeedRank(student.no, student.name, student.pin).then((r) => { lastRank = r; }).catch(() => { lastRank = null; })]);
   setCache = { sets, done, tasks };
   lastTime = times; lastSteps = steps; if (prac) lastPrac = prac;
   $('class-note').innerHTML = notes.map((n) => `<p>${esc(n)}</p>`).join('');
@@ -1142,15 +1143,22 @@ function speedRow(sp) {
     down ? '다시 올라가 봐요' : sp.cur > 1 ? (sp.cur - 1 >= seen ? `다음은 ${nm(sp.cur - 1)}` : `${sp.cur - 1}등급엔 어떤 동물이 있을까요?`) : '가장 빠른 동물까지 올라왔어요!',
     sp.best != null && sp.best < sp.cur && sp.best !== sp.prev ? `학기 최고 ${nm(sp.best)}` : '',
   ].filter(Boolean).join(' · ');
-  return `<div class="sp-top"><span class="cl-lab">풀이 속도</span><span class="sp-badge"><i>${animalIc(sp.cur)}</i>${nm(sp.cur)} · ${sp.cur}등급</span>${up ? TREND_UP : ''}</div>
+  // 숨은 효과 (사용자 요청: 최상위 학생 만족감, 도착하기 전엔 어디에도 설명 없음): 3·2·1등급 금색 단계 + 이번 주 반 1~3등 · 학년 1위
+  const tier = sp.cur <= 3 ? ` b${sp.cur}` : '';
+  const pill = sp.cur <= 3 ? `<span class="fx-pill p${sp.cur}">${ICON_SPARK}${['', '하늘 끝까지!', '최상위 속도', '상위 속도'][sp.cur]}</span>` : '';
+  const rk = lastRank || {};
+  const rank = rk.grade_top ? `<span class="fx-pill rk top">${ICON_SPARK}이번 주 학년 속도 1위</span>`
+    : rk.cls_rank ? `<span class="fx-pill rk r${rk.cls_rank}">이번 주 우리 반 속도 ${rk.cls_rank}등</span>` : '';
+  return `<div class="sp-top"><span class="cl-lab">풀이 속도</span><span class="sp-badge${tier}"><i>${animalIc(sp.cur)}</i>${nm(sp.cur)} · ${sp.cur}등급${sp.cur <= 2 ? '<span class="shine"></span>' : ''}</span>${up ? TREND_UP : ''}${pill}${rank}</div>
     <div class="sp-lad">${lad}</div><div class="sp-line muted">${line}</div>`;
 }
-function climbSvg(f, g = null) {   // g: 속도 등급이 있으면 내 점 대신 그 동물이 오름 (사용자 아이디어)
+function climbSvg(f, g = null, ring = '') {   // g: 속도 등급이 있으면 내 점 대신 그 동물이 오름 (사용자 아이디어)
   const X = (x) => 14 + (x - 12) * 7.3, Y = (y) => 8 + (y - 14) * 2.75;
   const d = 'M' + LOGO_PTS.map(([x, y]) => `${X(x).toFixed(1)} ${Y(y).toFixed(1)}`).join(' L');
   return `<svg class="climb-svg" viewBox="0 0 320 128" aria-hidden="true">
+    <defs><linearGradient id="cl-gold" x1="0" x2="1"><stop offset="0" stop-color="#b9895a"/><stop offset="1" stop-color="#e2b864"/></linearGradient></defs>
     <path class="cl-trail" d="${d}"/><path class="cl-done" d="${d}" data-f="${f}"/><g class="cl-stops"></g>
-    <circle class="cl-top" cx="${X(52)}" cy="${Y(14)}" r="6"/>${g ? `<g class="cl-me cl-me-an"><circle r="13"/><g class="cl-me-ic" transform="translate(-9.6 -9.6) scale(.8)">${animalOf(g)[1]}</g></g>`
+    <circle class="cl-top" cx="${X(52)}" cy="${Y(14)}" r="6"/>${g ? `<g class="cl-me cl-me-an${ring}">${g === 1 ? '<circle r="20" class="cl-halo"/>' : ''}<circle r="13"/><g class="cl-me-ic" transform="translate(-9.6 -9.6) scale(.8)">${animalOf(g)[1]}</g></g>`
       : '<g class="cl-me"><circle r="9.5"/><circle r="3.6" class="cl-me-in"/></g>'}</svg>`;
 }
 function placeClimb(box, total) {
@@ -1164,6 +1172,36 @@ function placeClimb(box, total) {
   const me = done.getPointAtLength(len * f);
   svg.querySelector('.cl-me').setAttribute('transform', `translate(${me.x.toFixed(1)} ${me.y.toFixed(1)})`);
 }
+let lastRank = null;
+// 등산로 위 내 동물 테두리: 학년 1위 · 반 1~3등(금 · 은 · 동), 아니면 1등급이면 금색
+const ringOf = (sp) => (lastRank?.grade_top ? ' ring-top' : lastRank?.cls_rank ? ` ring-${lastRank.cls_rank}` : sp.cur === 1 ? ' ring-1' : '');
+// 처음 도착한 순간 한 번만 축하 (3 · 2 · 1등급은 학기마다, 순위는 주마다)
+function speedCelebrate(sp, semKey) {
+  const k = (x) => `math-quiz-cele:${student.no}:${x}`, todo = [];
+  if (sp.cur != null && sp.cur <= 3 && !localStorage.getItem(k(`${semKey}:g${sp.cur}`))) {
+    todo.push([k(`${semKey}:g${sp.cur}`), sp.cur, `${sp.cur}등급, ${animalOf(sp.cur)[0]}${sp.cur === 1 ? '를' : '을'} 만났어요!`,
+      sp.cur === 1 ? '가장 높은 하늘까지 올라왔어요.<br>이번 학기 기록으로 남아요.' : '최상위 속도까지 올라왔어요.<br>이번 학기 기록으로 남아요.']);
+  }
+  const wk = lastRank?.week?.slice(0, 10);
+  if (wk && (lastRank.grade_top || lastRank.cls_rank)) {
+    const t = lastRank.grade_top ? 'top' : 'r' + lastRank.cls_rank;
+    if (!localStorage.getItem(k(`${wk}:${t}`))) todo.push([k(`${wk}:${t}`), sp.cur, lastRank.grade_top ? '이번 주 학년 속도 1위!' : `이번 주 우리 반 속도 ${lastRank.cls_rank}등!`,
+      '지난주에 꾸준히, 빠르게 풀었어요.<br>이번 주 동안 표시가 붙어 있어요.']);
+  }
+  if (!todo.length) return;
+  celeQueue.push(...todo.filter(([key]) => !celeQueue.some((q) => q[0] === key)));
+  if (!$('dlg-cele').open) celeNext();
+}
+const celeQueue = [];   // 등급 축하와 순위 축하가 같이 오면 차례로
+function celeNext() {
+  const x = celeQueue.shift(); if (!x) return;
+  const [key, g, title, sub] = x;
+  localStorage.setItem(key, '1');
+  $('cele-body').innerHTML = `${[[8, 6, 16], [86, 12, 12], [12, 62, 10], [84, 58, 18], [48, 3, 10]].map(([x, y, w]) => `<span class="cele-s" style="left:${x}%;top:${y}%;width:${w}px;height:${w}px">${ICON_SPARK}</span>`).join('')}
+    <div class="cele-big">${g ? animalIc(g) : ICON_SPARK}</div><b>${title}</b><p>${sub}</p>`;
+  $('dlg-cele').showModal();
+}
+$('dlg-cele').addEventListener('close', () => setTimeout(celeNext, 250));
 function renderClimb() {
   const box = $('climb');
   if (!homeLoaded || !lastSteps) { box.classList.add('hidden'); return; }
@@ -1182,7 +1220,7 @@ function renderClimb() {
     <button type="button" class="climb-main" aria-expanded="${climbOpen}">
       <div class="climb-head"><b>한 걸음 등산로</b><span class="muted small">${m.sem.name}${mi ? ` · ${mi + 1}번째 산` : ''}${m.peaks ? ` · 지난 학기 오른 산 ${m.peaks}개` : ''}</span><span class="climb-total"><b>${m.total.toLocaleString()}</b> 걸음</span></div>
       ${arrived ? `<div class="climb-arrive">${ICON_SPARK}${arrived}</div>` : ''}
-      ${climbSvg(null, sp.cur)}
+      ${climbSvg(null, sp.cur, ringOf(sp))}
       <div class="climb-sub">${top ? '정상에 올랐어요! 걸음은 계속 쌓여요' : `${mName}${reached ? `${reached}번째 쉼터 지남 · ` : ''}${next === CLIMB_TOP ? '정상' : `${CLIMB_STOPS.indexOf(next) + 1}번째 쉼터`}까지 <b>${next - here}걸음</b>`}
         <span class="muted"> · 이번 주 +${m.week}</span></div>
     </button>
@@ -1192,7 +1230,9 @@ function renderClimb() {
       ${m.weekDays.length ? `<ul class="climb-days">${m.weekDays.map(dayLine).join('')}</ul>` : '<p class="muted small">이번 주에는 아직 걸음이 없어요. 문제지를 풀면 올라가요.</p>'}
     </div>`;
   box.classList.remove('hidden');
+  box.classList.toggle('fx-1', sp.cur === 1); box.classList.toggle('fx-2', sp.cur === 2);
   placeClimb(box, here);
+  speedCelebrate(sp, m.sem.key);
 }
 $('climb').addEventListener('click', (ev) => {
   if (!ev.target.closest('.climb-main')) return;

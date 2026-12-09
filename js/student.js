@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=32';
+import { api, isDemo, demoByUrl } from './api.js?v=33';
 import { problemHtml, bodyHtml, mathText, fracText } from './paper.js?v=9';
 import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
@@ -92,7 +92,7 @@ function logout() {
   localStorage.removeItem(PIN_KEEP_KEY);
   student = null;
   // 다른 학생이 들어올 수 있으니 앞 학생 자료를 비움
-  homeLoaded = false; lastRec = null; lastTime = null; lastNote = null; setCache = { sets: [], done: new Map(), tasks: [] };
+  homeLoaded = false; lastRec = null; lastTime = null; lastSteps = null; lastNote = null; setCache = { sets: [], done: new Map(), tasks: [] };
   setWho();
   $('in-pin').value = ''; $('in-pin2').value = '';
   resetNewBox();
@@ -160,10 +160,10 @@ $('font-tip-close').addEventListener('click', () => {
 async function loadAll() {
   const sets = await api.listOpenSets();
   const notes = await submitLeftovers(sets);
-  const [done, tasks, times] = await Promise.all([doneSets(), api.listOpenTasks(student.no, student.name, student.pin).catch(() => []),
-    api.getTimeStats(student.no, student.name, student.pin).catch(() => null), loadNote()]);
+  const [done, tasks, times, steps] = await Promise.all([doneSets(), api.listOpenTasks(student.no, student.name, student.pin).catch(() => []),
+    api.getTimeStats(student.no, student.name, student.pin).catch(() => null), api.getMySteps(student.no, student.name, student.pin).catch(() => null), loadNote()]);
   setCache = { sets, done, tasks };
-  lastTime = times;
+  lastTime = times; lastSteps = steps;
   $('class-note').innerHTML = notes.map((n) => `<p>${esc(n)}</p>`).join('');
   $('class-note').classList.toggle('hidden', !notes.length);
 }
@@ -994,6 +994,7 @@ function speedUps() {
 }
 const fewNames = (xs, n = 2) => xs.slice(0, n).map((x) => esc(x.c)).join(' · ') + (xs.length > n ? ` 외 ${xs.length - n}개` : '');
 function renderHome() {
+  renderClimb();
   renderLive();
   renderTaskCards();
   const live = setCache.sets.filter((s) => s.live_on), open = setCache.sets.filter((s) => !s.live_on);
@@ -1044,6 +1045,118 @@ function renderHome() {
   $('hm-rec-sub').innerHTML = !items.length ? '아직 푼 문제지가 없어요'
     : `전체 정답률 ${em(pct(base.filter((i) => i.is_correct).length, base.length) + '%')}${weak ? ` · 더 공부할 유형 ${weak}개` : ''}`;
 }
+// ---------------- 한 걸음 등산로 (처음 화면, 2026-12 사용자와 의논) ----------------
+// 누적 걸음 = 문제 풀기 +1 · 맞히기 +1 · 문제지 제출 +5 (찍은 답 · 빨리 넘긴 응시는 0, 서버 036 get_my_steps), 하루 100까지, 줄지 않음.
+// 학기마다 산 하나(1학기 3/1~, 2학기 8/15~), 쉼터 6개 + 정상. 등산로 모양은 앱 로고 W 곡선.
+// 아래 줄 풀이 속도 등급 = 최근 맞힌 20문제(처음 푼 것, 찍은 답 빼고)에서 문제마다 '몇 등급 기준 시간 안인지'의 가운데 값, 10문제부터.
+let lastSteps = null, climbOpen = false;
+const STEP_DAY_MAX = 100, STEP_SUBMIT = 5;
+const CLIMB_STOPS = [50, 120, 220, 350, 500, 650], CLIMB_TOP = 800;
+const SPEED_N = 20, SPEED_MIN = 10;
+const LOGO_PTS = [[12, 41.1], [13.4, 45.8], [14.9, 48.5], [16.3, 49.8], [17.7, 49.8], [19.1, 48.9], [20.6, 47.5], [22, 45.6], [23.4, 43.6], [24.9, 41.5], [26.3, 39.6], [27.7, 38], [29.1, 36.8], [30.6, 35.9], [32, 35.4], [33.4, 35.4], [34.9, 35.8], [36.3, 36.5], [37.7, 37.3], [39.1, 38.3], [40.6, 39.2], [42, 39.8], [43.4, 39.9], [44.9, 39.3], [46.3, 37.7], [47.7, 34.7], [49.1, 30], [50.6, 23.2], [52, 14]];
+const kstDate = (t) => new Date(new Date(t).getTime() + 9 * 3600e3);   // 한국 날짜 (getUTC… 로 읽기)
+function semesterOf(t) {
+  const d = kstDate(t), y = d.getUTCFullYear(), m = d.getUTCMonth() + 1, day = d.getUTCDate();
+  if (m >= 3 && (m < 8 || (m === 8 && day < 15))) return { key: `${y}-1`, name: `${y}년 1학기` };
+  const sy = m >= 8 ? y : y - 1;
+  return { key: `${sy}-2`, name: `${sy}년 2학기` };
+}
+function stepModel(rows) {
+  const days = new Map();   // 한국 날짜 → { solved, correct, submit }
+  for (const [at, solved, correct, submit] of rows || []) {
+    const k = kstDay(at), x = days.get(k) || { at, solved: 0, correct: 0, submit: 0 };
+    x.solved += solved; x.correct += correct; if (submit) x.submit++;
+    days.set(k, x);
+  }
+  for (const x of days.values()) x.steps = Math.min(STEP_DAY_MAX, x.solved + x.correct + STEP_SUBMIT * x.submit);
+  const sem = semesterOf(Date.now()), today = kstDay(Date.now());
+  let total = 0, week = 0; const past = new Map();
+  for (const [k, x] of days) {
+    const s = semesterOf(x.at);
+    if (s.key === sem.key) { total += x.steps; if (k > today - 7) week += x.steps; }
+    else past.set(s.key, (past.get(s.key) || 0) + x.steps);
+  }
+  const weekDays = [...days].filter(([k, x]) => k > today - 7 && x.steps).sort((a, b) => b[0] - a[0]).map(([, x]) => x);
+  return { sem, total, week, weekDays, peaks: [...past.values()].filter((v) => v >= CLIMB_TOP).length };
+}
+// 맞힌 문제 하나의 속도 등급: 그 문제의 1~8등급 기준 시간 중 처음으로 안에 드는 등급 (없으면 9)
+function rowSpeedGrade(r) {
+  for (let g = 1; g <= 8; g++) { const t = r.targets[g - 1]; if (t == null || r.my_sec <= t) return g; }
+  return 9;
+}
+function speedGradeAt(rows, until) {
+  const xs = rows.filter((r) => r.at <= until).slice(0, SPEED_N);
+  if (xs.length < SPEED_MIN) return null;
+  const gs = xs.map(rowSpeedGrade).sort((a, b) => a - b), h = gs.length >> 1;
+  return gs.length % 2 ? gs[h] : Math.round((gs[h - 1] + gs[h]) / 2);
+}
+function speedModel(times) {
+  const rows = (times || []).filter((r) => r.my_ok && !r.guess && !r.fast && Array.isArray(r.targets) && r.my_sec != null)
+    .sort((a, b) => b.at.localeCompare(a.at));
+  const now = new Date().toISOString(), weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
+  const cur = speedGradeAt(rows, now), prev = speedGradeAt(rows, weekAgo);
+  const semStart = semesterOf(Date.now()).key;
+  let best = null;
+  for (const at of new Set(rows.map((r) => r.at))) {
+    if (semesterOf(at).key !== semStart) continue;
+    const g = speedGradeAt(rows, at); if (g != null && (best == null || g < best)) best = g;
+  }
+  return { cur, prev, best, n: rows.length };
+}
+// 등산로 그림: 로고 W 곡선을 넓게 펴서, 지나온 길은 진하게
+function climbSvg(f) {
+  const X = (x) => 14 + (x - 12) * 7.3, Y = (y) => 8 + (y - 14) * 2.75;
+  const d = 'M' + LOGO_PTS.map(([x, y]) => `${X(x).toFixed(1)} ${Y(y).toFixed(1)}`).join(' L');
+  return `<svg class="climb-svg" viewBox="0 0 320 128" aria-hidden="true">
+    <path class="cl-trail" d="${d}"/><path class="cl-done" d="${d}" data-f="${f}"/><g class="cl-stops"></g>
+    <circle class="cl-top" cx="${X(52)}" cy="${Y(14)}" r="6"/><g class="cl-me"><circle r="9.5"/><circle r="3.6" class="cl-me-in"/></g></svg>`;
+}
+function placeClimb(box, total) {
+  const svg = box.querySelector('.climb-svg'); if (!svg) return;
+  const done = svg.querySelector('.cl-done'), len = done.getTotalLength(), f = Math.min(1, total / CLIMB_TOP);
+  done.style.strokeDasharray = `${len * f} ${len}`;
+  svg.querySelector('.cl-stops').innerHTML = CLIMB_STOPS.map((s, i) => {
+    const pt = done.getPointAtLength(len * s / CLIMB_TOP);
+    return `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="4.2" class="${total >= s ? 'on' : ''}"/><text x="${pt.x.toFixed(1)}" y="${(pt.y + 17).toFixed(1)}">${i + 1}</text>`;
+  }).join('');
+  const me = done.getPointAtLength(len * f);
+  svg.querySelector('.cl-me').setAttribute('transform', `translate(${me.x.toFixed(1)} ${me.y.toFixed(1)})`);
+}
+function renderClimb() {
+  const box = $('climb');
+  if (!homeLoaded || !lastSteps) { box.classList.add('hidden'); return; }
+  const m = stepModel(lastSteps), sp = speedModel(lastTime);
+  const reached = CLIMB_STOPS.filter((s) => m.total >= s).length, top = m.total >= CLIMB_TOP;
+  const next = top ? null : CLIMB_STOPS.find((s) => m.total < s) ?? CLIMB_TOP;
+  // 새 쉼터 도착 알림 (한 번만)
+  const seenKey = `math-quiz-climb-seen:${student.no}:${m.sem.key}`, seen = Number(localStorage.getItem(seenKey) || 0), lvl = reached + (top ? 1 : 0);
+  const arrived = lvl > seen ? (top ? '정상에 도착했어요!' : `${reached}번째 쉼터에 도착했어요!`) : '';
+  if (lvl !== seen) localStorage.setItem(seenKey, String(lvl));
+  const sg = sp.cur == null ? `<span class="muted">맞힌 문제가 ${SPEED_MIN}개 넘으면 속도 등급이 나와요 (지금 ${sp.n}개)</span>`
+    : `<b class="cl-g">${sp.cur}등급</b>${sp.prev != null ? ` <span class="muted">지난주 ${sp.prev}등급</span>${sp.cur < sp.prev ? ` ${TREND_UP}` : ''}` : ''}${sp.best != null && sp.best < sp.cur ? ` <span class="muted">· 학기 최고 ${sp.best}등급</span>` : ''}`;
+  const dayLine = (x) => { const d = kstDate(x.at); return `<li><span>${d.getUTCMonth() + 1}/${d.getUTCDate()}(${'일월화수목금토'[d.getUTCDay()]})</span><span class="muted">문제 ${x.solved}개 풀기 · ${x.correct}개 맞힘${x.submit ? ` · 제출 ${x.submit}번` : ''}</span><b>+${x.steps}</b></li>`; };
+  box.innerHTML = `
+    <button type="button" class="climb-main" aria-expanded="${climbOpen}">
+      <div class="climb-head"><b>한 걸음 등산로</b><span class="muted small">${m.sem.name}${m.peaks ? ` · 오른 산 ${m.peaks}개` : ''}</span><span class="climb-total"><b>${m.total.toLocaleString()}</b> 걸음</span></div>
+      ${arrived ? `<div class="climb-arrive">${ICON_SPARK}${arrived}</div>` : ''}
+      ${climbSvg()}
+      <div class="climb-sub">${top ? '정상에 올랐어요! 걸음은 계속 쌓여요' : `${reached ? `${reached}번째 쉼터 지남 · ` : ''}${next === CLIMB_TOP ? '정상' : `${CLIMB_STOPS.indexOf(next) + 1}번째 쉼터`}까지 <b>${next - m.total}걸음</b>`}
+        <span class="muted"> · 이번 주 +${m.week}</span></div>
+    </button>
+    <div class="climb-speed"><span class="cl-lab">풀이 속도</span>${sg}</div>
+    <div class="climb-more${climbOpen ? '' : ' hidden'}">
+      <p class="muted small">문제 풀기 +1 · 맞히기 +1 · 문제지 제출 +5 (하루 ${STEP_DAY_MAX}걸음까지, 찍은 답은 빼요)<br>속도 등급: 최근 맞힌 ${SPEED_N}문제를 문제마다 등급별 목표 시간과 비교한 가운데 값이에요 (예상 등급)</p>
+      ${m.weekDays.length ? `<ul class="climb-days">${m.weekDays.map(dayLine).join('')}</ul>` : '<p class="muted small">이번 주에는 아직 걸음이 없어요. 문제지를 풀면 올라가요.</p>'}
+    </div>`;
+  box.classList.remove('hidden');
+  placeClimb(box, m.total);
+}
+$('climb').addEventListener('click', (ev) => {
+  if (!ev.target.closest('.climb-main')) return;
+  climbOpen = !climbOpen;
+  $('climb').querySelector('.climb-more').classList.toggle('hidden', !climbOpen);
+  $('climb').querySelector('.climb-main').setAttribute('aria-expanded', climbOpen);
+});
 // 내 기록의 그 유형 줄로 가서 잠깐 색칠
 function goRecType(cat) {
   showRecord().then(() => {

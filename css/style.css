@@ -1716,3 +1716,34 @@ body.viewer .owner-only { display: none !important; }
 .day-code .small-btn { margin: 0; }
 .day-code .link { margin: 0 0 0 auto; padding: 0; }
 body.viewer #deck-list .deck-main { cursor: default; }
+
+/* 한 걸음 등산로 (처음 화면) */
+.climb-card { background: var(--surface); border-radius: 20px; padding: 12px 16px 10px; margin: 0 0 12px; box-shadow: var(--shadow); }
+.climb-main { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+.climb-head { display: flex; align-items: baseline; gap: 8px; }
+.climb-head > b { font-size: 1rem; }
+.climb-total { margin-left: auto; font-size: .85rem; color: var(--text-2); }
+.climb-total b { font-size: 1.25rem; color: #3a2f25; }
+.climb-arrive { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; padding: 3px 10px; border-radius: 999px; background: #e3efe6; color: #2f6b42; font-size: .8rem; font-weight: 700; }
+.climb-arrive svg { width: 13px; height: 13px; }
+.climb-svg { display: block; width: 100%; max-height: 190px; margin: 4px 0 2px; overflow: visible; }
+.climb-svg path { fill: none; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+.climb-svg .cl-trail { stroke: #ece3d4; }
+.climb-svg .cl-done { stroke: #b9895a; }
+.climb-svg .cl-stops circle { fill: #fff; stroke: #d6c7b0; stroke-width: 2; }
+.climb-svg .cl-stops circle.on { stroke: #8a5a2b; }
+.climb-svg .cl-stops text { font-size: 9px; fill: #a3937e; text-anchor: middle; font-weight: 700; }
+.climb-svg .cl-top { fill: #3a2f25; }
+.climb-svg .cl-me circle { fill: #3a2f25; }
+.climb-svg .cl-me .cl-me-in { fill: #f1e9dc; }
+.climb-sub { font-size: .86rem; }
+.climb-speed { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid #f0e8db; font-size: .86rem; }
+.climb-speed .cl-lab { font-weight: 700; color: var(--text-2); margin-right: 4px; font-size: .8rem; }
+.climb-speed .cl-g { font-size: 1.05rem; color: #3a2f25; }
+.climb-speed .trend-pill { font-size: .72rem; }
+.climb-more { margin-top: 8px; }
+.climb-more p { margin: 0 0 6px; line-height: 1.5; }
+.climb-days { list-style: none; margin: 0; padding: 0; }
+.climb-days li { display: flex; gap: 8px; align-items: baseline; padding: 5px 0; border-top: 1px dashed #efe6d8; font-size: .84rem; }
+.climb-days li > span:nth-child(2) { flex: 1; min-width: 0; }
+.climb-days li b { color: #2f6b45; }

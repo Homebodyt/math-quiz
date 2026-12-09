@@ -66,6 +66,10 @@ const supabaseApi = {
     return unwrap(ok(await (await client()).rpc('submit_review', { p_student_no: no, p_student_name: name, p_pin: pin, p_problem_id: problemId, p_given: given, p_seconds: seconds })));
   },
   // 풀이 시간 비교: 문항마다 내가 처음 푼 시간 · 맞힌 학생 중 상위 4% · 평균 (처음 푼 기록 기준)
+  // 처음 화면 등산로: 걸음 계산용 기록 [[시각, 푼 수, 맞힌 수, 제출 보너스], …] (036)
+  async getMySteps(no, name, pin) {
+    return unwrap(ok(await (await client()).rpc('get_my_steps', { p_student_no: no, p_student_name: name, p_pin: pin })));
+  },
   async getTimeStats(no, name, pin) {
     return unwrap(ok(await (await client()).rpc('get_time_stats', { p_student_no: no, p_student_name: name, p_pin: pin })));
   },
@@ -503,6 +507,22 @@ const demoApi = {
   async listTwinTries(filter = {}) {
     const db = load();
     return delay((db.twinTries || []).filter((x) => (!filter.student_no || x.student_no === filter.student_no) && (!filter.problem_ids || filter.problem_ids.includes(x.problem_id))));
+  },
+  async getMySteps(no, name, pin) {
+    if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('아직 등록되지 않은 학생입니다.');
+    const db = load(); no = String(no).trim();
+    const fast = demoFastAttempts(db), fastOk = demoFastOk(db), out = [];
+    for (const a of db.attempts.filter((x) => x.student_no === no)) {
+      const rs = db.responses.filter((r) => r.attempt_id === a.id && !r.carried && String(r.given ?? '') !== ''
+        && (r.seconds == null || r.seconds > 5 || (r.is_correct && fastOk(a.id, r.problem_id))));
+      const f = fast.has(a.id);
+      out.push([a.created_at, f ? 0 : rs.length, f ? 0 : rs.filter((r) => r.is_correct).length, !f]);
+    }
+    for (const t of (db.twinTries || []).filter((x) => x.student_no === no)) {
+      out.push([t.created_at, t.given ? 1 : 0, t.given && t.is_correct ? 1 : 0, false]);
+      if (t.review_at) out.push([t.review_at, t.review_given ? 1 : 0, t.review_given && t.review_ok ? 1 : 0, false]);
+    }
+    return delay(out.sort((x, y) => x[0].localeCompare(y[0])));
   },
   async getTimeStats(no, name, pin) {
     if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('아직 등록되지 않은 학생입니다.');

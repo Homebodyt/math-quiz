@@ -1,6 +1,7 @@
 // 발표 전용 화면 (030, 2026-12 사용자 요청): 교실 컴퓨터에서 로그인 없이 수업 코드(6자리, 그날 밤 12시까지)로 그 수업 자료만 띄움.
 // - 코드 칸은 별표(사용자 요청: 유출 방지), 열면 이 탭에만 기억(sessionStorage) → 탭을 닫으면 다시 넣어야 함
-// - 장 넘기기: ◀ ▶ · 키보드 화살표/PageUp·PageDown(발표용 리모컨)/스페이스 · 그림 왼쪽/오른쪽 누르기
+// - 장 넘기기: ◀ ▶ · 키보드 화살표/PageUp·PageDown(발표용 리모컨)/스페이스 · 그림 아무 곳이나 누르면 다음 장, 오른쪽 버튼은 앞 장(사용자 요청)
+// - [열기]를 누르면 바로 전체 화면(사용자 요청: 화면 가득)
 // - 연결된 문제지가 있으면 수업 모드 시작/끝(사용자 선택: 교실 컴퓨터에서도 가능) · 상태(숫자만) · 결과(문항별 정답률, 이름 없음)
 // - 선생님이 코드를 끄거나 시간이 지나면 다음 확인(5초) 때 코드 화면으로 돌아감
 import { api } from './api.js?v=28';
@@ -26,7 +27,12 @@ function toCode(msg = '') {
   show('pv-code'); $('pv-in').focus();
 }
 $('pv-in').addEventListener('input', () => { $('pv-in').value = $('pv-in').value.replace(/\D/g, '').slice(0, 6); $('pv-err').textContent = ''; });
-$('pv-form').addEventListener('submit', (e) => { e.preventDefault(); open($('pv-in').value); });
+$('pv-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  // 전체 화면은 누른 순간에만 허락되므로 코드 확인 전에 먼저 켬(코드가 틀리면 다시 끔)
+  if (/^\d{6}$/.test($('pv-in').value) && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+  open($('pv-in').value);
+});
 
 async function open(c) {
   if (!/^\d{6}$/.test(c)) { $('pv-err').textContent = '코드 6자리를 넣어 주세요.'; return; }
@@ -39,7 +45,10 @@ async function open(c) {
     idx = 0; show('pv-show'); draw();
     clearInterval(poll);
     if (deck.set) { await refresh(); poll = setInterval(refresh, 5000); } else setLiveUi();
-  } catch (err) { $('pv-err').textContent = err.message; $('pv-in').value = ''; }
+  } catch (err) {
+    $('pv-err').textContent = err.message; $('pv-in').value = '';
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
   finally { $('pv-go').disabled = false; }
 }
 
@@ -55,7 +64,8 @@ function draw() {
 const go = (d) => { if (deck) { idx += d; draw(); } };
 $('pv-prev').addEventListener('click', () => go(-1));
 $('pv-next').addEventListener('click', () => go(1));
-$('pv-stage').addEventListener('click', (e) => { const r = e.currentTarget.getBoundingClientRect(); go(e.clientX - r.left < r.width / 3 ? -1 : 1); });
+$('pv-stage').addEventListener('click', () => go(1));
+$('pv-stage').addEventListener('contextmenu', (e) => { e.preventDefault(); go(-1); });
 document.addEventListener('keydown', (e) => {
   if (!$('pv-res').classList.contains('hidden')) { if (e.key === 'Escape') closeResult(); return; }
   if ($('pv-show').classList.contains('hidden')) return;
@@ -70,7 +80,7 @@ function fullscreen() {
   else document.documentElement.requestFullscreen?.().catch(() => toast('이 브라우저는 전체 화면을 못 해요. F11 키를 눌러 보세요.'));
 }
 $('pv-full').addEventListener('click', fullscreen);
-document.addEventListener('fullscreenchange', () => { $('pv-full').textContent = document.fullscreenElement ? '전체 화면 끝' : '전체 화면'; barWake(); });
+document.addEventListener('fullscreenchange', () => { document.body.classList.toggle('pv-fs', !!document.fullscreenElement); $('pv-full').textContent = document.fullscreenElement ? '전체 화면 끝' : '전체 화면'; barWake(); });
 $('pv-out').addEventListener('click', () => { if (confirm('발표 화면을 나갈까요? 다시 열려면 코드를 넣어야 해요.')) toCode(); });
 
 // 전체 화면에서는 마우스를 3초 안 움직이면 아래 줄을 숨김

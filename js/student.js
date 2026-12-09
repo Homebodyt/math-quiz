@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=30';
+import { api, isDemo, demoByUrl } from './api.js?v=31';
 import { problemHtml, bodyHtml, mathText, fracText } from './paper.js?v=9';
 import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
@@ -438,7 +438,7 @@ function saveDraft() {
   for (const p of current.problems) { const v = curSec(p); if (v) times[p.id] = Math.round(v * 10) / 10; }
   const d = { pids: current.problems.map((p) => p.id), mode: current.mode, onlyWrong: !!current.onlyWrong, answers: current.answers,
     works: current.works, idx: current.idx, times, savedAt: Date.now() };
-  if (current.mode === 'class') d.classLive = current.classLive;
+  if (current.mode === 'class') Object.assign(d, { classLive: current.classLive, awayN: current.awayN || 0, awaySecs: current.awaySecs || 0 });
   try { localStorage.setItem(draftKey(current.set.id), JSON.stringify(d)); } catch { /* 저장 공간 부족 등은 무시 */ }
 }
 // 화면을 내리거나 다른 앱으로 갈 때도 저장
@@ -488,7 +488,8 @@ async function enterClass(s) {
   const resume = d && sameTime(d.classLive, s.live_at) && d.pids.every((id) => problems.some((p) => p.id === id)) ? d : null;
   if (!resume && d) clearDraft(s.id);
   current = { set: { id: s.id, title: s.title }, mode: 'class', problems, answers: { ...(resume?.answers || {}) }, works: { ...(resume?.works || {}) },
-    times: { ...(resume?.times || {}) }, done: false, onlyWrong: false, classLive: s.live_at, idx: Math.min(resume?.idx || 0, problems.length - 1), enteredAt: Date.now(), touched: false };
+    times: { ...(resume?.times || {}) }, done: false, onlyWrong: false, classLive: s.live_at, idx: Math.min(resume?.idx || 0, problems.length - 1), enteredAt: Date.now(), touched: false,
+    awayN: resume?.awayN || 0, awaySecs: resume?.awaySecs || 0 };
   openSolve();
   classPing();
   clearInterval(classTimer); classTimer = setInterval(classPing, 15000);
@@ -502,6 +503,7 @@ function openSolve() {
   $('cl-who').textContent = `${student.no} ${student.name}`;
   $('cl-error').textContent = '';
   $('cl-warn').classList.add('hidden');
+  $('cl-away').classList.add('hidden');
   $('cl-warn').textContent = PEN_DEVICE ? '아직 아무것도 쓰지 않았어요. 풀이를 아래 칸에 쓰고 답을 고르세요. (선생님 화면에도 보여요)'
     : '아직 아무것도 하지 않았어요. 문제를 풀고 답을 고르거나 입력하세요. (선생님 화면에도 보여요)';
   $('cl-save').classList.toggle('hidden', !cls && !PEN_DEVICE);   // 폰 혼자 풀기는 서버에 보낼 것이 없음
@@ -519,6 +521,7 @@ function openSolve() {
   }, 500);
 }
 function leaveClass() {
+  awayAt = 0; clearTimeout(blurTimer); blurTimer = null;
   tStop();
   clearInterval(classTimer); classTimer = null;
   clearInterval(clockTimer); clockTimer = null;
@@ -630,7 +633,7 @@ async function classPing() {
   const active = current.touched; current.touched = false;
   try {
     const r = await api.livePing(current.set.id, student.no, student.name, student.pin,
-      { answered: answeredCount(), wrote: wroteCount(), cur: current.idx + 1, active });
+      { answered: answeredCount(), wrote: wroteCount(), cur: current.idx + 1, active, away: !!awayAt, awayN: current.awayN || 0, awaySecs: current.awaySecs || 0 });
     if (workDirty.size) flushWork();
     if (current.mode === 'class' && !current.done && (!r.live_on || !sameTime(r.live_at, current.classLive))) await classEnded();
   } catch (e) {
@@ -639,6 +642,44 @@ async function classPing() {
     if (isAuthError(e.message)) $('cl-error').textContent = e.message;
   }
 }
+// 딴짓 감지 (수업 모드만): 수업 화면을 떠나면(홈 · 다른 앱 · 다른 탭 · 화면 끔) 바로 선생님 화면에 '자리 비움',
+// 돌아오면 횟수 · 시간을 더해 보냄. 화면은 보이는데 다른 창을 누르고 있는 것(분할 화면 등)은 5초 넘게 이어질 때만.
+// 이 앱이 띄운 확인 창(confirm · alert)은 빼려고 감쌈
+let awayAt = 0, blurTimer = null, inNative = false;
+for (const k of ['alert', 'confirm']) {
+  const f = window[k].bind(window);
+  window[k] = (...a) => { inNative = true; try { return f(...a); } finally { setTimeout(() => { inNative = false; }, 500); } };
+}
+const inClassNow = () => !!current && current.mode === 'class' && !current.done && document.body.classList.contains('in-class');
+function awayStart() {
+  clearTimeout(blurTimer); blurTimer = null;
+  if (awayAt || !inClassNow()) return;
+  awayAt = Date.now();
+  classPing();
+}
+function awayEnd() {
+  clearTimeout(blurTimer); blurTimer = null;
+  if (!awayAt) return;
+  const secs = Math.round((Date.now() - awayAt) / 1000);
+  awayAt = 0;
+  if (!inClassNow()) return;
+  if (secs >= 2) {   // 아주 잠깐(알림 확인 등)은 세지 않음
+    current.awayN = (current.awayN || 0) + 1;
+    current.awaySecs = (current.awaySecs || 0) + secs;
+    saveDraft();
+    $('cl-away-t').textContent = `수업 중에 다른 화면으로 나갔어요 (${current.awayN}번째). 선생님 화면에 기록돼요.`;
+    $('cl-away').classList.remove('hidden');
+  }
+  classPing();
+}
+$('cl-away-ok').addEventListener('click', () => $('cl-away').classList.add('hidden'));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') awayStart(); else if (document.hasFocus()) awayEnd(); });
+window.addEventListener('blur', () => {
+  if (inNative || document.visibilityState === 'hidden' || !inClassNow()) return;
+  clearTimeout(blurTimer);
+  blurTimer = setTimeout(() => { if (!document.hasFocus() && !inNative) awayStart(); }, 5000);
+});
+window.addEventListener('focus', () => { if (document.visibilityState === 'visible') awayEnd(); });
 // 선생님이 수업을 끝냄 → 쓴 데까지 자동 제출 (아무것도 안 했으면 제출하지 않음)
 async function classEnded() {
   leaveClass();

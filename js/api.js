@@ -82,8 +82,8 @@ const supabaseApi = {
     return unwrap(ok(await (await client()).rpc('change_pin', { p_student_no: no, p_student_name: name, p_old_pin: oldPin, p_new_pin: newPin })));
   },
   // 수업 모드 (학생): 15초마다 신호 → { live_on, live_at } (수업이 끝났는지 앎)
-  async livePing(setId, no, name, pin, { answered = 0, wrote = 0, cur = null, active = false } = {}) {
-    return unwrap(ok(await (await client()).rpc('live_ping', { p_set_id: setId, p_student_no: no, p_student_name: name, p_pin: pin, p_answered: answered, p_wrote: wrote, p_cur: cur, p_active: active })));
+  async livePing(setId, no, name, pin, { answered = 0, wrote = 0, cur = null, active = false, away = null, awayN = null, awaySecs = null } = {}) {
+    return unwrap(ok(await (await client()).rpc('live_ping', { p_set_id: setId, p_student_no: no, p_student_name: name, p_pin: pin, p_answered: answered, p_wrote: wrote, p_cur: cur, p_active: active, p_away: away, p_away_n: awayN, p_away_secs: awaySecs })));
   },
   // 펜 풀이 저장 (빈 글자면 지움). 제출하면 서버가 그 응시에 붙임
   async saveWork(setId, problemId, no, name, pin, data) {
@@ -746,7 +746,7 @@ const demoApi = {
     const db = load(); db.students[String(no).trim()].pin = newPin; save(db);
     return delay({ status: 'ok' });
   },
-  async livePing(setId, no, name, pin, { answered = 0, wrote = 0, cur = null, active = false } = {}) {
+  async livePing(setId, no, name, pin, { answered = 0, wrote = 0, cur = null, active = false, away = null, awayN = null, awaySecs = null } = {}) {
     if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('처음 화면에서 비밀번호를 먼저 정하세요.');
     const db = load(); no = String(no).trim();
     const s = db.sets.find((x) => x.id === setId);
@@ -757,6 +757,9 @@ const demoApi = {
       let x = db.liveSeen.find((y) => y.set_id === setId && y.live_at === s.live_at && y.student_no === no);
       if (!x) { x = { set_id: setId, live_at: s.live_at, student_no: no, student_name: db.students[no]?.name || name, first_at: now, active_at: null, submitted_at: null }; db.liveSeen.push(x); }
       Object.assign(x, { seen_at: now, answered, wrote, cur, active_at: active ? now : x.active_at });
+      if (away === true) x.away_since ||= now; else if (away === false) x.away_since = null;
+      if (awayN != null) x.away_n = Math.max(x.away_n || 0, awayN);
+      if (awaySecs != null) x.away_secs = Math.max(x.away_secs || 0, awaySecs);
       save(db);
     }
     return delay({ live_on: !!s.live_on, live_at: s.live_at || null });

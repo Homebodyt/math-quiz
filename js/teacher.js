@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=30';
+import { api, isDemo, demoByUrl } from './api.js?v=31';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
@@ -921,10 +921,18 @@ async function pollLive() {
 }
 $('lv-class').addEventListener('change', () => { live.cls = $('lv-class').value; live.sig = ''; renderLive(); });
 $('lv-prob').addEventListener('change', () => { live.sig = ''; renderLive(); });
+// 초 → '40초' · '2분 10초' · '12분'
+function fmtDur(sec) {
+  sec = Math.max(0, Math.round(sec));
+  if (sec < 60) return `${sec}초`;
+  const m = Math.floor(sec / 60), r = sec % 60;
+  return m >= 10 || !r ? `${m}분` : `${m}분 ${r}초`;
+}
 function liveStatus(no) {
   const now = Date.now(), a = live.atts.get(no), x = live.seen.get(no);
   if (a) return { k: 'done', t: `제출 ${a.score}/${a.total}` };
   if (!x) return { k: 'out', t: live.set.live_on ? '안 들어옴' : '참여 안 함' };
+  if (live.set.live_on && x.away_since) return { k: 'away', t: `자리 비움 · ${fmtDur((now - Date.parse(x.away_since)) / 1e3)}째` };
   if (!x.answered && !x.wrote) {
     if (!live.set.live_on) return { k: 'idle', t: '⚠ 아무것도 안 함 · 제출 안 됨' };
     if (now - Date.parse(x.first_at) > LV_IDLE_MS) return { k: 'idle', t: '⚠ 아무것도 안 함' };
@@ -966,8 +974,9 @@ function renderLive() {
     <span><b>${cnt('done')}</b> 제출</span>
     <span class="${cnt('idle') ? 'bad' : ''}"><b>${cnt('idle')}</b> 아무것도 안 함</span>
     <span><b>${cnt('stall') + cnt('lost')}</b> 멈춤 · 끊김</span>
+    <span class="${cnt('away') ? 'bad' : ''}"><b>${live.list.filter((v) => v.x?.away_n || v.st.k === 'away').length}</b> 다른 화면 감</span>
     ${cls === 'joined' ? '' : `<span><b>${cnt('out')}</b> ${s.live_on ? '안 들어옴' : '참여 안 함'}</span>`}` : '';
-  const sig = JSON.stringify(live.list.map((v) => [v.no, v.st.t, v.pid, v.at, v.x?.answered, v.x?.wrote]));
+  const sig = JSON.stringify(live.list.map((v) => [v.no, v.st.t, v.pid, v.at, v.x?.answered, v.x?.wrote, v.x?.away_n, v.x?.away_secs]));
   if (sig === live.sig) return;
   live.sig = sig;
   $('lv-grid').innerHTML = !s.live_at ? '' : live.list.map((v, i) => `
@@ -975,6 +984,7 @@ function renderLive() {
       <div class="lv-c1"><span class="who-no">${esc(v.no)}</span> <strong>${esc(v.name)}</strong></div>
       <div class="lv-st">${esc(v.st.t)}</div>
       <div class="lv-c2 muted small">${v.x ? `답 ${v.x.answered}/${s.problem_ids.length} · 풀이 ${v.x.wrote}문항` : '&nbsp;'}${pick === 'cur' && v.x ? ` · <b>${esc(probLabel(s, v.pid))}번</b>` : ''}</div>
+      ${v.x?.away_n ? `<div class="lv-away">다른 화면 ${v.x.away_n}번 · ${fmtDur(v.x.away_secs || 0)}</div>` : ''}
       ${v.data ? '<canvas class="lv-thumb"></canvas>' : `<div class="lv-empty">${v.x ? '이 문항 풀이 없음' : ''}</div>`}
     </button>`).join('') || `<p class="muted">${cls === 'joined' ? '아직 들어온 학생이 없어요.' : '이 반 학생이 없어요.'}</p>`;
   $('lv-grid').querySelectorAll('.lv-card').forEach((card) => {

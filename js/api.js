@@ -1,5 +1,5 @@
 // 데이터 저장소: Supabase(실제 운영) 또는 데모(브라우저 localStorage)
-import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, RETRY_DAYS, kstDay, kindOf, GRADE_CUTS, TIME_MIN_TAKERS, TIME_EST_WEIGHT, timeEst, blendTargets, timeRatio } from './config.js?v=15';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, RETRY_DAYS, kstDay, kindOf, GRADE_CUTS, TIME_MIN_TAKERS, TIME_EST_WEIGHT, timeEst, blendTargets, timeRatio } from './config.js?v=16';
 import { answersMatch, easyPinReason } from './grade.js';
 import { makeDemoData, seedPractice } from './demo-data.js?v=7';
 import { blobToDataUrl } from './image.js';
@@ -590,7 +590,7 @@ const demoApi = {
       out.push({ problem_id: r.problem_id, set_id: r.a.set_id, set_title: st?.title || (r.practice ? '연습' : ''), src: r.practice ? 'practice' : undefined, label: p.label || null, category: p.category, difficulty: p.difficulty || 2,
         at: r.a.created_at, position: st ? st.problem_ids.indexOf(r.problem_id) : null, my_sec: r.seconds, my_ok: r.is_correct, fast: fast.has(r.attempt_id), guess: r.is_correct && r.seconds <= 5 && !fastOk(r.attempt_id, r.problem_id),
         n: x.ts.length, n_all: x.n_all, avg_sec: x.ts.length ? Math.round(x.ts.reduce((a, b) => a + b, 0) / x.ts.length) : null,
-        est: x.n_all < 3 * TIME_EST_WEIGHT, top_sec: t[0], targets: t });
+        est: false, top_sec: t[0], targets: t });
     }
     return delay(out.sort((x, y) => y.at.localeCompare(x.at) || (x.position ?? 0) - (y.position ?? 0)));
   },

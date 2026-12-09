@@ -1,10 +1,10 @@
-import { api, isDemo, demoByUrl } from './api.js?v=34';
+import { api, isDemo, demoByUrl } from './api.js?v=35';
 import { problemHtml, bodyHtml, mathText, fracText } from './paper.js?v=9';
 import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
 import { resizeImage } from './image.js?v=2';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
-import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay, GRADE_CUTS, DEFAULT_TARGET_GRADE, TIME_MIN_TAKERS, timeRatio } from './config.js?v=15';
+import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay, GRADE_CUTS, DEFAULT_TARGET_GRADE, TIME_MIN_TAKERS, timeRatio } from './config.js?v=16';
 
 const $ = (id) => document.getElementById(id);
 // 데모(?demo)는 다른 이름으로 저장 → 실제 로그인 정보와 섞이지 않음
@@ -1158,7 +1158,7 @@ function renderClimb() {
     </button>
     <div class="climb-speed"><span class="cl-lab">풀이 속도</span>${sg}</div>
     <div class="climb-more${climbOpen ? '' : ' hidden'}">
-      <p class="muted small">문제 풀기 +1 · 맞히기 +1 · 문제지 제출 +5 (오답노트 · 유형별 연습도 들어가요, 하루 ${STEP_DAY_MAX}걸음까지, 찍은 답은 빼요, 정상에 오르면 다음 산)<br>속도 등급: 최근 맞힌 ${SPEED_N}문제를 문제마다 등급별 목표 시간과 비교한 가운데 값이에요 (예상 등급)</p>
+      <p class="muted small">문제 풀기 +1 · 맞히기 +1 · 문제지 제출 +5 (오답노트 · 유형별 연습도 들어가요, 하루 ${STEP_DAY_MAX}걸음까지, 찍은 답은 빼요, 정상에 오르면 다음 산)<br>속도 등급: 최근 맞힌 ${SPEED_N}문제를 문제마다 등급별 기준 시간(고정)과 비교한 가운데 값이에요</p>
       ${m.weekDays.length ? `<ul class="climb-days">${m.weekDays.map(dayLine).join('')}</ul>` : '<p class="muted small">이번 주에는 아직 걸음이 없어요. 문제지를 풀면 올라가요.</p>'}
     </div>`;
   box.classList.remove('hidden');
@@ -1581,8 +1581,8 @@ $('pr-main').addEventListener('click', (ev) => {
   if (t.closest('.pr-next')) { prShow(); return; }
   if (t.closest('.pr-list-btn')) showPractice(ps?.cat);
 });
-// 풀이 시간: 목표 등급(9등급제) 기준 시간과 비교. 기준 시간 = 그 문제를 처음 푼 학생 모두를
-// '맞힌 학생(빠른 순) → 틀린 학생' 순으로 줄 세웠을 때 그 등급 끝자리 학생의 시간. 끝자리가 틀린 학생이면 '맞히기만 하면 달성'
+// 풀이 시간: 목표 등급(9등급제) 기준 시간과 비교. 기준 시간 = 문제마다 고정된 예상 시간(★ 기본표 × time_factor, 038)
+// 학생 기록으로 움직이지 않음. null 이면 '맞히기만 하면 달성'
 const TARGET_KEY = 'math-quiz-target-grade', PERIOD_KEY = 'math-quiz-time-period';
 let targetGrade = Number(localStorage.getItem(TARGET_KEY)) || DEFAULT_TARGET_GRADE;
 let timePeriod = localStorage.getItem(PERIOD_KEY) || 'all';
@@ -1698,7 +1698,7 @@ function renderTypes() {
       if (days && !curIds.has(r.set_id) && r.at < from) continue;
       const k = r.set_id || r.set_title; if (!sets.has(k)) sets.set(k, { title: r.set_title, at: r.at, fast: r.fast, list: [] }); sets.get(k).list.push(r);
     }
-    const est = (r) => (r.est ? ' <small class="muted" title="푼 학생이 적어서 예상 시간을 함께 써요">예상</small>' : '');
+    const est = () => '';   // 038부터 모든 문제가 같은 고정 기준
     const cell = (t, r) => (t == null ? `<td class="small">맞히면 달성${est(r)}</td>` : `<td>${fmtSec(t)}${est(r)}</td>`);
     detail = `<details class="time-all"><summary>문제지별 풀이 시간 <span class="muted small">${sets.size}개</span></summary>
     ${[...sets.values()].map((s, si) => `
@@ -1717,7 +1717,7 @@ function renderTypes() {
       }).join('')}
       </tbody></table>
     </details>`).join('')}
-    <p class="muted small time-foot">목표 시간: 그 문제를 <b>처음 푼</b> 학생 모두를 맞힌 학생(빠른 순) → 틀린 학생 순으로 세웠을 때 ${g}등급(상위 ${Math.round(GRADE_CUTS[g - 1] * 100)}%) 끝자리 학생의 시간. '맞히면 달성'은 그 자리까지 틀린 학생이라 맞히기만 하면 된다는 뜻. <b>예상</b>: 푼 학생이 적을 때는 문제마다 정한 예상 시간을 섞어 써요(10명이면 반반, 많을수록 실제 기록). 찍은 것 같은 답(5초 이하, 객관식은 다른 학생도 빨리 맞힌 문제만 인정)과 모두 10초 이하로 넘기고 많이 틀린 응시는 뺍니다. ✗는 내가 틀린 문제.</p>
+    <p class="muted small time-foot">목표 시간: 문제마다 정해 둔 <b>등급별 기준 시간</b>이에요(난이도 ★와 문제 길이로 정함, 수능 응시생 기준 예상). 다른 학생 기록에 따라 바뀌지 않아서, 내가 빨라지면 그만큼 등급이 올라가요. '맞히면 달성'은 그 등급은 맞히기만 하면 된다는 뜻. 찍은 것 같은 답(5초 이하, 객관식은 다른 학생도 빨리 맞힌 문제만 인정)과 모두 10초 이하로 넘기고 많이 틀린 응시는 뺍니다. ✗는 내가 틀린 문제.</p>
     </details>`;
   }
   $('rec-time').innerHTML = head + sum + types + legend + detail;

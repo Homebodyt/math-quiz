@@ -31,11 +31,11 @@ export const TIME_MIN_TAKERS = 10;
 export const TIME_EST_BASE = {
   1: [10, 15, 25, 40, 60, 80, 100, null], 2: [40, 60, 90, 120, 150, null, null, null], 3: [90, 135, 180, null, null, null, null, null],
   4: [180, 270, null, null, null, null, null, null], 5: [360, null, null, null, null, null, null, null] };
-export const TIME_EST_WEIGHT = 10;   // 푼 학생 10명이면 예상 : 실제 = 반반, 30명부터 '예상' 표시 안 함
+export const TIME_EST_WEIGHT = 10;   // (038부터 기준 계산에 안 씀)
 export const timeEst = (diff, factor) => (TIME_EST_BASE[diff] || TIME_EST_BASE[2]).map((t) => (t == null ? null : Math.round(t * (factor ?? 1))));
-export const blendTargets = (est, data, n) => {
-  const t = n < TIME_MIN_TAKERS ? [...est]
-    : est.map((e, i) => { const d = data?.[i] ?? null; return e == null || d == null ? d : Math.round((e * TIME_EST_WEIGHT + d * n) / (TIME_EST_WEIGHT + n)); });
+// 등급별 기준 시간 = 예상 시간만 (038, SQL blend_targets 와 같게: 학생 기록으로 기준이 움직이지 않는 '고정된 자'). data · n 은 안 씀
+export const blendTargets = (est) => {
+  const t = [...est];
   for (let g = 6; g >= 0; g--) if (t[g] != null && t[g + 1] != null && t[g] > t[g + 1]) t[g] = t[g + 1];   // 높은 등급이 더 길지 않게
   return t;
 };       // 기준 시간을 계산할 최소 응시 학생 수. SQL time_min_takers() 와 같게

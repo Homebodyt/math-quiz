@@ -1728,14 +1728,14 @@ body.viewer #deck-list .deck-main { cursor: default; }
 .climb-arrive { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; padding: 3px 10px; border-radius: 999px; background: #e3efe6; color: #2f6b42; font-size: .8rem; font-weight: 700; }
 .climb-arrive svg { width: 13px; height: 13px; }
 .climb-svg { display: block; width: 100%; max-height: 190px; margin: 4px 0 2px; overflow: visible; }
-.climb-svg path { fill: none; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+.climb-svg .cl-trail, .climb-svg .cl-done { fill: none; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
 .climb-svg .cl-trail { stroke: #ece3d4; }
 .climb-svg .cl-done { stroke: #b9895a; }
 .climb-svg .cl-stops circle { fill: #fff; stroke: #d6c7b0; stroke-width: 2; }
 .climb-svg .cl-stops circle.on { stroke: #8a5a2b; }
 .climb-svg .cl-stops text { font-size: 9px; fill: #a3937e; text-anchor: middle; font-weight: 700; }
 .climb-svg .cl-top { fill: #3a2f25; }
-.climb-svg .cl-me circle { fill: #3a2f25; }
+.climb-svg .cl-me > circle { fill: #3a2f25; }
 .climb-svg .cl-me .cl-me-in { fill: #f1e9dc; }
 .climb-sub { font-size: .86rem; }
 .climb-speed { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid #f0e8db; font-size: .86rem; }
@@ -1793,3 +1793,8 @@ body.viewer #deck-list .deck-main { cursor: default; }
 .sp-st.me span { color: #3a2f25; font-weight: 700; }
 .sp-line { margin-top: 6px; font-size: .8rem; }
 .sp-line b { color: var(--text); }
+.climb-svg .cl-me-an > circle { stroke: #fff; stroke-width: 2.5; }
+.climb-svg .cl-me-ic { fill: none; stroke: #f1e9dc; color: #f1e9dc; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.climb-svg .cl-me-ic circle { fill: none; }
+.climb-svg .cl-me-ic circle[fill] { fill: #f1e9dc; }
+.sp-st.locked i { background: #fbf8f3; border: 1.5px dashed #e2d3bd; color: #c9b8a2; font-style: normal; font-weight: 700; font-size: .85rem; width: 27px; height: 27px; }

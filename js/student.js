@@ -1132,22 +1132,26 @@ const animalIc = (g) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentCol
 function speedRow(sp) {
   if (sp.cur == null) return `<span class="cl-lab">풀이 속도</span><span class="muted">맞힌 문제가 ${SPEED_MIN}개 넘으면 속도 등급이 나와요 (지금 ${sp.n}개)</span>`;
   const nm = (g) => animalOf(g)[0], up = sp.prev != null && sp.cur < sp.prev;
-  const lad = [9, 8, 7, 6, 5, 4, 3, 2, 1].map((g) => `<span class="sp-st${g > sp.cur ? ' past' : g === sp.cur ? ' me' : ''}" title="${g}등급 ${nm(g)}"><i>${animalIc(g)}</i><span>${g}</span></span>`).join('');
+  // 아직 못 만난 동물은 '?' (사용자: 직접 올라가서 무슨 동물인지 확인하는 재미)
+  const seen = Math.min(sp.cur, sp.best ?? 9, sp.prev ?? 9);
+  const lad = [9, 8, 7, 6, 5, 4, 3, 2, 1].map((g) => (g < seen ? `<span class="sp-st locked"><i>?</i><span>${g}</span></span>`
+    : `<span class="sp-st${g > sp.cur ? ' past' : g === sp.cur ? ' me' : ''}" title="${g}등급 ${nm(g)}"><i>${animalIc(g)}</i><span>${g}</span></span>`)).join('');
   const down = sp.prev != null && sp.cur > sp.prev;   // 느려졌으면 탓하지 않고 '다시 올라가 봐요'
   const line = [
     sp.prev == null ? '' : up ? `지난주 ${nm(sp.prev)} → 이번 주 <b>${nm(sp.cur)}</b>` : down ? `지난주엔 ${nm(sp.prev)}까지 갔어요` : '지난주와 같아요',
-    down ? '다시 올라가 봐요' : sp.cur > 1 ? `다음은 ${nm(sp.cur - 1)}` : '가장 빠른 매예요!',
+    down ? '다시 올라가 봐요' : sp.cur > 1 ? (sp.cur - 1 >= seen ? `다음은 ${nm(sp.cur - 1)}` : `${sp.cur - 1}등급엔 어떤 동물이 있을까요?`) : '가장 빠른 동물까지 올라왔어요!',
     sp.best != null && sp.best < sp.cur && sp.best !== sp.prev ? `학기 최고 ${nm(sp.best)}` : '',
   ].filter(Boolean).join(' · ');
   return `<div class="sp-top"><span class="cl-lab">풀이 속도</span><span class="sp-badge"><i>${animalIc(sp.cur)}</i>${nm(sp.cur)} · ${sp.cur}등급</span>${up ? TREND_UP : ''}</div>
     <div class="sp-lad">${lad}</div><div class="sp-line muted">${line}</div>`;
 }
-function climbSvg(f) {
+function climbSvg(f, g = null) {   // g: 속도 등급이 있으면 내 점 대신 그 동물이 오름 (사용자 아이디어)
   const X = (x) => 14 + (x - 12) * 7.3, Y = (y) => 8 + (y - 14) * 2.75;
   const d = 'M' + LOGO_PTS.map(([x, y]) => `${X(x).toFixed(1)} ${Y(y).toFixed(1)}`).join(' L');
   return `<svg class="climb-svg" viewBox="0 0 320 128" aria-hidden="true">
     <path class="cl-trail" d="${d}"/><path class="cl-done" d="${d}" data-f="${f}"/><g class="cl-stops"></g>
-    <circle class="cl-top" cx="${X(52)}" cy="${Y(14)}" r="6"/><g class="cl-me"><circle r="9.5"/><circle r="3.6" class="cl-me-in"/></g></svg>`;
+    <circle class="cl-top" cx="${X(52)}" cy="${Y(14)}" r="6"/>${g ? `<g class="cl-me cl-me-an"><circle r="13"/><g class="cl-me-ic" transform="translate(-9.6 -9.6) scale(.8)">${animalOf(g)[1]}</g></g>`
+      : '<g class="cl-me"><circle r="9.5"/><circle r="3.6" class="cl-me-in"/></g>'}</svg>`;
 }
 function placeClimb(box, total) {
   const svg = box.querySelector('.climb-svg'); if (!svg) return;
@@ -1178,13 +1182,13 @@ function renderClimb() {
     <button type="button" class="climb-main" aria-expanded="${climbOpen}">
       <div class="climb-head"><b>한 걸음 등산로</b><span class="muted small">${m.sem.name}${mi ? ` · ${mi + 1}번째 산` : ''}${m.peaks ? ` · 지난 학기 오른 산 ${m.peaks}개` : ''}</span><span class="climb-total"><b>${m.total.toLocaleString()}</b> 걸음</span></div>
       ${arrived ? `<div class="climb-arrive">${ICON_SPARK}${arrived}</div>` : ''}
-      ${climbSvg()}
+      ${climbSvg(null, sp.cur)}
       <div class="climb-sub">${top ? '정상에 올랐어요! 걸음은 계속 쌓여요' : `${mName}${reached ? `${reached}번째 쉼터 지남 · ` : ''}${next === CLIMB_TOP ? '정상' : `${CLIMB_STOPS.indexOf(next) + 1}번째 쉼터`}까지 <b>${next - here}걸음</b>`}
         <span class="muted"> · 이번 주 +${m.week}</span></div>
     </button>
     <div class="climb-speed">${speedRow(sp)}</div>
     <div class="climb-more${climbOpen ? '' : ' hidden'}">
-      <p class="muted small">문제 풀기 +1 · 맞히기 +1 · 문제지 제출 +5 (오답노트 · 유형별 연습도 들어가요, 하루 ${STEP_DAY_MAX}걸음까지, 찍은 답은 빼요, 정상에 오르면 다음 산)<br>속도 등급: 최근 맞힌 ${SPEED_N}문제를 문제마다 등급별 기준 시간(고정)과 비교한 가운데 값이에요 (9등급 달팽이 → 1등급 매)</p>
+      <p class="muted small">문제 풀기 +1 · 맞히기 +1 · 문제지 제출 +5 (오답노트 · 유형별 연습도 들어가요, 하루 ${STEP_DAY_MAX}걸음까지, 찍은 답은 빼요, 정상에 오르면 다음 산)<br>속도 등급: 최근 맞힌 ${SPEED_N}문제를 문제마다 등급별 기준 시간(고정)과 비교한 가운데 값이에요 (9등급 달팽이부터 동물 9단계, 올라가면 새 동물을 만나요)</p>
       ${m.weekDays.length ? `<ul class="climb-days">${m.weekDays.map(dayLine).join('')}</ul>` : '<p class="muted small">이번 주에는 아직 걸음이 없어요. 문제지를 풀면 올라가요.</p>'}
     </div>`;
   box.classList.remove('hidden');

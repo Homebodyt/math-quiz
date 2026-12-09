@@ -1776,3 +1776,20 @@ body.viewer #deck-list .deck-main { cursor: default; }
 .prac-edit .field { margin: 0; }
 .pill.prac-pill { background: #3a2f25; color: #f1e9dc; }
 .prac-sum { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; background: #f6efe2; }
+/* 속도 등급 동물 사다리 (등산로 카드) */
+.climb-speed { display: block; }
+.climb-speed > .cl-lab + .muted { margin-left: 2px; }
+.sp-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.sp-badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px 3px 4px; border-radius: 999px; background: #3a2f25; color: #f1e9dc; font-weight: 700; font-size: .9rem; }
+.sp-badge i { width: 26px; height: 26px; border-radius: 50%; background: #f1e9dc; color: #3a2f25; display: grid; place-items: center; }
+.sp-badge svg { width: 20px; height: 20px; }
+.sp-lad { display: grid; grid-template-columns: repeat(9, 1fr); gap: 2px; margin-top: 10px; position: relative; max-width: 420px; }
+.sp-lad::before { content: ""; position: absolute; left: 5%; right: 5%; top: 15px; height: 2px; background: #efe7da; }
+.sp-st { display: flex; flex-direction: column; align-items: center; gap: 2px; position: relative; font-size: .66rem; color: #b9a48c; }
+.sp-st i { width: 30px; height: 30px; border-radius: 50%; background: #f7f1e7; color: #c9b8a2; display: grid; place-items: center; }
+.sp-st svg { width: 21px; height: 21px; }
+.sp-st.past i { background: #efe2cf; color: #a07a52; }
+.sp-st.me i { background: #3a2f25; color: #f1e9dc; transform: scale(1.12); }
+.sp-st.me span { color: #3a2f25; font-weight: 700; }
+.sp-line { margin-top: 6px; font-size: .8rem; }
+.sp-line b { color: var(--text); }

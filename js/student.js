@@ -1115,6 +1115,33 @@ function speedModel(times) {
   return { cur, prev, best, n: rows.length };
 }
 // 등산로 그림: 로고 W 곡선을 넓게 펴서, 지나온 길은 진하게
+// 속도 등급 = 산에 사는 동물 (2026-12 사용자와 고름: 빠르기가 바로 와닿게, 산에 없는 동물은 빼고). [9등급, 8등급, …, 1등급]
+const SPEED_ANIMALS = [
+  ['달팽이', '<path d="M3 18.5h13.5c2.2 0 3.6-1.4 3.6-3.6"/><circle cx="10" cy="12.5" r="5.2"/><path d="M10 12.5a1.9 1.9 0 1 1 1.9-1.9M17.6 15.4l-.6-4.2M20 15l1.2-3.6"/>'],
+  ['거북이', '<path d="M3.5 16.5a7.5 6 0 0 1 15 0z"/><path d="M7 11.5l2 2.5h4l2-2.5M9 14l-1 2.5M13 14l1 2.5"/><path d="M18.5 15.5c1 0 1.5-1 2.5-1s1.5 1 1 2h-3.5M6 16.5v2.5M16 16.5v2.5"/>'],
+  ['고슴도치', '<path d="M3 17.5l1.5-4.5 1.5 2 1-4.5 2 3 1.5-4.5 1.5 4 2-3.5.8 4 2.2-1"/><path d="M16.8 13.5c2.2.3 4.2 1.8 4.2 3.2 0 .5-.4.8-1 .8H3"/><circle cx="18" cy="15" r=".6" fill="currentColor"/><path d="M7 17.5v2M14 17.5v2"/>'],
+  ['다람쥐', '<path d="M9.5 20C3 19.5 2 9 7.5 8.2c3.2-.4 3.8 3.3 1.6 4.8"/><path d="M10 20c-.5-4 1.8-6.8 5-6.4 2.4.3 3 3.6 1.8 6.4z"/><circle cx="16.2" cy="10.6" r="2.6"/><path d="M15.4 8.3l.3-2 1.5 1.6M18.6 11.4l1.6.6"/>'],
+  ['멧돼지', '<path d="M3 14c0-3.5 3-6 7.5-6 3 0 5 1 6.5 2.5l2.5.5c1 .3 1.5 1 1.5 2v1.5c0 .6-.4 1-1 1h-2.5c-1.2 1.6-3.5 2.5-6 2.5C6 18 3 16.5 3 14z"/><path d="M19 15l.5-2.3M16.5 10.3l.5-2.3M6 17.5V20M10 18v2.2M14.5 17.5V20M3 13.5 1.5 12"/><path d="M5 10.5l1-1.5 1.5 1M8 9l1-1.5 1.3 1.2"/><circle cx="16.3" cy="12.2" r=".5" fill="currentColor"/>'],
+  ['토끼', '<path d="M9.6 10C8.5 6 8.4 2.6 9.8 2.6s2 3.5 1.9 7.2M14.3 9.8c.2-3.6 1.3-6.6 2.6-6.1 1.3.5.2 3.7-1.2 6.7"/><circle cx="12.5" cy="14.5" r="5"/><path d="M11.8 16.3h1.4M10.5 13.5v.1M14.5 13.5v.1"/>'],
+  ['사슴', '<path d="M8.5 8.5C7 7 6 5 6.5 2.5M6.7 4.5 4.5 4M7.5 6.8 5 7M15.5 8.5C17 7 18 5 17.5 2.5M17.3 4.5l2.2-.5M16.5 6.8 19 7"/><path d="M8 9.5c-1.5-.3-3 .2-3.5 1.2 1 .8 2.2 1 3.4.8M16 9.5c1.5-.3 3 .2 3.5 1.2-1 .8-2.2 1-3.4.8"/><path d="M8 9.5c.5-1 2-1.5 4-1.5s3.5.5 4 1.5c.3 3-.8 7-2 9.5-.5 1-1.2 1.5-2 1.5s-1.5-.5-2-1.5c-1.2-2.5-2.3-6.5-2-9.5z"/><circle cx="10.2" cy="12.5" r=".5" fill="currentColor"/><circle cx="13.8" cy="12.5" r=".5" fill="currentColor"/><path d="M11.2 18.5h1.6"/>'],
+  ['호랑이', '<path d="M5.5 8.5 4.5 4.5l4 1.8M18.5 8.5l1-4-4 1.8"/><path d="M4 13c0-4.5 3.6-7.5 8-7.5s8 3 8 7.5-3.6 7-8 7-8-2.5-8-7z"/><path d="M12 5.5v2.5M10 6l.6 1.8M14 6l-.6 1.8M4.3 11.5l2.2.5M4.5 14.5l2.2-.3M19.7 11.5l-2.2.5M19.5 14.5l-2.2-.3"/><path d="M10.8 14.5h2.4L12 15.8zM12 15.8v1M10.5 17.3c.9.5 2.1.5 3 0"/><path d="M8.8 11.5l1.4.4M15.2 11.5l-1.4.4"/>'],
+  ['매', '<path d="M2 9.5c3 .2 6 1.2 8 3l2-2.5 2 2.5c2-1.8 5-2.8 8-3-1.8 2.2-4.5 4-7.2 4.8L12 19l-2.8-4.7C6.5 13.5 3.8 11.7 2 9.5z"/><path d="M11 9.8c.2-1 .6-1.6 1-1.6s.8.6 1 1.6"/>'],
+];
+const animalOf = (g) => SPEED_ANIMALS[9 - g];
+const animalIc = (g) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${animalOf(g)[1]}</svg>`;
+function speedRow(sp) {
+  if (sp.cur == null) return `<span class="cl-lab">풀이 속도</span><span class="muted">맞힌 문제가 ${SPEED_MIN}개 넘으면 속도 등급이 나와요 (지금 ${sp.n}개)</span>`;
+  const nm = (g) => animalOf(g)[0], up = sp.prev != null && sp.cur < sp.prev;
+  const lad = [9, 8, 7, 6, 5, 4, 3, 2, 1].map((g) => `<span class="sp-st${g > sp.cur ? ' past' : g === sp.cur ? ' me' : ''}" title="${g}등급 ${nm(g)}"><i>${animalIc(g)}</i><span>${g}</span></span>`).join('');
+  const down = sp.prev != null && sp.cur > sp.prev;   // 느려졌으면 탓하지 않고 '다시 올라가 봐요'
+  const line = [
+    sp.prev == null ? '' : up ? `지난주 ${nm(sp.prev)} → 이번 주 <b>${nm(sp.cur)}</b>` : down ? `지난주엔 ${nm(sp.prev)}까지 갔어요` : '지난주와 같아요',
+    down ? '다시 올라가 봐요' : sp.cur > 1 ? `다음은 ${nm(sp.cur - 1)}` : '가장 빠른 매예요!',
+    sp.best != null && sp.best < sp.cur && sp.best !== sp.prev ? `학기 최고 ${nm(sp.best)}` : '',
+  ].filter(Boolean).join(' · ');
+  return `<div class="sp-top"><span class="cl-lab">풀이 속도</span><span class="sp-badge"><i>${animalIc(sp.cur)}</i>${nm(sp.cur)} · ${sp.cur}등급</span>${up ? TREND_UP : ''}</div>
+    <div class="sp-lad">${lad}</div><div class="sp-line muted">${line}</div>`;
+}
 function climbSvg(f) {
   const X = (x) => 14 + (x - 12) * 7.3, Y = (y) => 8 + (y - 14) * 2.75;
   const d = 'M' + LOGO_PTS.map(([x, y]) => `${X(x).toFixed(1)} ${Y(y).toFixed(1)}`).join(' L');
@@ -1145,8 +1172,7 @@ function renderClimb() {
   const seenKey = `math-quiz-climb-seen:${student.no}:${m.sem.key}`, seen = Number(localStorage.getItem(seenKey) || 0), lvl = mi * (CLIMB_STOPS.length + 1) + reached;
   const arrived = lvl > seen ? (!reached && mi ? `${mi === 1 ? '첫' : `${mi}번째`} 산 정상에 올랐어요! 이제 ${mi + 1}번째 산이에요` : `${mName}${reached}번째 쉼터에 도착했어요!`) : '';
   if (lvl !== seen) localStorage.setItem(seenKey, String(lvl));
-  const sg = sp.cur == null ? `<span class="muted">맞힌 문제가 ${SPEED_MIN}개 넘으면 속도 등급이 나와요 (지금 ${sp.n}개)</span>`
-    : `<b class="cl-g">${sp.cur}등급</b>${sp.prev != null ? ` <span class="muted">지난주 ${sp.prev}등급</span>${sp.cur < sp.prev ? ` ${TREND_UP}` : ''}` : ''}${sp.best != null && sp.best < sp.cur ? ` <span class="muted">· 학기 최고 ${sp.best}등급</span>` : ''}`;
+
   const dayLine = (x) => { const d = kstDate(x.at); return `<li><span>${d.getUTCMonth() + 1}/${d.getUTCDate()}(${'일월화수목금토'[d.getUTCDay()]})</span><span class="muted">문제 ${x.solved}개 풀기 · ${x.correct}개 맞힘${x.submit ? ` · 제출 ${x.submit}번` : ''}</span><b>+${x.steps}</b></li>`; };
   box.innerHTML = `
     <button type="button" class="climb-main" aria-expanded="${climbOpen}">
@@ -1156,9 +1182,9 @@ function renderClimb() {
       <div class="climb-sub">${top ? '정상에 올랐어요! 걸음은 계속 쌓여요' : `${mName}${reached ? `${reached}번째 쉼터 지남 · ` : ''}${next === CLIMB_TOP ? '정상' : `${CLIMB_STOPS.indexOf(next) + 1}번째 쉼터`}까지 <b>${next - here}걸음</b>`}
         <span class="muted"> · 이번 주 +${m.week}</span></div>
     </button>
-    <div class="climb-speed"><span class="cl-lab">풀이 속도</span>${sg}</div>
+    <div class="climb-speed">${speedRow(sp)}</div>
     <div class="climb-more${climbOpen ? '' : ' hidden'}">
-      <p class="muted small">문제 풀기 +1 · 맞히기 +1 · 문제지 제출 +5 (오답노트 · 유형별 연습도 들어가요, 하루 ${STEP_DAY_MAX}걸음까지, 찍은 답은 빼요, 정상에 오르면 다음 산)<br>속도 등급: 최근 맞힌 ${SPEED_N}문제를 문제마다 등급별 기준 시간(고정)과 비교한 가운데 값이에요</p>
+      <p class="muted small">문제 풀기 +1 · 맞히기 +1 · 문제지 제출 +5 (오답노트 · 유형별 연습도 들어가요, 하루 ${STEP_DAY_MAX}걸음까지, 찍은 답은 빼요, 정상에 오르면 다음 산)<br>속도 등급: 최근 맞힌 ${SPEED_N}문제를 문제마다 등급별 기준 시간(고정)과 비교한 가운데 값이에요 (9등급 달팽이 → 1등급 매)</p>
       ${m.weekDays.length ? `<ul class="climb-days">${m.weekDays.map(dayLine).join('')}</ul>` : '<p class="muted small">이번 주에는 아직 걸음이 없어요. 문제지를 풀면 올라가요.</p>'}
     </div>`;
   box.classList.remove('hidden');

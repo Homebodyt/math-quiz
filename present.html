@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#2b2520">
   <title>수학 한 걸음 · 발표 화면</title>
   <link rel="icon" href="icons/student-192.png">
-  <link rel="stylesheet" href="css/present.css?v=5">
+  <link rel="stylesheet" href="css/present.css?v=6">
 </head>
 <body>
   <!-- 발표 전용 화면 (030): 로그인 없이 수업 코드로 그 수업 자료만. 학생 이름 · 점수는 나오지 않음 -->
@@ -24,7 +24,8 @@
 
   <section id="pv-pick" class="pv-pick hidden">
     <div class="pv-pick-head"><h1>수업 자료 고르기</h1><button type="button" id="pv-pick-out" class="pv-ghost">나가기</button></div>
-    <div id="pv-tabs" class="pv-tabs"></div>
+    <div class="pv-filter"><div id="pv-tabs" class="pv-tabs"></div>
+      <input id="pv-q" type="search" placeholder="찾기 (예: 5차시)" autocomplete="off" aria-label="수업 자료 찾기"></div>
     <div id="pv-recent"></div>
     <div id="pv-grid" class="pv-grid"></div>
   </section>
@@ -52,6 +53,6 @@
   </section>
 
   <div id="pv-toast" class="pv-toast hidden"></div>
-  <script type="module" src="js/present.js?v=5"></script>
+  <script type="module" src="js/present.js?v=6"></script>
 </body>
 </html>

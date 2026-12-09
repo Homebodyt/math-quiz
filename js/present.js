@@ -60,10 +60,20 @@ const byTitle = (a, b) => a.title.localeCompare(b.title, 'ko', { numeric: true }
 const safeImg = (u) => (u && /^(https?:\/\/|data:image\/)/i.test(u) ? `<img src="${esc(u)}" alt="" loading="lazy">` : '<span></span>');
 const cardHtml = (d, last) => `<button type="button" class="pv-card${last ? ' last' : ''}" data-id="${esc(d.id)}">${safeImg(d.thumb)}
   ${last ? '<em>지난번에 띄움</em>' : ''}<b>${esc(d.title)}</b><small>${d.n}장${d.set_title ? ` · ${esc(d.set_title)}` : ''}</small></button>`;
+// 아래 목록은 그림 없는 제목 목록(사용자: 교실 컴퓨터에서 내리기 불편) — [전체]는 과목마다 세로 칸, 과목 필터는 여러 칸으로 흘림
+// 찾기 칸(띄어쓰기 · 대소문자 무시): 치면 바로 거르고 '최근에 띄운 자료'는 숨김, 맞는 게 하나면 Enter로 열기
+const norm = (t) => String(t || '').toLowerCase().replace(/\s+/g, '');
+const rowHtml = (d) => `<button type="button" class="pv-tl" data-id="${esc(d.id)}"><b>${esc(d.title)}</b><small>${d.n}장</small></button>`;
+let found = [];
 function showPick() {
   clearInterval(poll); deck = null; status = null;
   try { sessionStorage.removeItem(DKEY); } catch { /* 무시 */ }
   document.title = '수업 자료 고르기 · 발표 화면';
+  $('pv-q').value = '';
+  show('pv-pick'); renderPick(); $('pv-pick').scrollTop = 0;
+  $('pv-q').focus({ preventScroll: true });
+}
+function renderPick() {
   const subs = ['전체', ...SUBJECTS, ...(list.some((d) => !d.subject || !SUBJECTS.includes(d.subject)) ? ['기타'] : [])];
   const inTab = (d, t) => t === '전체' || (t === '기타' ? !SUBJECTS.includes(d.subject) : d.subject === t);
   if (!subs.includes(tab)) tab = '전체';
@@ -71,10 +81,12 @@ function showPick() {
     const n = list.filter((d) => inTab(d, x)).length;
     return `<button type="button" data-tab="${esc(x)}" class="${x === tab ? 'on' : ''}${n ? '' : ' empty'}">${esc(x)} <small>${n}</small></button>`;
   }).join('');
-  const shown = list.filter((d) => inTab(d, tab)).sort(byTitle);
+  const q = norm($('pv-q').value);
+  const shown = list.filter((d) => inTab(d, tab) && (!q || norm(d.title).includes(q) || norm(d.set_title).includes(q))).sort(byTitle);
+  found = q ? shown : [];
   // 최근에 띄운 자료: 과목마다 한 줄(그 과목에서 마지막으로 띄운 것 ±2, 가나다 순) — 방금 띄운 과목이 위, 30일 넘게 안 띄운 과목은 숨김
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
-  const rows = [...new Set(shown.map(subjOf))].map((sub) => {
+  const rows = q ? [] : [...new Set(shown.map(subjOf))].map((sub) => {
     const same = shown.filter((d) => subjOf(d) === sub);
     const last = same.filter((d) => d.last_shown_at && d.last_shown_at >= since).sort((x, y) => y.last_shown_at.localeCompare(x.last_shown_at))[0];
     if (!last) return null;
@@ -82,15 +94,24 @@ function showPick() {
     return { sub, last, near: same.slice(from, from + 5) };
   }).filter(Boolean).sort((x, y) => y.last.last_shown_at.localeCompare(x.last.last_shown_at));
   $('pv-recent').innerHTML = rows.length ? `<h2>최근에 띄운 자료</h2>${rows.map((r) => `<div class="pv-row-near">
-      <span class="pv-sub">${esc(r.sub)}</span><div class="pv-grid pv-near">${r.near.map((d) => cardHtml(d, d === r.last)).join('')}</div></div>`).join('')}
-    <h2>${esc(tab)} <small>가나다 순</small></h2>` : '';
-  $('pv-grid').innerHTML = shown.map((d) => cardHtml(d, false)).join('')
-    || `<p class="pv-empty">${list.length ? `'${esc(tab)}' 과목 수업 자료가 아직 없어요.` : '아직 올린 수업 자료가 없어요. 선생님 화면 → 문제지 → 수업 자료에서 PDF를 올려 주세요.'}</p>`;
-  show('pv-pick'); $('pv-pick').scrollTop = 0;
+      <span class="pv-sub">${esc(r.sub)}</span><div class="pv-grid pv-near">${r.near.map((d) => cardHtml(d, d === r.last)).join('')}</div></div>`).join('')}` : '';
+  const head = q ? `<h2>찾은 자료 <small>${shown.length}개${shown.length === 1 ? ' · Enter를 누르면 열려요' : ''}</small></h2>` : `<h2>${esc(tab)} <small>가나다 순</small></h2>`;
+  let body;
+  if (!shown.length) body = `<p class="pv-empty">${q ? '찾는 자료가 없어요.' : list.length ? `'${esc(tab)}' 과목 수업 자료가 아직 없어요.` : '아직 올린 수업 자료가 없어요. 선생님 화면 → 문제지 → 수업 자료에서 PDF를 올려 주세요.'}</p>`;
+  else if (tab === '전체') {
+    const cols = [...SUBJECTS, '기타'].map((sub) => [sub, shown.filter((d) => (sub === '기타' ? !SUBJECTS.includes(d.subject) : d.subject === sub))]).filter(([, l]) => l.length);
+    body = `<div class="pv-cols">${cols.map(([sub, l]) => `<div class="pv-col"><h3>${esc(sub)} <small>${l.length}</small></h3>${l.map(rowHtml).join('')}</div>`).join('')}</div>`;
+  } else body = `<div class="pv-flow">${shown.map(rowHtml).join('')}</div>`;
+  $('pv-grid').innerHTML = head + body;
 }
 $('pv-tabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tab]'); if (!b) return;
-  tab = b.dataset.tab; showPick();
+  tab = b.dataset.tab; renderPick();
+});
+$('pv-q').addEventListener('input', renderPick);
+$('pv-q').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && found.length === 1) pick(found[0].id);
+  else if (e.key === 'Escape') { $('pv-q').value = ''; renderPick(); }
 });
 $('pv-recent').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) pick(b.dataset.id); });
 $('pv-grid').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) pick(b.dataset.id); });

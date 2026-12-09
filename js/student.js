@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=33';
+import { api, isDemo, demoByUrl } from './api.js?v=34';
 import { problemHtml, bodyHtml, mathText, fracText } from './paper.js?v=9';
 import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
@@ -19,7 +19,7 @@ function keptPin() {
   localStorage.removeItem(PIN_KEEP_KEY);
   return null;
 }             // 비밀번호는 이 창을 닫으면 사라짐 (sessionStorage)
-const VIEWS = ['view-login', 'view-home', 'view-notes', 'view-sets', 'view-result', 'view-record', 'view-class', 'view-task', 'view-note'];
+const VIEWS = ['view-login', 'view-home', 'view-notes', 'view-sets', 'view-result', 'view-record', 'view-class', 'view-task', 'view-note', 'view-practice'];
 let student = null; // { no, name, pin }
 let current = null; // { set, problems, answers, times, idx, done }
 
@@ -92,7 +92,7 @@ function logout() {
   localStorage.removeItem(PIN_KEEP_KEY);
   student = null;
   // 다른 학생이 들어올 수 있으니 앞 학생 자료를 비움
-  homeLoaded = false; lastRec = null; lastTime = null; lastSteps = null; lastNote = null; setCache = { sets: [], done: new Map(), tasks: [] };
+  homeLoaded = false; lastRec = null; lastTime = null; lastSteps = null; lastPrac = null; lastNote = null; setCache = { sets: [], done: new Map(), tasks: [] };
   setWho();
   $('in-pin').value = ''; $('in-pin2').value = '';
   resetNewBox();
@@ -160,10 +160,11 @@ $('font-tip-close').addEventListener('click', () => {
 async function loadAll() {
   const sets = await api.listOpenSets();
   const notes = await submitLeftovers(sets);
-  const [done, tasks, times, steps] = await Promise.all([doneSets(), api.listOpenTasks(student.no, student.name, student.pin).catch(() => []),
-    api.getTimeStats(student.no, student.name, student.pin).catch(() => null), api.getMySteps(student.no, student.name, student.pin).catch(() => null), loadNote()]);
+  const [done, tasks, times, steps, prac] = await Promise.all([doneSets(), api.listOpenTasks(student.no, student.name, student.pin).catch(() => []),
+    api.getTimeStats(student.no, student.name, student.pin).catch(() => null), api.getMySteps(student.no, student.name, student.pin).catch(() => null),
+    api.getPracticeList(student.no, student.name, student.pin).catch(() => null), loadNote()]);
   setCache = { sets, done, tasks };
-  lastTime = times; lastSteps = steps;
+  lastTime = times; lastSteps = steps; if (prac) lastPrac = prac;
   $('class-note').innerHTML = notes.map((n) => `<p>${esc(n)}</p>`).join('');
   $('class-note').classList.toggle('hidden', !notes.length);
 }
@@ -1012,9 +1013,13 @@ function renderHome() {
     const miss = list.filter((x) => x.q === '실수').sort((a, b) => a.acc - b.acc);
     if (concept.length) {
       const w = concept.find((x) => (lastNote || []).some((it) => it.category === x.c));
-      lines.push(['concept', '개념부터', fewNames(concept), '보기', w ? `go=wrong&c=${encodeURIComponent(w.c)}` : `go=type&c=${encodeURIComponent(concept[0].c)}`]);
+      const pc = !w && concept.find((x) => pracHas(x.c));
+      lines.push(['concept', '개념부터', fewNames(concept), pc ? '연습' : '보기', w ? `go=wrong&c=${encodeURIComponent(w.c)}` : pc ? `go=prac&c=${encodeURIComponent(pc.c)}` : `go=type&c=${encodeURIComponent(concept[0].c)}`]);
     }
-    if (speed.length) lines.push(['speed', '속도 연습', fewNames(speed), '보기', `go=type&c=${encodeURIComponent(speed[0].c)}`]);
+    if (speed.length) {
+      const pSp = speed.find((x) => pracHas(x.c));
+      lines.push(['speed', '속도 연습', fewNames(speed), pSp ? '연습' : '보기', pSp ? `go=prac&c=${encodeURIComponent(pSp.c)}` : `go=type&c=${encodeURIComponent(speed[0].c)}`]);
+    }
     if (miss.length) lines.push(['miss', '실수 줄이기', fewNames(miss), '보기', `go=type&c=${encodeURIComponent(miss[0].c)}`]);
   }
   const ups = speedUps();
@@ -1044,6 +1049,12 @@ function renderHome() {
   const weak = [...cats.values()].filter((c) => pct(c.ok, c.n) < DEFAULT_THRESHOLD).length;
   $('hm-rec-sub').innerHTML = !items.length ? '아직 푼 문제지가 없어요'
     : `전체 정답률 ${em(pct(base.filter((i) => i.is_correct).length, base.length) + '%')}${weak ? ` · 더 공부할 유형 ${weak}개` : ''}`;
+  // 유형별 연습: 연습 문제가 있을 때만
+  const pr = lastPrac || [];
+  $('hm-prac').classList.toggle('hidden', !pr.length);
+  document.querySelector('.home-menu').classList.toggle('four', !!pr.length);
+  const pDone = pr.filter((x) => x[4] > 0).length;
+  $('hm-prac-sub').innerHTML = pDone ? `푼 문제 ${em(pDone + '개')} / ${pr.length}개` : `문제 ${em(pr.length + '개')} · 횟수 제한 없음`;
 }
 // ---------------- 한 걸음 등산로 (처음 화면, 2026-12 사용자와 의논) ----------------
 // 누적 걸음 = 문제 풀기 +1 · 맞히기 +1 · 문제지 제출 +5 (찍은 답 · 빨리 넘긴 응시는 0, 서버 036 get_my_steps), 하루 100까지, 줄지 않음.
@@ -1126,30 +1137,32 @@ function renderClimb() {
   const box = $('climb');
   if (!homeLoaded || !lastSteps) { box.classList.add('hidden'); return; }
   const m = stepModel(lastSteps), sp = speedModel(lastTime);
-  const reached = CLIMB_STOPS.filter((s) => m.total >= s).length, top = m.total >= CLIMB_TOP;
-  const next = top ? null : CLIMB_STOPS.find((s) => m.total < s) ?? CLIMB_TOP;
+  // 정상(800)에 오르면 같은 학기 안에서 다음 산으로 (2번째 산 · 3번째 쉼터 …)
+  const mi = Math.floor(m.total / CLIMB_TOP), here = m.total - mi * CLIMB_TOP, mName = mi ? `${mi + 1}번째 산 · ` : '';
+  const reached = CLIMB_STOPS.filter((s) => here >= s).length, top = false;
+  const next = CLIMB_STOPS.find((s) => here < s) ?? CLIMB_TOP;
   // 새 쉼터 도착 알림 (한 번만)
-  const seenKey = `math-quiz-climb-seen:${student.no}:${m.sem.key}`, seen = Number(localStorage.getItem(seenKey) || 0), lvl = reached + (top ? 1 : 0);
-  const arrived = lvl > seen ? (top ? '정상에 도착했어요!' : `${reached}번째 쉼터에 도착했어요!`) : '';
+  const seenKey = `math-quiz-climb-seen:${student.no}:${m.sem.key}`, seen = Number(localStorage.getItem(seenKey) || 0), lvl = mi * (CLIMB_STOPS.length + 1) + reached;
+  const arrived = lvl > seen ? (!reached && mi ? `${mi === 1 ? '첫' : `${mi}번째`} 산 정상에 올랐어요! 이제 ${mi + 1}번째 산이에요` : `${mName}${reached}번째 쉼터에 도착했어요!`) : '';
   if (lvl !== seen) localStorage.setItem(seenKey, String(lvl));
   const sg = sp.cur == null ? `<span class="muted">맞힌 문제가 ${SPEED_MIN}개 넘으면 속도 등급이 나와요 (지금 ${sp.n}개)</span>`
     : `<b class="cl-g">${sp.cur}등급</b>${sp.prev != null ? ` <span class="muted">지난주 ${sp.prev}등급</span>${sp.cur < sp.prev ? ` ${TREND_UP}` : ''}` : ''}${sp.best != null && sp.best < sp.cur ? ` <span class="muted">· 학기 최고 ${sp.best}등급</span>` : ''}`;
   const dayLine = (x) => { const d = kstDate(x.at); return `<li><span>${d.getUTCMonth() + 1}/${d.getUTCDate()}(${'일월화수목금토'[d.getUTCDay()]})</span><span class="muted">문제 ${x.solved}개 풀기 · ${x.correct}개 맞힘${x.submit ? ` · 제출 ${x.submit}번` : ''}</span><b>+${x.steps}</b></li>`; };
   box.innerHTML = `
     <button type="button" class="climb-main" aria-expanded="${climbOpen}">
-      <div class="climb-head"><b>한 걸음 등산로</b><span class="muted small">${m.sem.name}${m.peaks ? ` · 오른 산 ${m.peaks}개` : ''}</span><span class="climb-total"><b>${m.total.toLocaleString()}</b> 걸음</span></div>
+      <div class="climb-head"><b>한 걸음 등산로</b><span class="muted small">${m.sem.name}${mi ? ` · ${mi + 1}번째 산` : ''}${m.peaks ? ` · 지난 학기 오른 산 ${m.peaks}개` : ''}</span><span class="climb-total"><b>${m.total.toLocaleString()}</b> 걸음</span></div>
       ${arrived ? `<div class="climb-arrive">${ICON_SPARK}${arrived}</div>` : ''}
       ${climbSvg()}
-      <div class="climb-sub">${top ? '정상에 올랐어요! 걸음은 계속 쌓여요' : `${reached ? `${reached}번째 쉼터 지남 · ` : ''}${next === CLIMB_TOP ? '정상' : `${CLIMB_STOPS.indexOf(next) + 1}번째 쉼터`}까지 <b>${next - m.total}걸음</b>`}
+      <div class="climb-sub">${top ? '정상에 올랐어요! 걸음은 계속 쌓여요' : `${mName}${reached ? `${reached}번째 쉼터 지남 · ` : ''}${next === CLIMB_TOP ? '정상' : `${CLIMB_STOPS.indexOf(next) + 1}번째 쉼터`}까지 <b>${next - here}걸음</b>`}
         <span class="muted"> · 이번 주 +${m.week}</span></div>
     </button>
     <div class="climb-speed"><span class="cl-lab">풀이 속도</span>${sg}</div>
     <div class="climb-more${climbOpen ? '' : ' hidden'}">
-      <p class="muted small">문제 풀기 +1 · 맞히기 +1 · 문제지 제출 +5 (하루 ${STEP_DAY_MAX}걸음까지, 찍은 답은 빼요)<br>속도 등급: 최근 맞힌 ${SPEED_N}문제를 문제마다 등급별 목표 시간과 비교한 가운데 값이에요 (예상 등급)</p>
+      <p class="muted small">문제 풀기 +1 · 맞히기 +1 · 문제지 제출 +5 (오답노트 · 유형별 연습도 들어가요, 하루 ${STEP_DAY_MAX}걸음까지, 찍은 답은 빼요, 정상에 오르면 다음 산)<br>속도 등급: 최근 맞힌 ${SPEED_N}문제를 문제마다 등급별 목표 시간과 비교한 가운데 값이에요 (예상 등급)</p>
       ${m.weekDays.length ? `<ul class="climb-days">${m.weekDays.map(dayLine).join('')}</ul>` : '<p class="muted small">이번 주에는 아직 걸음이 없어요. 문제지를 풀면 올라가요.</p>'}
     </div>`;
   box.classList.remove('hidden');
-  placeClimb(box, m.total);
+  placeClimb(box, here);
 }
 $('climb').addEventListener('click', (ev) => {
   if (!ev.target.closest('.climb-main')) return;
@@ -1170,11 +1183,13 @@ $('today-body').addEventListener('click', (ev) => {
   if (p.get('go') === 'todo') { doneFilter = 'todo'; showSets(); }
   else if (p.get('go') === 'twin') startTwins();
   else if (p.get('go') === 'wrong') openGallery(c);
+  else if (p.get('go') === 'prac') startPractice(c);
   else goRecType(c);
 });
 $('hm-sets').addEventListener('click', () => { doneFilter = 'all'; showSets(); });
 $('hm-note').addEventListener('click', () => showNotes());
 $('hm-rec').addEventListener('click', () => showRecord());
+$('hm-prac').addEventListener('click', () => showPractice());
 
 // ---------------- 오답노트 화면 (처음 화면 메뉴에서) ----------------
 async function showNotes() {
@@ -1457,6 +1472,115 @@ $('nt-main').addEventListener('touchend', (e) => {
   const n = galList().length, i = ns.i + (dx < 0 ? 1 : -1);
   if (i >= 0 && i < n) { ns.i = i; galRender(); }
 });
+// ---------------- 유형별 연습 (037, 2026-12 사용자와 의논) ----------------
+// 문제 은행의 '연습 문제'를 유형을 골라 한 문제씩. 횟수 제한 · 3일 기다림 없음, 낼 때마다 정답 · 해설.
+// 안 푼 것(쉬운 것부터) → 마지막에 틀린 것 → 오래전에 푼 것 순. 걸음 · 속도 등급에는 들어가고 정답률 · 교사 문제지 계산에는 안 들어감.
+let lastPrac = null, ps = null;
+const PR = { id: 0, subj: 1, cat: 2, diff: 3, n: 4, lastOk: 5, everOk: 6, at: 7 };
+const pracHas = (c) => (lastPrac || []).some((x) => x[PR.cat] === c);
+const stars = (n) => '★'.repeat(n);
+async function showPractice(cat = null) {
+  $('global-error').textContent = '';
+  ps = null;
+  show('view-practice');
+  $('pr-title').textContent = '유형별 연습';
+  $('pr-sub').textContent = '유형을 고르면 한 문제씩 나와요 · 횟수 제한 없음 · 정답률엔 안 들어가요';
+  if (lastPrac) renderPracList(cat); else $('pr-main').innerHTML = '<div class="card"><p class="muted">불러오는 중…</p></div>';
+  try { lastPrac = await api.getPracticeList(student.no, student.name, student.pin); renderPracList(cat); }
+  catch (e) { if (isAuthError(e.message)) { authFailed(e.message); return; } $('pr-main').innerHTML = `<div class="card"><p class="error">${esc(e.message)}</p></div>`; }
+}
+let pracSubj = null;
+function renderPracList(focus = null) {
+  const all = lastPrac || [];
+  if (!all.length) { $('pr-main').innerHTML = '<div class="card"><p class="muted">아직 연습 문제가 없어요. 선생님이 넣으면 여기에 보여요.</p></div>'; return; }
+  const subjects = [...new Set(all.map((x) => x[PR.subj]))].sort((a, b) => SUBJECTS.indexOf(a) - SUBJECTS.indexOf(b));
+  const want = focus ? all.find((x) => x[PR.cat] === focus)?.[PR.subj] : null;
+  if (want) pracSubj = want;
+  if (!subjects.includes(pracSubj)) { const sv = localStorage.getItem(SUBJECT_KEY); pracSubj = subjects.includes(sv) ? sv : subjects[0]; }
+  const cats = new Map();
+  for (const x of all.filter((x) => x[PR.subj] === pracSubj)) {
+    const c = cats.get(x[PR.cat]) || { c: x[PR.cat], n: 0, tried: 0, ok: 0, wrong: 0, lo: 9, hi: 0 };
+    c.n++; if (x[PR.n]) c.tried++; if (x[PR.everOk]) c.ok++; if (x[PR.lastOk] === false) c.wrong++;
+    c.lo = Math.min(c.lo, x[PR.diff]); c.hi = Math.max(c.hi, x[PR.diff]);
+    cats.set(c.c, c);
+  }
+  const weak = new Set(lastRec?.items?.length ? typeData().list.filter((x) => ['개념', '보충', '연습'].includes(x.q)).map((x) => x.c) : []);
+  $('pr-main').innerHTML = `
+    ${subjects.length > 1 ? `<div class="pr-subj">${subjects.map((sj) => `<button type="button" class="${sj === pracSubj ? 'on' : ''}" data-pr-subj="${esc(sj)}">${esc(sj)}</button>`).join('')}</div>` : ''}
+    <div class="card pr-list">${[...cats.values()].map((c) => `
+      <button type="button" class="pr-row${c.c === focus ? ' flash' : ''}" data-pr-cat="${esc(c.c)}">
+        <span class="pr-name"><b>${esc(c.c)}</b>${weak.has(c.c) ? '<span class="pr-tag">추천</span>' : ''}<span class="muted small">${stars(c.lo)}${c.hi > c.lo ? ` ~ ${stars(c.hi)}` : ''} · ${c.n}문제</span></span>
+        <span class="pr-bar"><i style="width:${Math.round(100 * c.tried / c.n)}%"></i></span>
+        <span class="pr-stat small">${c.tried < c.n ? `푼 문제 <b>${c.tried}</b> / ${c.n}` : '<span class="good">다 풀어 봤어요 ✓</span>'}${c.wrong ? ` · <span class="pr-wrong">다시 풀 것 ${c.wrong}</span>` : ''}</span>
+        <span class="pr-go">${c.tried < c.n || c.wrong ? '풀기' : '또 풀기'} ›</span>
+      </button>`).join('')}</div>`;
+  if (focus) $('pr-main').querySelector('.pr-row.flash')?.scrollIntoView({ block: 'center' });
+}
+// 다음 문제: 안 푼 것(쉬운 것부터) → 마지막에 틀린 것(오래된 것부터) → 맞힌 것 중 가장 오래전에 푼 것
+function pracNext(cat, skip = null) {
+  const xs = (lastPrac || []).filter((x) => x[PR.cat] === cat && x[PR.id] !== skip);
+  const rank = (x) => (!x[PR.n] ? 0 : x[PR.lastOk] === false ? 1 : 2);
+  xs.sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? a[PR.diff] - b[PR.diff] : String(a[PR.at]).localeCompare(String(b[PR.at]))));
+  return xs[0] || (lastPrac || []).find((x) => x[PR.id] === skip) || null;
+}
+function startPractice(cat) {
+  if (!pracHas(cat)) { showPractice(); return; }
+  ps = { cat, done: 0, ok: 0, last: null };
+  show('view-practice');
+  $('pr-title').textContent = cat;
+  prShow();
+}
+// 그 문제를 보고 있는 동안만 시간을 셈 (화면을 내리면 멈춤)
+const prTime = () => (ps?.t0 != null ? ps.acc + (Date.now() - ps.t0) : ps?.acc || 0);
+document.addEventListener('visibilitychange', () => {
+  if (!ps || ps.res) return;
+  if (document.hidden) { ps.acc = prTime(); ps.t0 = null; } else if (ps.t0 == null) ps.t0 = Date.now();
+});
+async function prShow() {
+  const x = pracNext(ps.cat, ps.last);
+  const xs = (lastPrac || []).filter((y) => y[PR.cat] === ps.cat), tried = xs.filter((y) => y[PR.n]).length;
+  $('pr-sub').innerHTML = `푼 문제 <b>${tried}</b> / ${xs.length}${ps.done ? ` · 이번에 ${ps.done}문제 중 <b>${ps.ok}개</b> 맞힘` : ''}`;
+  $('pr-main').innerHTML = '<div class="card"><p class="muted">불러오는 중…</p></div>';
+  window.scrollTo(0, 0);
+  let q;
+  try { q = await api.getPracticeProblem(student.no, student.name, student.pin, x[PR.id]); }
+  catch (e) { $('pr-main').innerHTML = `<div class="card"><p class="error">${esc(e.message)}</p></div>`; return; }
+  Object.assign(ps, { q, x, res: null, acc: 0, t0: document.hidden ? null : Date.now() });
+  $('pr-main').innerHTML = `<div class="card paper nt-paper">
+    <div class="nt-tag"><span class="tw-chip ${!x[PR.n] ? 'new' : x[PR.lastOk] === false ? 'due' : 'ok'}">${!x[PR.n] ? '새 문제' : x[PR.lastOk] === false ? '다시 풀기' : `${x[PR.n] + 1}번째 풀기`}</span> <span class="muted small">${esc(ps.cat)} · ${stars(x[PR.diff])}</span></div>
+    <div class="nt-q">${problemHtml(q, '', null)}</div>
+    <div class="nt-act"><button type="button" class="soft pr-list-btn">유형 목록</button><button type="button" class="primary pr-submit">답 내기</button></div></div>`;
+}
+async function prSubmit(btn) {
+  const q = ps.q, box = $('pr-main');
+  const given = q.kind === 'choice' ? (box.querySelector('.choice[aria-pressed="true"]')?.dataset.val || '') : (box.querySelector('.short-input')?.value || '').trim();
+  if (!given) { alert(q.kind === 'choice' ? '답을 골라 주세요.' : '답을 입력해 주세요.'); return; }
+  btn.disabled = true;
+  const secs = Math.round(prTime() / 1000);
+  let res;
+  try { res = await api.submitPractice(student.no, student.name, student.pin, q.id, given, secs); }
+  catch (e) { alert(e.message); btn.disabled = false; return; }
+  ps.res = res; ps.t0 = null; ps.done++; if (res.is_correct) ps.ok++; ps.last = q.id;
+  const x = ps.x; x[PR.n]++; x[PR.lastOk] = !!res.is_correct; if (res.is_correct) x[PR.everOk] = true; x[PR.at] = new Date().toISOString();
+  const xs = (lastPrac || []).filter((y) => y[PR.cat] === ps.cat);
+  $('pr-sub').innerHTML = `푼 문제 <b>${xs.filter((y) => y[PR.n]).length}</b> / ${xs.length} · 이번에 ${ps.done}문제 중 <b>${ps.ok}개</b> 맞힘`;
+  box.querySelectorAll('.nt-q button, .nt-q input').forEach((el) => { el.disabled = true; });
+  box.querySelector('.nt-act').outerHTML = `<div class="tw-res ${res.is_correct ? 'ok' : 'no'}">${res.is_correct ? '맞혔어요!' : '아쉬워요. 해설을 읽고 다음에 다시 나오면 풀어 봐요.'}
+      <div class="small">내 답 ${fmtAnswer(q, given)} / 정답 <b>${fmtAnswer(q, res.answer)}</b> · ${secs < 60 ? `${secs}초` : `${Math.floor(secs / 60)}분 ${secs % 60}초`}</div></div>
+    ${res.explanation ? `<div class="exp"><div class="exp-h">해설</div><div class="paper-text exp-body">${expHtml(res.explanation)}</div></div>` : ''}
+    <div class="nt-act"><button type="button" class="soft pr-list-btn">유형 목록</button><button type="button" class="primary pr-next">다음 문제 ▶</button></div>`;
+}
+$('pr-back').addEventListener('click', () => { if (ps) showPractice(ps.cat); else { showHome(); } });
+$('pr-main').addEventListener('click', (ev) => {
+  const t = ev.target;
+  const ch = t.closest('.choice');
+  if (ch && !ch.disabled) { ch.closest('.q-choices').querySelectorAll('.choice').forEach((y) => y.setAttribute('aria-pressed', String(y === ch))); return; }
+  const sj = t.closest('[data-pr-subj]'); if (sj) { pracSubj = sj.dataset.prSubj; renderPracList(); return; }
+  const r = t.closest('[data-pr-cat]'); if (r) { startPractice(r.dataset.prCat); return; }
+  if (t.closest('.pr-submit')) { prSubmit(t.closest('.pr-submit')); return; }
+  if (t.closest('.pr-next')) { prShow(); return; }
+  if (t.closest('.pr-list-btn')) showPractice(ps?.cat);
+});
 // 풀이 시간: 목표 등급(9등급제) 기준 시간과 비교. 기준 시간 = 그 문제를 처음 푼 학생 모두를
 // '맞힌 학생(빠른 순) → 틀린 학생' 순으로 줄 세웠을 때 그 등급 끝자리 학생의 시간. 끝자리가 틀린 학생이면 '맞히기만 하면 달성'
 const TARGET_KEY = 'math-quiz-target-grade', PERIOD_KEY = 'math-quiz-time-period';
@@ -1473,6 +1597,7 @@ const idxOf = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : n
 // 시간 계산 (내 기록 카드와 목록 위 알림이 같이 씀)
 // period 'all': 변화 = 가장 최근 문제지 vs 그 전 / 'month' · 'week': 그 기간 vs 그 전
 function timeModel(rows, grade, period = 'all') {
+  rows = rows.filter((r) => r.src !== 'practice');   // 연습(037)은 문제지 비교에서 뺌 (속도 등급에는 들어감)
   const gi = grade - 1;
   const enough = (r) => Array.isArray(r.targets) || (r.n_all ?? 0) >= TIME_MIN_TAKERS;   // 035부터 예상 시간이 있어 늘 비교
   const tgt = (r) => (r.targets || [])[gi] ?? null;
@@ -1518,7 +1643,7 @@ const trendHtml = (prev, now, label) => {
 // 기간 상자는 둘 다에 적용(정답률은 그 기간에 마지막으로 푼 문제지만)
 // 유형별 정답률 × 시간 진단 (내 기록 '유형별' 카드와 처음 화면 '오늘 할 일'이 같이 씀)
 function typeData() {
-  const rows = lastTime, items = lastRec?.items || [];
+  const rows = lastTime ? lastTime.filter((r) => r.src !== 'practice') : lastTime, items = lastRec?.items || [];
   const th = DEFAULT_THRESHOLD, g = targetGrade, P = timePeriod, plabel = PERIODS[P][0];
   const hardFrom = Number($('f-rec-level').value) + 1;
   const days = PERIODS[P][1], from = days ? new Date(Date.now() - days * 864e5).toISOString() : '';
@@ -1662,6 +1787,7 @@ setupBack(() => {
   if (cur === 'view-class') { $('cl-list').click(); return true; }   // 푸는 중: '목록으로 나갈까요?' 확인
   if (cur === 'view-task') { $('tk-back').click(); return true; }
   if (cur === 'view-note') { showNotes(); return true; }
+  if (cur === 'view-practice' && ps) { showPractice(ps.cat); return true; }
   if (cur === 'view-result') { showSets(); return true; }
   showHome();
   return true;

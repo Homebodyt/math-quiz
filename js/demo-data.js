@@ -58,6 +58,19 @@ function rng(seed) {
   return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
 }
 
+// 데모 연습 문제 (037): 쌍둥이 문제를 본떠 연습 문제로 (옛 데모 저장본에도 한 번 넣음)
+export function seedPractice(db) {
+  if (db.practiceSeeded) return false;
+  db.practiceSeeded = true;
+  const subj = new Map();
+  for (const st of db.sets) for (const id of st.problem_ids) subj.set(id, st.subject || '확률과 통계');
+  db.problems.filter((p) => p.twin_of).forEach((t, k) => {
+    db.problems.push({ id: `demo-pr${k + 1}`, category: t.category, kind: t.kind, body: t.body, choices: t.choices, answer: t.answer, explanation: t.explanation,
+      difficulty: t.difficulty, practice: true, subject: subj.get(t.twin_of) || '확률과 통계', created_at: t.created_at });
+  });
+  return true;
+}
+
 export function makeDemoData() {
   const rand = rng(20261205);
   // 문제지 날짜: 약 45일 · 37일 · 13일 · 4일 전 (기간 '최근 1주 · 한 달' 보기용). 마지막 문제지(실전 점검)가 며칠 전이 되도록 오늘 기준으로 날짜를 정함 (기간 '최근 1주 · 한 달' 보기용)

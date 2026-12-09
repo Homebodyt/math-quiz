@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=33';
+import { api, isDemo, demoByUrl } from './api.js?v=34';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
@@ -487,11 +487,22 @@ $('dash-content').addEventListener('click', async (e) => {
   if (g) { picks.stu = g.dataset.gotoStu; setDashView('stu'); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 });
 
+// 유형별 연습(037): 정답률과 따로 한 줄 — 푼 문제 수 · 맞힌 비율 · 최근 7일
+function pracLine(prac) {
+  if (!prac?.length) return '';
+  const pids = new Set(prac.map((t) => t.problem_id)), ok = prac.filter((t) => t.is_correct).length;
+  const wk = prac.filter((t) => Date.now() - new Date(t.created_at) < 7 * 864e5).length;
+  const cats = new Map();
+  for (const t of prac) { const c = state.problems.find((p) => p.id === t.problem_id)?.category; if (c) cats.set(c, (cats.get(c) || 0) + 1); }
+  const top = [...cats].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c, n]) => `${esc(c)} ${n}`).join(' · ');
+  return `<p class="small prac-sum">유형별 연습 <b>${prac.length}번</b> (${pids.size}문제) · 맞힘 ${pct(ok, prac.length)}%${wk ? ` · 최근 7일 ${wk}번` : ''} <span class="muted">(정답률엔 안 들어감${top ? ` · ${top}` : ''})</span></p>`;
+}
 async function openStudent(no) {
   const th = threshold();
   let src;
   let tries;
-  try { [src, tries] = await Promise.all([getDetail('stu:' + no, { student_no: no }), api.listTwinTries({ student_no: no }).catch(() => [])]); } catch (e) { fail(e); return; }
+  let prac = [];
+  try { [src, tries, prac] = await Promise.all([getDetail('stu:' + no, { student_no: no }), api.listTwinTries({ student_no: no }).catch(() => []), api.listPracticeTries({ student_no: no }).catch(() => [])]); } catch (e) { fail(e); return; }
   const tw = new Map(tries.map((t) => [t.problem_id, t.is_correct || t.review_ok === true]));   // 비슷한 문제 또는 3일 뒤 복습으로 해결
   const a = analyze(src);
   const s = a.stuList.find((x) => x.no === no);
@@ -532,6 +543,7 @@ async function openStudent(no) {
         <div class="bar-track"><div class="bar-fill" style="width:${c.acc}%"></div><div class="bar-thresh" style="left:${th}%"></div></div>
         <div class="val"><span class="pct">${c.acc}%</span> <span class="muted small">(${c.ok}/${c.n})</span> ${c.acc < th ? '<span class="flag">⚠</span>' : ''}</div></div>`).join('')}</div>
     <p class="muted small" style="margin:4px 0 0">유형을 누르면 그 유형의 틀린 문제가 펼쳐져요.</p>
+    ${pracLine(prac)}
     <h3 style="margin-top:16px">틀린 문제 (${wrong.length})</h3>
     ${twPids.length ? `<p class="small tw-sum" style="margin:0 0 6px">오답노트 해결 <b class="good">${twOk}</b> / ${twPids.length} <span class="muted">(비슷한 문제 있는 문항 · 풀어 봄 ${twTried})</span></p>` : ''}
     ${wrong.length ? [...wg.entries()].sort((x, y) => y[1].length - x[1].length).map(([c, list]) => `
@@ -680,7 +692,7 @@ function renderBank() {
   $('bank-count').textContent = `${list.length}문항`;
   $('bank-list').innerHTML = list.map((p) => `
     <li class="problem-li"><div class="grow">
-      <div class="meta"><span class="pill blue">${esc(p.category)}</span><span class="pill">${p.kind === 'choice' ? '객관식' : '단답형'}</span>${p.label ? `<span class="pill">학습지 ${esc(p.label)}번</span>` : ''}<span class="pill diff-pill" title="난이도">${stars(p.difficulty)}</span></div>
+      <div class="meta"><span class="pill blue">${esc(p.category)}</span><span class="pill">${p.kind === 'choice' ? '객관식' : '단답형'}</span>${p.label ? `<span class="pill">학습지 ${esc(p.label)}번</span>` : ''}<span class="pill diff-pill" title="난이도">${stars(p.difficulty)}</span>${p.practice ? `<span class="pill prac-pill" title="학생 유형별 연습에 보임">연습 · ${esc(p.subject || '확률과 통계')}</span>` : ''}</div>
       <div class="body">${fracText(p.body)}</div>
       ${imgHtml(p.image_url, 'thumb')}
       ${p.kind === 'choice' ? `<div class="small muted">${(p.choices || []).map((c, i) => `${CHOICE_MARKS[i]} ${fracText(c)}`).join('&nbsp;&nbsp; ')}</div>` : ''}
@@ -734,6 +746,12 @@ function openProblemDialog(p, orig = null) {
   $('p-diff').value = String(p?.difficulty || orig?.difficulty || localStorage.getItem('math-quiz-teacher-diff') || 2);
   $('p-kind').value = p?.kind || orig?.kind || 'choice';
   $('p-twin-note').classList.toggle('hidden', !orig);
+  // 연습 문제 (037): 쌍둥이는 연습이 될 수 없음
+  $('p-prac-box').classList.toggle('hidden', !!orig);
+  $('p-subj').innerHTML = SUBJECTS.map((x) => `<option>${esc(x)}</option>`).join('');
+  $('p-prac').checked = !orig && !!p?.practice;
+  $('p-subj').value = p?.subject || localStorage.getItem('math-quiz-teacher-prac-subj') || '확률과 통계';
+  $('p-subj-wrap').classList.toggle('hidden', !$('p-prac').checked);
   if (orig) $('p-twin-note').innerHTML = `오답노트용 비슷한 문제예요. 원래 문제: <b>${esc(short(orig.body, 60))}</b><br>문제지에는 들어가지 않고, 이 문제를 틀린 학생이 해설을 본 뒤 1번 풀어요.`;
   $('p-body').value = p?.body || '';
   document.querySelectorAll('#p-choices input').forEach((inp, i) => { inp.value = p?.choices?.[i] ?? ''; });
@@ -748,6 +766,7 @@ function openProblemDialog(p, orig = null) {
   $('dlg-problem').showModal();
 }
 $('btn-new-problem').addEventListener('click', () => openProblemDialog(null));
+$('p-prac').addEventListener('change', () => $('p-subj-wrap').classList.toggle('hidden', !$('p-prac').checked));
 $('form-problem').addEventListener('submit', async (e) => {
   e.preventDefault();
   const kind = $('p-kind').value;
@@ -759,7 +778,9 @@ $('form-problem').addEventListener('submit', async (e) => {
     explanation: $('p-exp').value.trim() || null,
     label: $('p-label').value.trim() || null,
     difficulty: Number($('p-diff').value) || 2,
+    practice: !twinOrig && $('p-prac').checked, subject: $('p-subj').value,
   };
+  if (p.practice) localStorage.setItem('math-quiz-teacher-prac-subj', p.subject);
   if (twinOrig) { p.twin_of = twinOrig.id; p.category = twinOrig.category; } else localStorage.setItem('math-quiz-teacher-diff', String(p.difficulty));
   if (kind === 'choice' && choices.some((c) => !c)) { $('p-error').textContent = '보기 5개를 모두 입력하세요.'; return; }
   if (!p.answer) { $('p-error').textContent = '정답을 입력하세요.'; return; }

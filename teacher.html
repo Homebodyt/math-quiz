@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>수학 한 걸음 교무실</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=122">
+  <link rel="stylesheet" href="css/style.css?v=123">
   <link rel="manifest" href="manifest-teacher.webmanifest?v=7">
   <link rel="icon" href="icons/teacher-192.png?v=4">
   <link rel="apple-touch-icon" href="icons/teacher-192.png?v=4">
@@ -197,6 +197,10 @@
           <label class="field auto"><span>형식</span><select id="p-kind"><option value="choice">객관식 (5지선다)</option><option value="short">단답형</option></select></label>
         </div>
         <datalist id="cat-options"></datalist>
+        <div class="prac-edit" id="p-prac-box">
+          <label class="check-line"><input id="p-prac" type="checkbox"> <span><b>연습 문제</b> <span class="muted small">학생 '유형별 연습'에 보임 · 횟수 제한 없음 · 정답률엔 안 들어감</span></span></label>
+          <label class="field auto hidden" id="p-subj-wrap"><span>과목</span><select id="p-subj"></select></label>
+        </div>
         <label class="field"><span>문제</span><textarea id="p-body" required rows="4" placeholder="x² − 5x + 6 = 0 의 두 근의 합은?"></textarea></label>
         <div class="field">
           <span class="muted small">그림 (선택 · 그래프, 도형 등)</span>
@@ -451,6 +455,6 @@
   </dialog>
 
   <div id="tooltip" class="tooltip hidden" role="tooltip"></div>
-  <script type="module" src="js/teacher.js?v=73"></script>
+  <script type="module" src="js/teacher.js?v=74"></script>
 </body>
 </html>

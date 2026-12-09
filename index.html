@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>수학 한 걸음</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=122">
+  <link rel="stylesheet" href="css/style.css?v=123">
   <!-- 주소가 …/math-quiz/ 로 끝나면 …/index.html 로 (설치한 앱 범위가 index.html 이라서) -->
   <script>if (location.pathname.endsWith('/')) history.replaceState(null, '', location.pathname + 'index.html' + location.search + location.hash);</script>
   <link rel="manifest" href="manifest-student.webmanifest?v=4">
@@ -74,6 +74,7 @@
         <button type="button" class="hm main" id="hm-sets"><span class="hm-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><span class="hm-t"><b>문제지 풀기</b><span id="hm-sets-sub"></span></span><span class="hm-ar">›</span></button>
         <button type="button" class="hm" id="hm-note"><span class="hm-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h9l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M8.5 13.5l2.5 2.5 4.5-5"/></svg></span><span class="hm-t"><b>오답노트</b><span id="hm-note-sub"></span></span><span id="hm-note-n" class="hm-badge hidden"></span><span class="hm-ar">›</span></button>
         <button type="button" class="hm" id="hm-rec"><span class="hm-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span class="hm-t"><b>내 기록</b><span id="hm-rec-sub"></span></span><span class="hm-ar">›</span></button>
+        <button type="button" class="hm hidden" id="hm-prac"><span class="hm-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V6a2 2 0 0 1 2-2h12v13H6a2 2 0 0 0-2 2.5zM6 21h12v-4"/><path d="M9 8.5h5M9 11.5h3"/></svg></span><span class="hm-t"><b>유형별 연습</b><span id="hm-prac-sub"></span></span><span class="hm-ar">›</span></button>
       </nav>
     </section>
 
@@ -252,6 +253,15 @@
       <div id="nt-main"></div>
     </section>
 
+    <!-- 7. 유형별 연습 (연습 문제, 횟수 제한 없음) -->
+    <section id="view-practice" class="hidden">
+      <div class="card nt-top">
+        <div class="card-head"><h1 id="pr-title">유형별 연습</h1><button id="pr-back" class="auto">뒤로</button></div>
+        <div id="pr-sub" class="muted small"></div>
+      </div>
+      <div id="pr-main"></div>
+    </section>
+
     <div id="global-error" class="error"></div>
   </main>
 
@@ -280,6 +290,6 @@
       <p class="muted small">틀린 문제만 풀어도 다시 풀기 1번을 써요. 다음 다시 풀기는 3일 뒤부터 할 수 있어요. 점수는 전에 맞힌 문제까지 합쳐서 계산해요.</p>
     </div>
   </dialog>
-  <script type="module" src="js/student.js?v=77"></script>
+  <script type="module" src="js/student.js?v=78"></script>
 </body>
 </html>

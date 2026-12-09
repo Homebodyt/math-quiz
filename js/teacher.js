@@ -1540,7 +1540,7 @@ $('form-deck').addEventListener('submit', async (e) => {
       const f = $('dk-file').files[0];
       if (!f) throw new Error('PDF 파일을 골라 주세요.');
       $('dk-progress').textContent = 'PDF를 그림으로 바꾸는 중…';
-      const { pdfToImages } = await import('./deck.js?v=1');
+      const { pdfToImages } = await import('./deck.js?v=2');
       const blobs = await pdfToImages(f, (i, n) => { $('dk-progress').textContent = `그림으로 바꾸는 중 ${i} / ${n}장`; });
       await api.createDeck(title, setId, blobs, (i, n) => { $('dk-progress').textContent = `올리는 중 ${i} / ${n}장`; });
       toast(`${blobs.length}장을 올렸어요`);

@@ -127,7 +127,7 @@ const supabaseApi = {
   async listFeedback(setId) { return ok(await (await client()).from('feedback').select('student_no, problem_id, understood').eq('set_id', setId)); },
   // 비밀번호 초기화: 학생은 남기고 비밀번호만 비움 → 가입 기간이 아니어도 본인이 새로 정함
   async resetStudentPin(no) { ok(await (await client()).from('students').update({ pin_hash: null, failed_count: 0, locked_until: null }).eq('student_no', no)); },
-  async deleteStudent(no) { ok(await (await client()).from('students').delete().eq('student_no', no)); },
+  async deleteStudent(no) { ok(await (await client()).rpc('delete_student', { p_no: no })); },   // 041: 풀이 기록까지 모두
   async updateStudent(oldNo, no, name) { ok(await (await client()).rpc('update_student', { p_old_no: oldNo, p_new_no: no, p_new_name: name })); },
   async listStudents() { return ok(await (await client()).rpc('list_students')); },
   // 가입 받기: 열면 24시간 뒤 저절로 닫힘. 닫히는 시각(없으면 null)
@@ -659,7 +659,15 @@ const demoApi = {
     return delay([...g.values()]);
   },
   async resetStudentPin(no) { const db = load(); if (db.students?.[no]) db.students[no].pin = null; save(db); },
-  async deleteStudent(no) { const db = load(); if (db.students) delete db.students[no]; save(db); },
+  async deleteStudent(no) {   // 041 과 같게: 계정 + 그 학번의 기록 모두
+    const db = load(), mine = (x) => x.student_no === no, gone = new Set(db.attempts.filter(mine).map((a) => a.id));
+    if (db.students) delete db.students[no];
+    db.attempts = db.attempts.filter((a) => !gone.has(a.id));
+    db.responses = db.responses.filter((r) => !gone.has(r.attempt_id));
+    for (const k of ['work', 'practiceTries', 'twinTries', 'taskSubs', 'liveSeen']) if (Array.isArray(db[k])) db[k] = db[k].filter((x) => !mine(x) && !gone.has(x.attempt_id));
+    for (const k of Object.keys(db.feedback || {})) if (k.startsWith(no + '|')) delete db.feedback[k];
+    save(db);
+  },
   async updateStudent(oldNo, no, name) {
     const db = load(); no = String(no).trim(); name = String(name).trim();
     if (!no || !name) throw new Error('학번과 이름을 입력하세요.');

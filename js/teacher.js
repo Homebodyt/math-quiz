@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=37';
+import { api, isDemo, demoByUrl } from './api.js?v=38';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
@@ -675,7 +675,7 @@ $('stu-list').addEventListener('click', async (e) => {
       if (!confirm(`${r.dataset.name}(${r.dataset.reset}) 학생의 비밀번호를 초기화할까요?\n학생이 다음에 로그인할 때 새 비밀번호를 정합니다. 풀이 기록은 그대로 남습니다.`)) return;
       await api.resetStudentPin(r.dataset.reset); toast('비밀번호를 초기화했습니다');
     } else if (d) {
-      if (!confirm(`${d.dataset.name}(${d.dataset.delStu}) 학생을 삭제할까요?\n이 학번으로 다시 들어오려면 가입 받기가 열려 있어야 해요. 풀이 기록은 남습니다.`)) return;
+      if (!confirm(`${d.dataset.name}(${d.dataset.delStu}) 학생을 삭제할까요?\n이 학생의 풀이 기록(문제지 · 연습 · 수행평가 · 이해 표시)도 모두 지워지고 되돌릴 수 없어요.\n비밀번호를 잊은 거라면 '비밀번호 초기화'를 쓰세요.`)) return;
       await api.deleteStudent(d.dataset.delStu); toast('삭제했습니다');
     } else return;
     renderStudents();

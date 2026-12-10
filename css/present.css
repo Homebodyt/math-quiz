@@ -331,3 +331,16 @@ body.pv-rot .pv-bar button { padding: 6px 10px; }
   .pv-tabs { width: 100%; max-width: 100%; min-width: 0; overscroll-behavior-x: contain; }
   .pv-pick { overflow-x: hidden; }
 }
+/* 051 풀이 시작 · 마감 카운트다운 · 진행 막대 */
+.pv-explain.go { background: #2f7d4f !important; color: #fff !important; font-weight: 700; }
+.pv-explain.glow { background: #e0b27a !important; color: #2b2520 !important; font-weight: 700; box-shadow: 0 0 0 3px rgba(224, 178, 122, .35); }
+.pv-prog { display: inline-block; width: 90px; height: 8px; border-radius: 4px; background: rgba(241, 233, 220, .25); overflow: hidden; margin-left: 4px; }
+.pv-prog i { display: block; height: 100%; background: #e0b27a; border-radius: 4px; transition: width .6s; }
+.pv-cd { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); z-index: 70; display: flex; align-items: center; gap: 10px;
+  background: rgba(43, 37, 32, .95); color: #f1e9dc; padding: 10px 14px 10px 22px; border-radius: 999px; font-size: 20px; box-shadow: 0 6px 24px rgba(0, 0, 0, .3); }
+.pv-cd b { font-size: 40px; color: #f3c98b; min-width: 1.3em; text-align: center; font-variant-numeric: tabular-nums; line-height: 1; }
+.pv-cd button { background: #c0533f; color: #fff; padding: 8px 16px; border-radius: 999px; font-size: 17px; font-weight: 700; }
+.pv-cd button.pv-ghost { background: transparent; color: #f1e9dc; border: 1px solid rgba(241, 233, 220, .5); font-weight: 500; }
+@media (max-width: 760px) { .pv-cd { font-size: 15px; gap: 6px; padding: 6px 8px 6px 14px; } .pv-cd b { font-size: 28px; } .pv-cd button { padding: 6px 10px; font-size: 14px; } }
+.pv-prog { width: 64px; }
+.pv-bar { overflow-x: auto; scrollbar-width: none; }

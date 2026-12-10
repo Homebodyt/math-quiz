@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=46';
+import { api, isDemo, demoByUrl } from './api.js?v=47';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
@@ -987,7 +987,37 @@ function liveHead() {
     : '<span class="muted small">[수업 시작]을 누르면 학생 태블릿 목록 맨 위에 이 문제지가 뜨고, 펜으로 풀이를 쓰며 풀어요.</span>';
   $('lv-toggle').textContent = s.live_on ? '수업 끝' : s.live_at ? '새 수업 시작' : '수업 시작';
   $('lv-toggle').classList.toggle('danger-btn', !!s.live_on);
+  solveHead();
 }
+// 051 풀이 시작 · 끝 (발표 화면과 같은 단계, 서버 기준): 대기 → [풀이 시작] → [풀이 끝](10초 뒤 마감, 학생 화면에 카운트다운) → [바로 마감] · [취소]
+function solveHead() {
+  const s = live.set, ph = s.live_on ? live.phase || 'wait' : null;
+  const left = ph === 'closing' ? Math.max(0, Math.ceil((live.endAt - Date.now()) / 1000)) : 0;
+  $('lv-solve').classList.toggle('hidden', !ph || ph === 'closed');
+  $('lv-solve-cancel').classList.toggle('hidden', ph !== 'closing');
+  if (ph) $('lv-solve').textContent = { wait: '풀이 시작', solve: '풀이 끝', closing: `바로 마감 · ${left}초`, closed: '' }[ph];
+  if (ph === 'closing' && left <= 0) live.phase = 'closed';
+  if (ph) $('lv-state').querySelector('.lv-ph')?.remove();
+  if (ph) $('lv-state').insertAdjacentHTML('beforeend', ` <span class="muted small lv-ph">· ${{ wait: '풀이 시작 전(학생은 대기 화면)', solve: '풀이 중', closing: '마감 중', closed: '풀이 끝' }[ph]}</span>`);
+}
+async function solvePhase() {
+  if (!live.set?.live_on) { live.phase = null; return; }
+  try { const r = await api.getLiveFocus(live.set.id); if (live.phase === 'wait' && r.phase && r.phase !== 'wait') live.solveSeen = Date.now(); live.phase = r.phase || 'wait'; live.endAt = r.end_in != null ? Date.now() + r.end_in * 1000 : 0; } catch { /* 다음에 */ }
+}
+let solveT = null;
+async function solveDo(act) {
+  $('lv-solve').disabled = true;
+  try {
+    const r = await api.setSolve(live.set.id, act);
+    if (act === 'start') live.solveSeen = Date.now();
+    live.phase = r.phase; live.endAt = r.end_in != null ? Date.now() + r.end_in * 1000 : 0;
+    solveHead(); renderLive();
+  } catch (e) { alert(e.message); }
+  finally { $('lv-solve').disabled = false; }
+}
+$('lv-solve').addEventListener('click', () => solveDo({ wait: 'start', solve: 'end', closing: 'now' }[live.phase || 'wait'] || 'start'));
+$('lv-solve-cancel').addEventListener('click', () => solveDo('cancel'));
+solveT = setInterval(() => { if (live.phase === 'closing' && $('dlg-live').open) solveHead(); }, 500);
 $('lv-toggle').addEventListener('click', async () => {
   const s = live.set;
   const msg = s.live_on ? '수업을 끝낼까요?\n학생 기기에서 쓴 데까지 15초 안에 자동으로 제출돼요. (아무것도 안 쓴 학생은 제출되지 않아요)'
@@ -1006,6 +1036,7 @@ $('lv-toggle').addEventListener('click', async () => {
   finally { $('lv-toggle').disabled = false; }
 });
 async function pollLive() {
+  await solvePhase(); if (live.set) solveHead();
   if (!live.liveAt) { renderLive(); return; }
   try {
     const r = await api.liveBoard(live.set.id, live.liveAt, live.since);
@@ -1033,7 +1064,9 @@ function liveStatus(no) {
   if (live.set.live_on && x.away_since) return { k: 'away', t: `자리 비움 · ${fmtDur((now - Date.parse(x.away_since)) / 1e3)}째` };
   if (!x.answered && !x.wrote) {
     if (!live.set.live_on) return { k: 'idle', t: '⚠ 아무것도 안 함 · 제출 안 됨' };
-    if (now - Date.parse(x.first_at) > LV_IDLE_MS) return { k: 'idle', t: '⚠ 아무것도 안 함' };
+    if (live.set.live_on && (live.phase || 'wait') === 'wait') return { k: 'on', t: '풀이 시작 기다림' };   // 051
+    const base = Math.max(Date.parse(x.first_at), Date.parse(live.set.solve_at || 0) || 0, live.solveSeen || 0);
+    if (now - base > LV_IDLE_MS) return { k: 'idle', t: '⚠ 아무것도 안 함' };
   }
   if (!live.set.live_on) return { k: 'lost', t: '제출 안 됨' };
   if (now - Date.parse(x.seen_at) > LV_LOST_MS) return { k: 'lost', t: '연결 끊김' };

@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/present-192.png?v=2">
   <meta name="apple-mobile-web-app-title" content="한 걸음 발표">
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/present.css?v=22">
+  <link rel="stylesheet" href="css/present.css?v=23">
 </head>
 <body>
   <!-- 발표 전용 화면 (030): 로그인 없이 수업 코드로 그 수업 자료만. 학생 이름 · 점수는 나오지 않음 -->
@@ -132,6 +132,9 @@
     <button type="button" data-ink="fold" class="ifold" aria-label="필기 도구 접기" title="도구 접기"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button>
   </div>
   <div id="pv-toast" class="pv-toast hidden"></div>
-  <script type="module" src="js/present.js?v=28"></script>
+  <!-- 051: 풀이 마감 카운트다운 (10초) -->
+  <div id="pv-cd" class="pv-cd hidden" role="status"><span>풀이 마감까지</span><b id="pv-cd-n">10</b><span>초</span>
+    <button type="button" id="pv-cd-now">바로 마감</button><button type="button" id="pv-cd-cancel" class="pv-ghost">취소</button></div>
+  <script type="module" src="js/present.js?v=29"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=46';
+import { api, isDemo, demoByUrl } from './api.js?v=47';
 import { problemHtml, bodyHtml, mathText, fracText } from './paper.js?v=9';
 import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
@@ -19,7 +19,7 @@ function keptPin() {
   localStorage.removeItem(PIN_KEEP_KEY);
   return null;
 }             // 비밀번호는 이 창을 닫으면 사라짐 (sessionStorage)
-const VIEWS = ['view-login', 'view-home', 'view-notes', 'view-sets', 'view-result', 'view-record', 'view-class', 'view-focus', 'view-task', 'view-note', 'view-practice'];
+const VIEWS = ['view-login', 'view-home', 'view-notes', 'view-sets', 'view-result', 'view-record', 'view-class', 'view-wait', 'view-focus', 'view-task', 'view-note', 'view-practice'];
 let student = null; // { no, name, pin }
 let current = null; // { set, problems, answers, times, idx, done }
 
@@ -346,6 +346,7 @@ $('set-list').addEventListener('click', async (ev) => {
   b.disabled = true;
   try {
     let problems = await api.getSetProblems(b.dataset.set);
+    if (!problems.length) { alert('지금 수업 중인 문제지예요.\n선생님이 [풀이 시작]을 누르면 열려요. 맨 위 ‘수업 중’ 칸으로 들어와 기다려 주세요.'); return; }   // 051
     problems.forEach((p, i) => { p.label = labelOf(p, i); });   // 일부만 풀어도 원래 번호가 보이게
     let onlyWrong = false, resume = null;
     // 풀던 답이 저장돼 있으면 이어서 풀지 묻기
@@ -511,7 +512,17 @@ function classTouched() {
 async function enterClass(s) {
   const tries = setCache.done.get(s.id) || [];
   if (tries.length >= MAX_TRIES) { alert(`이 문제지는 이미 ${MAX_TRIES}번 다 풀었어요.\n수업 모드로는 풀 수 없어요. [해설]로 다시 보세요.`); return; }
+  // 051: 선생님이 [풀이 시작]을 눌러야 문제가 열림 → 그전엔 대기 화면. 마감이 지났으면 풀던 것이 있을 때만 들어가 제출
+  let f = null;
+  try { f = await api.getLiveFocus(s.id); } catch { /* 문제 받기에서 다시 확인 */ }
+  if (f?.phase === 'wait') { showWait(s); return; }
+  if (f?.phase === 'closed') {
+    const d0 = loadDraft(s.id);
+    const has = d0 && sameTime(d0.classLive, s.live_at) && (Object.values(d0.answers || {}).some((v) => String(v ?? '').trim() !== '') || Object.values(d0.works || {}).some((w) => w));
+    if (!has) { alert('이번 수업 풀이 시간이 끝났어요.\n선생님 설명을 들어 주세요.'); return; }
+  }
   let problems = await api.getSetProblems(s.id);
+  if (!problems.length) { showWait(s); return; }
   problems.forEach((p, i) => { p.label = labelOf(p, i); });
   // 같은 수업에서 풀던 것이 있으면 묻지 않고 이어서
   const d = loadDraft(s.id);
@@ -524,6 +535,60 @@ async function enterClass(s) {
   classPing();
   clearInterval(classTimer); classTimer = setInterval(classPing, 15000);
   watchLive(s.id, s.title, s.live_at);   // 048: 선생님이 설명을 시작하면 3초 안에 알게
+  if (f) applyPhase(f);
+}
+// ---------------- 풀이 시작 전 대기 · 마감 카운트다운 (051, 2026-12 사용자와 의논) ----------------
+let waitT = null, waitSet = null, waitPinged = 0;
+function showWait(s) {
+  waitSet = s;
+  $('wt-title').textContent = s.title;
+  document.body.classList.add('in-class');
+  show('view-wait');
+  clearInterval(waitT); waitT = setInterval(waitCheck, 2000);
+  waitPing();
+}
+function stopWait() { clearInterval(waitT); waitT = null; waitSet = null; document.body.classList.remove('in-class'); }
+function waitPing() {   // 선생님 화면에 '들어옴'으로 보이게
+  if (!waitSet) return;
+  waitPinged = Date.now();
+  api.livePing(waitSet.id, student.no, student.name, student.pin, { answered: 0, wrote: 0, cur: null, active: false, pen: PEN_DEVICE }).catch(() => {});
+}
+let waitBusy = false;
+async function waitCheck() {
+  if (!waitSet || $('view-wait').classList.contains('hidden')) { if (waitSet && $('view-class').classList.contains('hidden')) stopWait(); else { clearInterval(waitT); waitT = null; } return; }
+  if (waitBusy || document.visibilityState !== 'visible') return;
+  waitBusy = true;
+  try {
+    const s = waitSet, r = await api.getLiveFocus(s.id);
+    if (waitSet !== s) return;
+    if (!r.live_on || !sameTime(r.live_at, s.live_at)) { stopWait(); alert('수업이 끝났어요.'); showHome(); return; }
+    if (r.phase && r.phase !== 'wait') { clearInterval(waitT); waitT = null; waitSet = null; await enterClass(s); return; }
+    if (Date.now() - waitPinged > 15000) waitPing();
+  } catch { /* 인터넷이 잠깐 끊긴 것 등은 다음 확인 때 */ }
+  finally { waitBusy = false; }
+}
+$('wt-list').addEventListener('click', () => { stopWait(); showHome(); });
+// 선생님이 [풀이 끝]을 누르면 10초 카운트다운(서버가 알려 준 남은 초로) → 0이 되면 쓴 데까지 제출. [취소]면 다시 풀기
+function applyPhase(r) {
+  if (!current || current.mode !== 'class' || current.done || !r || !r.phase) return;
+  if (r.phase === 'closing' && r.end_in != null) current.deadline = Date.now() + r.end_in * 1000;
+  else if (r.phase === 'closed') current.deadline = Date.now();
+  else current.deadline = null;
+  deadlineTick();
+}
+function deadlineTick() {
+  const on = !!current && current.mode === 'class' && !current.done && !!current.deadline;
+  $('cl-dl').classList.toggle('hidden', !on);
+  if (!on) return;
+  const left = Math.ceil((current.deadline - Date.now()) / 1000);
+  $('cl-dl-n').textContent = String(Math.max(0, left));
+  if (left <= 0 && !current.closing) { current.closing = true; closeSubmit(); }
+}
+async function closeSubmit() {
+  const empty = !answeredCount() && !wroteCount();
+  await explainSubmit('풀이 시간이 끝나서 쓴 데까지 자동으로 제출했어요.');
+  $('cl-dl').classList.add('hidden');
+  if (empty) showHome();
 }
 // 풀기 화면 열기 (수업 · 혼자 풀기 같이)
 function openSolve() {
@@ -548,6 +613,7 @@ function openSolve() {
   let lastSave = performance.now();
   clockTimer = setInterval(() => {
     tickClock();
+    deadlineTick();
     if (performance.now() - lastSave > 10000) { lastSave = performance.now(); saveDraft(); }   // 10초마다 저장
   }, 500);
 }
@@ -670,6 +736,7 @@ async function classPing() {
       { answered: answeredCount(), wrote: wroteCount(), cur: current.idx + 1, active, away: !!awayAt, awayN: current.awayN || 0, awaySecs: current.awaySecs || 0, pen: PEN_DEVICE, solved: solvedCount() });
     if (workDirty.size) flushWork();
     if (current.mode === 'class' && !current.done && (!r.live_on || !sameTime(r.live_at, current.classLive))) await classEnded();
+    else applyPhase(r);
   } catch (e) {
     current.touched = current.touched || active;
     setSaveState('offline');
@@ -777,18 +844,21 @@ async function focusCheck() {
   try {
     const r = await api.getLiveFocus(watch.setId);
     if (!r.live_on || !sameTime(r.live_at, watch.liveAt)) { unwatch(); if (fx) await focusEnd(true); return; }
+    if (!r.explain && current?.mode === 'class' && current.set.id === watch.setId) applyPhase(r);
     if (r.explain) await focusOn(r); else if (fx) await focusEnd();
   } catch { /* 인터넷이 잠깐 끊긴 것 등은 다음 확인 때 */ }
   finally { focusBusy = false; }
 }
 // 수업에서 풀던 중이면 쓴 데까지 제출 (아무것도 안 했으면 제출하지 않음)
-async function explainSubmit() {
+async function explainSubmit(note = '선생님이 설명을 시작해서 쓴 데까지 자동으로 제출했어요.') {
+  if (current.submitting || current.done) return;
+  current.submitting = true;
   tStop();
   leaveClass();
   if (!answeredCount() && !wroteCount()) { current.done = true; clearDraft(current.set.id); return; }
   await flushWork();
-  current.autoNote = '선생님이 설명을 시작해서 쓴 데까지 자동으로 제출했어요.';
-  await submitNow($('cl-error'));
+  current.autoNote = note;
+  try { await submitNow($('cl-error')); } finally { current.submitting = false; }
 }
 async function focusOn(r) {
   if (!fx) {
@@ -2126,7 +2196,8 @@ setupBack(() => {
   const cur = VIEWS.find((v) => !$(v).classList.contains('hidden'));
   if (!student || cur === 'view-home' || cur === 'view-login') return false;
   if (cur === 'view-focus') return true;   // 선생님 설명 중: 뒤로 버튼으로 못 나감 (설명이 끝나면 저절로)
-  if (cur === 'view-class') { $('cl-list').click(); return true; }   // 푸는 중: '목록으로 나갈까요?' 확인
+  if (cur === 'view-class') { $('cl-list').click(); return true; }
+  if (cur === 'view-wait') { $('wt-list').click(); return true; }   // 푸는 중: '목록으로 나갈까요?' 확인
   if (cur === 'view-task') { $('tk-back').click(); return true; }
   if (cur === 'view-note') { showNotes(); return true; }
   if (cur === 'view-practice' && cs) { chalBack(); return true; }

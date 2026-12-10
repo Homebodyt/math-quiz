@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>수학 한 걸음 교무실</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=133">
+  <link rel="stylesheet" href="css/style.css?v=134">
   <link rel="manifest" href="manifest-teacher.webmanifest?v=7">
   <link rel="icon" href="icons/teacher-192.png?v=4">
   <link rel="apple-touch-icon" href="icons/teacher-192.png?v=4">
@@ -388,6 +388,8 @@
   <dialog id="dlg-live" class="dlg-live">
     <div class="lv-head">
       <div class="lv-titles"><strong id="lv-title"></strong><div id="lv-state"></div></div>
+      <button id="lv-solve" type="button" class="primary auto hidden"></button>
+      <button id="lv-solve-cancel" type="button" class="auto hidden">취소</button>
       <button id="lv-toggle" type="button" class="primary auto"></button>
       <button type="button" class="auto" data-close>닫기</button>
     </div>
@@ -465,6 +467,6 @@
   </dialog>
 
   <div id="tooltip" class="tooltip hidden" role="tooltip"></div>
-  <script type="module" src="js/teacher.js?v=87"></script>
+  <script type="module" src="js/teacher.js?v=88"></script>
 </body>
 </html>

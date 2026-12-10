@@ -125,6 +125,7 @@ const supabaseApi = {
   },
   // 수업 모드 (교사): 시작/끝 → { live_on, live_at }
   async setLive(setId, on) { return ok(await (await client()).rpc('set_live', { p_set_id: setId, p_on: on })); },
+  async setSolve(setId, act) { return unwrap(ok(await (await client()).rpc('set_solve', { p_set_id: setId, p_act: act }))); },
   // 수업 화면: 참여 기록 · (since 이후 바뀐) 펜 풀이 · 이 수업 뒤 제출
   async liveBoard(setId, liveAt, since = null) {
     const c = await client();
@@ -191,6 +192,8 @@ const supabaseApi = {
   async presentStatus(code, deck) { return unwrap(ok(await (await client()).rpc('present_status', { p_code: code, p_deck: deck }))); },
   // 설명 시간 (048): 시작/끝 · 학생 화면에 띄울 문제(null = 문제 없이 '설명 중') · 해설 열기
   async presentExplain(code, deck, on) { return unwrap(ok(await (await client()).rpc('present_explain', { p_code: code, p_deck: deck, p_on: on }))); },
+  // 풀이 시작 · 끝 (051): act = start · end(10초 뒤, 카운트다운 중이면 바로) · now · cancel → { phase, end_in }
+  async presentSolve(code, deck, act) { return unwrap(ok(await (await client()).rpc('present_solve', { p_code: code, p_deck: deck, p_act: act }))); },
   async presentFocus(code, deck, pid, reveal = false) { return unwrap(ok(await (await client()).rpc('present_focus', { p_code: code, p_deck: deck, p_pid: pid, p_reveal: reveal }))); },
   // 학생: { live_on, live_at, explain, focus, reveal } (비밀번호 없이, 3초마다)
   async getLiveFocus(setId) { return ok(await (await client()).rpc('get_live_focus', { p_set_id: setId })); },
@@ -235,7 +238,7 @@ const supabaseApi = {
     const rows = ok(await (await client()).from('problem_sets').select('*, set_items(problem_id, position), set_challenges(problem_id, position), set_examples(problem_id, position)').order('created_at', { ascending: false }));
     return rows.map((s) => ({
       id: s.id, title: s.title, is_open: s.is_open, mode: s.mode || 'all', subject: s.subject || '확률과 통계', kind: kindOf(s), created_at: s.created_at,
-      live_on: !!s.live_on, live_at: s.live_at || null, live_ended_at: s.live_ended_at || null,
+      live_on: !!s.live_on, live_at: s.live_at || null, live_ended_at: s.live_ended_at || null, solve_at: s.solve_at || null, solve_end_at: s.solve_end_at || null,
       problem_ids: (s.set_items || []).sort((a, b) => a.position - b.position).map((i) => i.problem_id),
       challenge_ids: (s.set_challenges || []).sort((a, b) => a.position - b.position).map((i) => i.problem_id),
       example_ids: (s.set_examples || []).sort((a, b) => a.position - b.position).map((i) => i.problem_id),
@@ -486,6 +489,24 @@ function demoExSeed(db) {
 const demoCodeOk = (db, code) => !!(db.presentCode && db.presentCode.code === String(code || '').trim() && new Date(db.presentCode.until) > new Date());
 // 설명 중 (048): 수업 중이고 설명 시작이 이번 수업 시작보다 나중
 const demoExplaining = (s) => !!s.live_on && !!s.explain_at && !!s.live_at && s.explain_at > s.live_at;
+// 051 풀이 단계 (SQL solve_phase와 같게): wait · solve · closing · closed
+function demoPhase(s) {
+  if (!s.live_on) return null;
+  if (!s.solve_at || !s.live_at || s.solve_at < s.live_at) return 'wait';
+  if (!s.solve_end_at || s.solve_end_at < s.solve_at) return 'solve';
+  return Date.parse(s.solve_end_at) > Date.now() ? 'closing' : 'closed';
+}
+const demoEndIn = (s) => (demoPhase(s) === 'closing' ? Math.round(Math.max(0, Date.parse(s.solve_end_at) - Date.now()) / 100) / 10 : null);
+function demoSolveAct(s, act) {
+  if (!s) throw new Error('문제지를 찾을 수 없어요.');
+  if (!s.live_on) throw new Error('수업 중일 때만 할 수 있어요.');
+  const ph = demoPhase(s), now = Date.now(), iso = (t) => new Date(t).toISOString();
+  if (act === 'start') Object.assign(s, { solve_at: iso(Math.max(now, Date.parse(s.live_at) + 1)), solve_end_at: null, explain_at: null, focus_pid: null, focus_reveal: false });
+  else if (act === 'end' && (ph === 'solve' || ph === 'closing')) s.solve_end_at = iso(ph === 'closing' ? now : now + 10000);
+  else if (act === 'now' && (ph === 'solve' || ph === 'closing')) s.solve_end_at = iso(now);
+  else if (act === 'cancel' && ph === 'closing') s.solve_end_at = null;
+  return { phase: demoPhase(s), end_in: demoEndIn(s) };
+}
 const demoDeckByCode = (db, code, deck) => (demoCodeOk(db, code) ? (db.decks || []).find((d) => d.id === deck) : null);
 const demoApi = {
   async listOpenSets() {
@@ -497,6 +518,7 @@ const demoApi = {
     const db = load();
     const s = db.sets.find((x) => x.id === setId && x.is_open);
     if (!s) throw new Error('지금은 풀 수 없는 문제지입니다.');
+    if (demoPhase(s) === 'wait') return delay([]);   // 051: 풀이 시작 전엔 문제를 주지 않음
     return delay(s.problem_ids.map((pid, i) => {
       const p = db.problems.find((x) => x.id === pid);
       return { id: p.id, position: i + 1, category: p.category, kind: p.kind, body: p.body, choices: p.choices, image_url: p.image_url || null, label: p.label || null, hints: p.hints || null };
@@ -905,7 +927,8 @@ const demoApi = {
     const res = s.live_at ? db.attempts.filter((a) => a.set_id === s.id && a.in_class && a.created_at >= s.live_at).length : 0;
     return delay({ set: { id: s.id, title: s.title }, live_on: !!s.live_on, live_at: s.live_at || null, total,
       joined: seen.length, done: seen.filter((x) => x.submitted_at || (x.answered || 0) >= total).length, submitted: seen.filter((x) => x.submitted_at).length, results: res,
-      explain: demoExplaining(s) });
+      answered: seen.reduce((a, x) => a + (x.submitted_at ? total : Math.min(x.answered || 0, total)), 0),
+      phase: demoPhase(s), end_in: demoEndIn(s), explain: demoExplaining(s) });
   },
   async presentExplain(code, deck, on) {
     const db = load(); if (!demoCodeOk(db, code)) throw new Error('코드 시간이 지났어요. 선생님 화면에서 코드를 다시 받아 주세요.');
@@ -913,8 +936,18 @@ const demoApi = {
     const s = d && db.sets.find((x) => x.id === d.set_id);
     if (!s) throw new Error('이 자료에 연결된 문제지가 없어요.');
     if (on && !s.live_on) throw new Error('수업 중일 때만 설명을 시작할 수 있어요.');
+    if (on && ['solve', 'closing'].includes(demoPhase(s))) s.solve_end_at = new Date().toISOString();
     Object.assign(s, { explain_at: on ? new Date(Math.max(Date.now(), Date.parse(s.live_at || 0) + 1)).toISOString() : null, focus_pid: null, focus_reveal: false });
     save(db); return delay({ explain: on });
+  },
+  async presentSolve(code, deck, act) {
+    const db = load(); if (!demoCodeOk(db, code)) throw new Error('코드 시간이 지났어요. 선생님 화면에서 코드를 다시 받아 주세요.');
+    const d = demoDeckByCode(db, code, deck);
+    if (!d?.set_id) throw new Error('이 자료에 연결된 문제지가 없어요.');
+    const r = demoSolveAct(db.sets.find((x) => x.id === d.set_id), act); save(db); return delay(r);
+  },
+  async setSolve(setId, act) {
+    const db = load(); const r = demoSolveAct(db.sets.find((x) => x.id === setId), act); save(db); return delay(r);
   },
   async presentFocus(code, deck, pid, reveal = false) {
     const db = load(); if (!demoCodeOk(db, code)) throw new Error('코드 시간이 지났어요.');
@@ -929,7 +962,7 @@ const demoApi = {
     const s = load().sets.find((x) => x.id === setId && x.is_open);
     if (!s) return { live_on: false, explain: false };
     const ex = demoExplaining(s);
-    return { live_on: !!s.live_on, live_at: s.live_at || null, explain: ex, focus: ex ? s.focus_pid || null : null, reveal: ex && !!s.focus_reveal };
+    return { live_on: !!s.live_on, live_at: s.live_at || null, phase: demoPhase(s), end_in: demoEndIn(s), explain: ex, focus: ex ? s.focus_pid || null : null, reveal: ex && !!s.focus_reveal };
   },
   async saveFocusNote(setId, problemId, no, name, pin, data) {
     if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('처음 화면에서 비밀번호를 먼저 정하세요.');
@@ -1110,7 +1143,7 @@ const demoApi = {
       if (solved != null) x.solved = solved;
       save(db);
     }
-    return delay({ live_on: !!s.live_on, live_at: s.live_at || null });
+    return delay({ live_on: !!s.live_on, live_at: s.live_at || null, phase: demoPhase(s), end_in: demoEndIn(s) });
   },
   async saveWork(setId, problemId, no, name, pin, data) {
     if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('처음 화면에서 비밀번호를 먼저 정하세요.');
@@ -1129,7 +1162,7 @@ const demoApi = {
   async setLive(setId, on) {
     const db = load(); const s = db.sets.find((x) => x.id === setId);
     const now = new Date().toISOString();
-    if (on) Object.assign(s, { live_on: true, live_at: now, live_ended_at: null, is_open: true });
+    if (on) Object.assign(s, { live_on: true, live_at: now, live_ended_at: null, is_open: true, solve_at: null, solve_end_at: null });
     else if (s.live_on) Object.assign(s, { live_on: false, live_ended_at: now });
     save(db);
     return delay({ live_on: !!on, live_at: s.live_at });

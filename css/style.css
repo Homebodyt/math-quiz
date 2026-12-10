@@ -1953,3 +1953,7 @@ body.no-pen #view-focus .cl-problem { max-height: none; flex: 1; border-bottom: 
 @media (max-width: 640px) {
   .exp-body, .nt-ans { font-size: min(16px, calc((100vw - 34px) / 28.5)); line-height: 1.78; }
 }
+/* 051 풀이 시작 전 대기 · 마감 카운트다운 */
+#view-wait:not(.hidden) { display: flex; flex-direction: column; height: 100vh; height: 100dvh; background: var(--surface); }
+.cl-dl { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 6px 12px 0; padding: 10px 14px; border-radius: 14px; background: #3a2f25; color: #fff; font-weight: 600; }
+.cl-dl b { font-size: 1.6rem; min-width: 1.4em; text-align: center; font-variant-numeric: tabular-nums; color: #f3c98b; }

@@ -362,7 +362,7 @@ function demoWeekStart() {
   return new Date(Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate() - dow) - 9 * 3600e3).toISOString();
 }
 function demoSpeedRanks(db) {
-  const until = demoWeekStart(), weekAgo = new Date(new Date(until) - 7 * 864e5).toISOString();
+  const until = demoWeekStart(), from = new Date(new Date(until) - 14 * 864e5).toISOString();
   const atts = new Map(db.attempts.map((a) => [a.id, a])), prob = new Map(db.problems.map((p) => [p.id, p]));
   const fast = demoFastAttempts(db), fastOk = demoFastOk(db);
   const rs = [...db.responses.filter((r) => !r.carried && atts.has(r.attempt_id)).map((r) => ({ ...r, no: atts.get(r.attempt_id).student_no, at: atts.get(r.attempt_id).created_at })),
@@ -379,8 +379,8 @@ function demoSpeedRanks(db) {
   const list = [];
   for (const [no, xs] of by) {
     xs.sort((a, b) => b.at.localeCompare(a.at));
-    const recent = xs.slice(0, 20), nWeek = xs.filter((x) => x.at >= weekAgo).length;
-    if (nWeek >= 5 && recent.length >= 10) list.push({ no, cls: no.slice(0, 3), grade: no[0], idx: recent.reduce((a, x) => a + x.ratio, 0) / recent.length });
+    const win = xs.filter((x) => x.at >= from), recent = win.slice(0, 20);   // 최근 2주 중 최근 20개
+    if (win.length >= 10) list.push({ no, cls: no.slice(0, 3), grade: no[0], idx: recent.reduce((a, x) => a + x.ratio, 0) / recent.length });
   }
   const rank = (x, key) => 1 + list.filter((y) => y[key] === x[key] && y.idx < x.idx).length;
   for (const x of list) { x.cls_rank = rank(x, 'cls'); x.grade_rank = rank(x, 'grade'); }

@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=36';
+import { api, isDemo, demoByUrl } from './api.js?v=37';
 import { problemHtml, bodyHtml, mathText, fracText } from './paper.js?v=9';
 import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
@@ -1186,7 +1186,7 @@ function speedCelebrate(sp, semKey) {
   if (wk && (lastRank.grade_top || lastRank.cls_rank)) {
     const t = lastRank.grade_top ? 'top' : 'r' + lastRank.cls_rank;
     if (!localStorage.getItem(k(`${wk}:${t}`))) todo.push([k(`${wk}:${t}`), sp.cur, lastRank.grade_top ? '이번 주 학년 속도 1위!' : `이번 주 우리 반 속도 ${lastRank.cls_rank}등!`,
-      '지난주에 꾸준히, 빠르게 풀었어요.<br>이번 주 동안 표시가 붙어 있어요.']);
+      '최근 2주 동안 꾸준히, 빠르게 풀었어요.<br>이번 주 동안 표시가 붙어 있어요.']);
   }
   if (!todo.length) return;
   celeQueue.push(...todo.filter(([key]) => !celeQueue.some((q) => q[0] === key)));

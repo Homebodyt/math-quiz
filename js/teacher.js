@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=36';
+import { api, isDemo, demoByUrl } from './api.js?v=37';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
@@ -461,9 +461,9 @@ function speedBoardHtml() {
   const by = new Map();
   for (const r of list) { const c = classOf(r[0]); if (!by.has(c)) by.set(c, []); by.get(c).push(r); }
   const medal = (k) => `<span class="sb-m m${k}">${k}</span>`;
-  return `<details class="speed-board"><summary><b>이번 주 속도 1·2·3등</b> <span class="muted small">${w ? `${w.getUTCMonth() + 1}/${w.getUTCDate()}(월)부터 · ` : ''}지난주 5문제 이상 맞힌 학생 중 · 학생은 본인 것만 봐요</span></summary>
+  return `<details class="speed-board"><summary><b>이번 주 속도 1·2·3등</b> <span class="muted small">${w ? `${w.getUTCMonth() + 1}/${w.getUTCDate()}(월)부터 · ` : ''}최근 2주 10문제 이상 맞힌 학생 중 · 학생은 본인 것만 봐요</span></summary>
     ${by.size ? [...by].map(([c, rs]) => `<div class="sb-row"><span class="sb-cls">${esc(c)}</span>${rs.filter((r) => r[2] <= 3).map((r) => `<button type="button" class="sb-who" data-goto-stu="${esc(r[0])}">${medal(r[2])}${esc(r[1] || r[0])}${r[3] ? '<span class="sb-top">학년 1위</span>' : ''}</button>`).join('')}</div>`).join('')
-      : '<p class="muted small" style="margin:6px 0 0">아직 순위에 든 학생이 없어요. (지난주 맞힌 문제 5개 이상 · 맞힌 문제 10개 이상이어야 해요)</p>'}
+      : '<p class="muted small" style="margin:6px 0 0">아직 순위에 든 학생이 없어요. (최근 2주 동안 맞힌 문제가 10개 이상이어야 해요)</p>'}
 </details>`;
 }
 const stuMatch = (t) => !stuQuery || t.replace(/\s/g, '').includes(stuQuery.replace(/\s/g, ''));

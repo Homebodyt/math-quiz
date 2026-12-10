@@ -1045,6 +1045,8 @@ function renderHome() {
   $('hm-note-n').textContent = q.length; $('hm-note-n').classList.toggle('hidden', !q.length);
   // 지금 할 일이 있는 메뉴만 진한 아이콘(2026-12 사용자와 의논: 늘 문제지 풀기만 진하면 뜻이 없음)
   $('hm-sets').classList.toggle('main', !!(todo.length || retry.length));
+  const setsN = todo.length + retry.length;   // 지금 풀 수 있는 문제지 수 (사용자 요청: 오답노트처럼 빨간 숫자)
+  $('hm-sets-n').textContent = setsN; $('hm-sets-n').classList.toggle('hidden', !setsN);
   $('hm-note').classList.toggle('main', !!q.length);
   const items = lastRec?.items || [], hardFrom = Number($('f-rec-level').value) + 1;
   const base = items.filter((it) => (it.difficulty || 2) < hardFrom);

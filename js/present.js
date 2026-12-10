@@ -171,7 +171,43 @@ function fullscreen() {
   else document.documentElement.requestFullscreen?.().catch(() => toast('이 브라우저는 전체 화면을 못 해요. F11 키를 눌러 보세요.'));
 }
 $('pv-full').addEventListener('click', fullscreen);
-document.addEventListener('fullscreenchange', () => { document.body.classList.toggle('pv-fs', !!document.fullscreenElement); $('pv-full').textContent = document.fullscreenElement ? '전체 화면 끝' : '전체 화면'; barWake(); });
+document.addEventListener('fullscreenchange', () => { document.body.classList.toggle('pv-fs', !!document.fullscreenElement); $('pv-full').textContent = document.fullscreenElement ? '전체 화면 끝' : '전체 화면'; barWake(); rotUi(); });
+
+// ── 폰: 가로로 보기 (2026-12 사용자 요청: 폰을 돌리면 가로 화면, 버튼으로도)
+// 폰을 돌리면 화면이 저절로 가로 배치가 됨(css). 버튼은 전체 화면 + 가로 고정(screen.orientation.lock),
+// 그게 안 되는 폰(아이폰 등 · 자동 회전 잠금)은 화면을 css로 90도 돌려 보여 줌(body.pv-rot)
+const isPhone = () => matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
+const isLand = () => document.body.classList.contains('pv-rot') || matchMedia('(orientation: landscape)').matches;
+let rotLocked = false;
+function rotUi() {
+  if (rotLocked && !document.fullscreenElement) rotLocked = false;   // 전체 화면이 끝나면 고정도 풀림
+  $('pv-rotate').classList.toggle('hidden', !isPhone());
+  $('pv-rotate').textContent = isLand() ? '세로로 보기' : '가로로 보기';
+}
+async function rotate() {
+  if (document.body.classList.contains('pv-rot')) { document.body.classList.remove('pv-rot'); rotUi(); return; }
+  if (isLand()) {   // 가로 → 세로
+    try { if (rotLocked) await screen.orientation.lock('portrait'); else screen.orientation?.unlock?.(); } catch { /* 무시 */ }
+    rotLocked = false; setTimeout(rotUi, 300); return;
+  }
+  try {
+    if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+    await screen.orientation.lock('landscape');
+    rotLocked = true;
+    await new Promise((r) => setTimeout(r, 600));
+    if (!matchMedia('(orientation: landscape)').matches) throw new Error('안 돌아감');
+  } catch {
+    try { if (rotLocked) screen.orientation.unlock(); } catch { /* 무시 */ }
+    rotLocked = false;
+    document.body.classList.add('pv-rot');   // 고정이 안 되면 화면을 돌려서
+  }
+  rotUi(); barWake();
+}
+$('pv-rotate').addEventListener('click', rotate);
+addEventListener('resize', rotUi);
+screen.orientation?.addEventListener?.('change', rotUi);
+document.addEventListener('touchstart', barWake, { passive: true });
+rotUi();
 $('pv-out').addEventListener('click', () => { if (confirm('발표 화면을 나갈까요? 다시 열려면 코드를 넣어야 해요.')) toCode(); });
 
 // 전체 화면에서는 마우스를 3초 안 움직이면 아래 줄을 숨김

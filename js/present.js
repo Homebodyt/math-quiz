@@ -578,7 +578,27 @@ function openItem(id) {
 $('pv-res-body').addEventListener('click', (e) => { const row = e.target.closest('[data-item]'); if (row) openItem(row.dataset.item); });
 $('pv-res-body').addEventListener('keydown', (e) => { const row = e.target.closest('[data-item]'); if (row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openItem(row.dataset.item); } });
 
+// 옛 파일 막기(2026-12 사용자 폰이 고친 뒤에도 옛 화면을 보여 줌): 서버의 present.html이 다른 present.js 버전을 부르면
+// 브라우저 기억을 새것으로 바꾸고 다시 읽음. 버전마다 한 번만(끝없이 다시 읽지 않게). 코드 · 고르기 화면에서만(수업 중엔 안 함)
+async function checkFresh() {
+  try {
+    const mine = /[?&]v=(\d+)/.exec(import.meta.url)?.[1];
+    const t = await (await fetch('present.html', { cache: 'reload' })).text();
+    const live = /present\.js\?v=(\d+)/.exec(t)?.[1];
+    if (!mine || !live || live === mine) return;
+    const k = 'math-quiz-present-fresh:' + live;
+    if (sessionStorage.getItem(k)) return;
+    sessionStorage.setItem(k, '1');
+    await Promise.all([...t.matchAll(/(?:href|src)="([^"]+\?v=\d+)"/g)].map((m) => fetch(m[1], { cache: 'reload' }).catch(() => {})));
+    location.reload();
+  } catch { /* 인터넷 끊김 등: 그냥 둠 */ }
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && (!$('pv-code').classList.contains('hidden') || !$('pv-pick').classList.contains('hidden'))) checkFresh();
+});
+
 // 시작: 이 탭에서 연 코드가 있으면 바로
+checkFresh();
 (() => {
   let saved = null;
   try { saved = sessionStorage.getItem(KEY); } catch { /* 무시 */ }

@@ -308,3 +308,9 @@ body.pv-penon .pv-nav { display: block; }
 .pv-nav:hover, .pv-nav:active { opacity: .6; background: rgba(58, 47, 37, .08); }
 .pv-nav:disabled { opacity: 0; }
 @media (max-width: 760px) { body.pv-penon .pv-nav { display: none; } }
+/* 자료 고르기: 어떤 폭에서도 과목 버튼 글자가 세로로 깨지지 않게 (2026-12 사용자 폰에서 다시 깨져 보임) */
+.pv-filter { flex-wrap: wrap; }
+.pv-tabs { min-width: 0; }
+.pv-tabs button { flex: none; white-space: nowrap; }
+#pv-q { flex: 1 1 220px; max-width: 360px; min-width: 0; }
+@media (max-width: 760px) { #pv-q { max-width: none; } }

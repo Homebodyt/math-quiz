@@ -9,7 +9,7 @@ import { api } from './api.js?v=45';
 import { SUBJECTS, DEFAULT_THRESHOLD } from './config.js?v=18';
 import { esc, CHOICE_MARKS } from './grade.js';
 import { fracText, mathText, problemHtml } from './paper.js?v=9';
-import { Ink, inkTool } from './ink.js?v=1';
+import { Ink, inkTool, setInkWidth, INK_COLORS } from './ink.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'math-quiz-present-code', DKEY = 'math-quiz-present-deck';
@@ -389,12 +389,21 @@ function setPen(on) {
   for (const b of document.querySelectorAll('.pv-pen')) { b.textContent = on ? '필기 끝' : '필기'; b.classList.toggle('on', on); }
   inkbarUi();
 }
+function wpopClose() { $('pv-wpop').classList.add('hidden'); $('pv-inkbar').querySelector('[data-ink="width"]').setAttribute('aria-expanded', 'false'); }
 const BGS = [['plain', '민무늬'], ['line', '줄'], ['grid', '모눈']];
 function inkbarUi() {
   const bar = $('pv-inkbar');
   bar.querySelectorAll('[data-ink-color]').forEach((b) => b.setAttribute('aria-pressed', String(!inkTool.eraser && Number(b.dataset.inkColor) === inkTool.color)));
   bar.querySelector('[data-ink="eraser"]').setAttribute('aria-pressed', String(inkTool.eraser));
-  bar.querySelector('[data-ink="width"]').textContent = inkTool.width ? '굵게' : '가늘게';
+  // 굵기: 버튼의 점 = 지금 굵기 · 색, 고르기 칸의 점도 지금 색으로
+  const col = INK_COLORS[inkTool.color], DOT = [6, 9, 13, 18, 24];
+  const dot = bar.querySelector('.iw-dot');
+  dot.style.width = dot.style.height = DOT[inkTool.width] + 'px'; dot.style.background = col;
+  bar.querySelectorAll('[data-ink-w]').forEach((b) => {
+    const i = Number(b.dataset.inkW), d = b.querySelector('i');
+    d.style.width = d.style.height = DOT[i] + 'px'; d.style.background = col;
+    b.setAttribute('aria-pressed', String(i === inkTool.width));
+  });
   const e = vis('pv-show') ? seq[idx] : null, blank = e?.type === 'blank';
   bar.querySelector('[data-ink="bg"]').classList.toggle('hidden', !blank);
   bar.querySelector('[data-ink="del"]').classList.toggle('hidden', !blank);
@@ -404,8 +413,10 @@ for (const b of document.querySelectorAll('.pv-pen')) b.addEventListener('click'
 $('pv-inkbar').addEventListener('click', (ev) => {
   const b = ev.target.closest('button'); if (!b) return;
   const act = b.dataset.ink;
+  if (act !== 'width' && b.dataset.inkW == null) wpopClose();
   if (b.dataset.inkColor != null) { inkTool.color = Number(b.dataset.inkColor); inkTool.eraser = false; }
-  else if (act === 'width') inkTool.width = inkTool.width ? 0 : 1;
+  else if (act === 'width') { const pop = $('pv-wpop'), open = pop.classList.toggle('hidden') === false; b.setAttribute('aria-expanded', String(open)); inkbarUi(); return; }
+  else if (b.dataset.inkW != null) { setInkWidth(Number(b.dataset.inkW)); inkTool.eraser = false; wpopClose(); }
   else if (act === 'eraser') inkTool.eraser = !inkTool.eraser;
   else if (act === 'undo') curInk().undo();
   else if (act === 'clear') curInk().clear();

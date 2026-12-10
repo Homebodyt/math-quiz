@@ -291,3 +291,20 @@ body.pv-rot .pv-pg { min-width: 56px; }
   .pv-ex .pv-paper { max-width: none; }
   .pv-ex-side { position: static; width: auto; margin-top: 12px; }
 }
+
+/* 펜 굵기 5단계 (2026-12 사용자): [● 굵기] 누르면 도구 줄 위에 점 5개 */
+.pv-inkbar .iw { display: inline-flex; align-items: center; gap: 10px; }
+.pv-inkbar .iw-dot, .pv-wpop i { display: block; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px rgba(0, 0, 0, .08); }
+.pv-inkbar .iw[aria-expanded=true] { background: #8a5a2b; color: #fff; }
+.pv-wpop { position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); display: flex; gap: 8px; padding: 8px 12px;
+  background: rgba(43, 37, 32, .95); border-radius: 30px; box-shadow: 0 6px 20px rgba(0, 0, 0, .25); }
+.pv-wpop.hidden { display: none; }
+.pv-inkbar .pv-wpop button { width: 60px; height: 60px; min-height: 0; padding: 0; display: grid; place-items: center; background: #fff; border-radius: 50%; }
+.pv-inkbar .pv-wpop button[aria-pressed=true] { outline: 3px solid #e0b27a; outline-offset: 2px; }
+@media (max-width: 760px) { .pv-wpop { bottom: auto; top: calc(100% + 8px); } .pv-inkbar .pv-wpop button { width: 46px; height: 46px; } }
+/* 양옆 ◀ ▶ (2026-12 사용자: 보기 거슬림) — 필기를 켰을 때만(끄면 화면 아무 곳이나 눌러 넘김), 상자 없이 옅은 화살표만. 누르는 넓이는 그대로 */
+.pv-nav { display: none; background: transparent; color: #3a2f25; opacity: .22; font-size: 30px; }
+body.pv-penon .pv-nav { display: block; }
+.pv-nav:hover, .pv-nav:active { opacity: .6; background: rgba(58, 47, 37, .08); }
+.pv-nav:disabled { opacity: 0; }
+@media (max-width: 760px) { body.pv-penon .pv-nav { display: none; } }

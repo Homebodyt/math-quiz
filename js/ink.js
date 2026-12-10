@@ -3,12 +3,15 @@
 // 좌표는 host 폭을 1000으로 본 정수 → 창 크기가 바뀌어도 같은 자리. 장마다 따로(key), 저장은 부르는 쪽이(store)
 export const INK_COLORS = ['#1b1b1b', '#1d4ed8', '#c62828', '#f5c518'];   // 검정 · 파랑 · 빨강 · 형광펜
 const HL = 3;                     // 형광펜 색 번호
-const WIDTHS = [3.2, 7];          // 가늘게 · 굵게 (1000 기준)
-const HL_W = 24;
+export const WIDTHS = [2, 3.2, 5, 7.5, 11];   // 펜 굵기 5단계 (1000 기준, 2026-12 사용자 요청)
+export const HL_WIDTHS = [12, 18, 24, 32, 42]; // 형광펜 굵기 (같은 단계)
 const ERASE_R = 16;               // 지우개 반경 (1000 기준)
 const STEP = 4;                   // 점 사이가 이보다 멀면 사이 점을 채움(지우개가 부분만 지우도록)
 
-export const inkTool = { color: 0, width: 0, eraser: false };
+let savedW = 1;
+try { const v = Number(localStorage.getItem('math-quiz-ink-width')); if (v >= 0 && v < WIDTHS.length && localStorage.getItem('math-quiz-ink-width') != null) savedW = v; } catch {}
+export const inkTool = { color: 0, width: savedW, eraser: false };
+export function setInkWidth(i) { inkTool.width = i; try { localStorage.setItem('math-quiz-ink-width', String(i)); } catch {} }
 
 export class Ink {
   constructor(host, onChange) {
@@ -52,7 +55,7 @@ export class Ink {
     if (inkTool.eraser) { this.ops.push({ before: this.copy() }); this.erase(this.pt(e)); this.cur = null; }
     else {
       const [x, y] = this.pt(e);
-      this.cur = { c: inkTool.color, w: inkTool.color === HL ? HL_W : WIDTHS[inkTool.width], p: [x, y] };
+      this.cur = { c: inkTool.color, w: inkTool.color === HL ? HL_WIDTHS[inkTool.width] : WIDTHS[inkTool.width], p: [x, y] };
       this.strokes.push(this.cur); this.ops.push({ add: this.cur });
     }
     this.paint();

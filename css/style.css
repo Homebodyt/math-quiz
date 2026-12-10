@@ -1947,3 +1947,9 @@ body.no-pen #view-focus .cl-problem { max-height: none; flex: 1; border-bottom: 
 .dk-ex-row { display: flex; align-items: center; gap: 8px; }
 .dk-ex-row > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .88rem; }
 .dk-ex-row select { width: auto; max-width: 55%; }
+/* 해설 · 내 답/정답 줄을 문제(시험지) 글자와 같은 크기 · 글꼴로 (2026-12 사용자: 해설만 크게 보여 어색함) */
+.exp-body { font-size: 1.04rem; line-height: 1.8; }
+.nt-ans { font-family: "STIX Two Text", "Noto Serif KR", "Nanum Myeongjo", "AppleMyungjo", "Batang", "Times New Roman", serif; font-size: 1.04rem; color: #111; }
+@media (max-width: 640px) {
+  .exp-body, .nt-ans { font-size: min(16px, calc((100vw - 34px) / 28.5)); line-height: 1.78; }
+}

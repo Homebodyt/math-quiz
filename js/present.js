@@ -5,7 +5,7 @@
 // - [열기]를 누르면 바로 전체 화면(사용자 요청: 화면 가득)
 // - 연결된 문제지가 있으면 수업 모드 시작/끝(사용자 선택: 교실 컴퓨터에서도 가능) · 상태(숫자만) · 결과(문항별 정답률, 이름 없음)
 // - 선생님이 코드를 끄거나 시간이 지나면 다음 확인(5초) 때 코드 화면으로 돌아감
-import { api } from './api.js?v=42';
+import { api } from './api.js?v=43';
 import { SUBJECTS, DEFAULT_THRESHOLD } from './config.js?v=18';
 import { esc, CHOICE_MARKS } from './grade.js';
 import { fracText, mathText, problemHtml } from './paper.js?v=9';
@@ -19,7 +19,7 @@ function toast(msg) {
   const t = $('pv-toast'); t.textContent = msg; t.classList.remove('hidden');
   clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.add('hidden'), 3000);
 }
-function show(id) { for (const v of ['pv-code', 'pv-pick', 'pv-show', 'pv-res', 'pv-prob']) $(v).classList.toggle('hidden', v !== id); }
+function show(id) { for (const v of ['pv-code', 'pv-pick', 'pv-show', 'pv-res', 'pv-prob', 'pv-rv']) $(v).classList.toggle('hidden', v !== id); }
 
 // ── 코드 넣기
 function toCode(msg = '') {
@@ -45,7 +45,7 @@ async function open(c, deckId = null) {
     const r = await api.presentOpen(c);
     code = c; list = r.decks || []; tab = '전체';
     try { sessionStorage.setItem(KEY, c); } catch { /* 무시 */ }
-    if (deckId && list.some((d) => d.id === deckId)) await pick(deckId); else showPick();
+    if (deckId && list.some((d) => d.id === deckId)) await pick(deckId, false); else showPick();
   } catch (err) {
     $('pv-err').textContent = err.message; $('pv-in').value = '';
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -117,12 +117,13 @@ $('pv-q').addEventListener('keydown', (e) => {
 $('pv-recent').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) pick(b.dataset.id); });
 $('pv-grid').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) pick(b.dataset.id); });
 $('pv-pick-out').addEventListener('click', () => { if (confirm('발표 화면을 나갈까요? 다시 열려면 코드를 넣어야 해요.')) toCode(); });
-async function pick(id) {
+async function pick(id, review = true) {
   try {
     deck = await api.presentDeck(code, id);
     try { sessionStorage.setItem(DKEY, id); } catch { /* 무시 */ }
     document.title = `${deck.title} · 발표 화면`;
-    idx = 0; status = null; show('pv-show'); draw(); setLiveUi(); barWake();
+    idx = 0; status = null; rvClasses = []; show('pv-show'); draw(); setLiveUi(); barWake();
+    loadReview(review);   // 지난 수업 복습할 반이 있으면 (새로 고른 자료면) 복습 화면부터
     clearInterval(poll);
     if (deck.set) { await refresh(); poll = setInterval(refresh, 5000); }
   } catch (err) {
@@ -160,6 +161,7 @@ $('pv-stage').addEventListener('click', () => go(1));
 $('pv-stage').addEventListener('contextmenu', (e) => { e.preventDefault(); go(-1); });
 document.addEventListener('keydown', (e) => {
   if (!$('pv-res').classList.contains('hidden')) { if (e.key === 'Escape') closeResult(); return; }
+  if (!$('pv-rv').classList.contains('hidden')) { if (e.key === 'Escape') show('pv-show'); return; }
   if (!$('pv-prob').classList.contains('hidden')) {
     if (e.key === 'Escape') closeResult();
     else if (['ArrowRight', 'ArrowDown', 'PageDown'].includes(e.key)) { e.preventDefault(); probGo(1); }
@@ -303,21 +305,22 @@ async function openWrongs(from = 'show') {
     openProbs(list, from, low ? `정답률 ${DEFAULT_THRESHOLD}% 아래 ${list.length}문제 · 낮은 순` : `기준 아래 문제는 없어요 · 정답률 낮은 ${list.length}문제`);
   } catch (err) { toast(err.message); }
 }
-function openProbs(list, from, note) {
-  probs = list; pIdx = 0; probFrom = from; probs.note = note;
+function openProbs(list, from, note, title = null) {
+  probs = list; pIdx = 0; probFrom = from; probs.note = note; probs.title = title;
   drawProb(); show('pv-prob');
 }
 const expHtml = (t) => String(t).split('\n').map((l) => (l.trim() ? `<p>${mathText(l)}</p>` : '')).join('');
 function drawProb() {
   const it = probs[pIdx]; if (!it) return;
   const pct = pctOf(it);
-  $('pv-prob-title').textContent = `${lastRes?.title || ''} · ${it.label}번`;
+  $('pv-prob-title').textContent = `${probs.title || lastRes?.title || ''} · ${it.label}번`;
+  $('pv-prob-list').textContent = probFrom === 'review' ? '반 다시 고르기' : '결과 목록';
   $('pv-prob-sub').textContent = `${probs.note} · 이름 없이 숫자만 보여요`;
   $('pv-paper').innerHTML = problemHtml({ ...it, id: it.id || 'p' }, esc(it.label), null);
   for (const el of $('pv-paper').querySelectorAll('button, input')) { el.tabIndex = -1; if (el.tagName === 'INPUT') el.readOnly = true; }
   const wrong = it.wrong?.length ? `<div class="pv-st-h">많이 쓴 오답</div>${it.wrong.map((w) => `<div class="pv-st-w"><span>${ansText(it, String(w.given))}</span><b>${w.n}명</b></div>`).join('')}` : '';
   $('pv-stat').innerHTML = `<div class="pv-st-pct${pct != null && pct < DEFAULT_THRESHOLD ? ' low' : ''}">${pct == null ? '–' : pct + '%'}</div>
-    <div class="pv-st-n">${it.n}명 중 ${it.ok}명 맞힘</div>${wrong}`;
+    <div class="pv-st-n">${it.n}명 중 ${it.ok}명 맞힘${it.left != null ? `<br>아직 해결 못 한 학생 <b>${it.left}명</b>` : ''}</div>${wrong}`;
   $('pv-exp').classList.add('hidden'); $('pv-exp').innerHTML = '';
   $('pv-reveal').classList.toggle('hidden', it.answer == null); $('pv-reveal').textContent = '정답 · 해설 보기';
   $('pv-ppg').textContent = `${pIdx + 1} / ${probs.length}`;
@@ -341,7 +344,33 @@ $('pv-reveal').addEventListener('click', reveal);
 $('pv-pprev').addEventListener('click', () => probGo(-1));
 $('pv-pnext').addEventListener('click', () => probGo(1));
 $('pv-prob-close').addEventListener('click', closeResult);
-$('pv-prob-list').addEventListener('click', openResult);
+$('pv-prob-list').addEventListener('click', () => (probFrom === 'review' ? openReview() : openResult()));
+// ── 지난 수업 복습 (047, 2026-12 사용자와 의논한 수업 흐름 ①): 반을 고르면 그 반이 같은 과목에서 가장 최근에 수업 모드로 푼 문제지
+// (오늘 자료의 문제지는 빼고)에서 아직 해결 못 한 학생(오답노트로 해결한 학생 빼고)이 많은 2문제. 교실 컴퓨터는 반을 모르므로 버튼으로 고름
+let rvClasses = [];
+async function loadReview(open) {
+  const id = deck?.id;
+  try { const r = await api.presentReview(code, id); if (deck?.id !== id) return; rvClasses = r.classes || []; }
+  catch { rvClasses = []; }
+  $('pv-review').classList.toggle('hidden', !rvClasses.length);
+  if (open && rvClasses.length) openReview();
+}
+function openReview() {
+  $('pv-rv-cls').innerHTML = rvClasses.map((c) => `<button type="button" data-cls="${esc(c)}">${esc(c)}반</button>`).join('');
+  $('pv-rv-msg').textContent = '';
+  show('pv-rv');
+}
+$('pv-review').addEventListener('click', openReview);
+$('pv-rv-skip').addEventListener('click', () => { show('pv-show'); barWake(); });
+$('pv-rv-cls').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-cls]'); if (!b) return;
+  try {
+    const r = await api.presentReview(code, deck.id, b.dataset.cls);
+    if (!r.set) { $('pv-rv-msg').textContent = `${b.dataset.cls}반은 지난 수업 기록이 없어요.`; return; }
+    if (!r.items?.length) { $('pv-rv-msg').textContent = `${b.dataset.cls}반은 '${r.set.title}'에서 틀린 문제를 모두 해결했어요!`; return; }
+    openProbs(r.items, 'review', `${b.dataset.cls}반 지난 수업 · 아직 해결 못 한 학생이 많은 ${r.items.length}문제`, r.set.title);
+  } catch (err) { toast(err.message); }
+});
 // 결과 목록에서 줄을 누르면 그 문제만 크게
 function openItem(id) {
   const it = lastRes?.items?.find((x) => x.id === id); if (!it) return;

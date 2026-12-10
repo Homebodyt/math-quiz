@@ -187,6 +187,8 @@ const supabaseApi = {
   async presentLive(code, deck, on) { return unwrap(ok(await (await client()).rpc('present_live', { p_code: code, p_deck: deck, p_on: on }))); },
   async presentStatus(code, deck) { return unwrap(ok(await (await client()).rpc('present_status', { p_code: code, p_deck: deck }))); },
   async presentResult(code, deck) { return unwrap(ok(await (await client()).rpc('present_result', { p_code: code, p_deck: deck }))); },
+  // 지난 수업 복습 (047): cls 없으면 { classes }, 있으면 { set, items(아직 해결 못 한 학생 많은 2문제) }
+  async presentReview(code, deck, cls = null) { return unwrap(ok(await (await client()).rpc('present_review', { p_code: code, p_deck: deck, p_class: cls }))); },
   // 동료 교사(보기 권한, 029): 'owner' | 'viewer'
   async myRole() { return ok(await (await client()).rpc('my_role')) || 'owner'; },
   async listTeachers() { return ok(await (await client()).rpc('list_teachers')); },
@@ -870,6 +872,33 @@ const demoApi = {
     const res = s.live_at ? db.attempts.filter((a) => a.set_id === s.id && a.in_class && a.created_at >= s.live_at).length : 0;
     return delay({ set: { id: s.id, title: s.title }, live_on: !!s.live_on, live_at: s.live_at || null, total,
       joined: seen.length, done: seen.filter((x) => x.submitted_at || (x.answered || 0) >= total).length, submitted: seen.filter((x) => x.submitted_at).length, results: res });
+  },
+  async presentReview(code, deck, cls = null) {
+    const db = load(); if (!demoCodeOk(db, code)) throw new Error('코드 시간이 지났어요.');
+    const d = demoDeckByCode(db, code, deck);
+    if (!d) throw new Error('수업 자료를 찾을 수 없어요.');
+    const subj = db.sets.find((x) => x.id === d.set_id)?.subject || null;
+    const setOf = new Map(db.sets.map((x) => [x.id, x]));
+    const cands = db.attempts.filter((a) => a.in_class && a.student_no.length === 5 && a.set_id !== d.set_id && setOf.has(a.set_id)
+      && (!subj || (setOf.get(a.set_id).subject || '확률과 통계') === subj));
+    if (!cls) return delay({ classes: [...new Set(cands.filter((a) => Date.now() - Date.parse(a.created_at) < 120 * 864e5).map((a) => a.student_no.slice(0, 3)))].sort() });
+    const mine = cands.filter((a) => a.student_no.startsWith(cls)).sort((a, b) => b.created_at.localeCompare(a.created_at));
+    if (!mine.length) return delay({ set: null, items: [] });
+    const s = setOf.get(mine[0].set_id);
+    const stu = new Set(db.attempts.filter((a) => a.set_id === s.id && a.in_class && a.student_no.startsWith(cls) && a.student_no.length === 5).map((a) => a.student_no));
+    const last = new Map();
+    for (const a of db.attempts) if (a.set_id === s.id && stu.has(a.student_no) && (!last.has(a.student_no) || a.created_at > last.get(a.student_no).created_at)) last.set(a.student_no, a);
+    const lastIds = new Map([...last.values()].map((a) => [a.id, a.student_no]));
+    const fixed = (no, pid) => (db.twinTries || []).some((t) => t.student_no === no && t.problem_id === pid && (t.is_correct || t.review_ok));
+    const items = s.problem_ids.map((pid, i) => {
+      const p = db.problems.find((x) => x.id === pid);
+      const rs = db.responses.filter((r) => lastIds.has(r.attempt_id) && r.problem_id === pid);
+      const wc = new Map(); for (const r of rs) if (!r.is_correct && String(r.given || '').trim()) wc.set(r.given, (wc.get(r.given) || 0) + 1);
+      return { id: p.id, label: p.label || String(i + 1), kind: p.kind, choices: p.choices, body: p.body, image_url: p.image_url || null, answer: p.answer, explanation: p.explanation || null,
+        n: rs.length, ok: rs.filter((r) => r.is_correct).length, left: rs.filter((r) => !r.is_correct && !fixed(lastIds.get(r.attempt_id), pid)).length, pos: i,
+        wrong: [...wc].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([given, n]) => ({ given, n })) };
+    }).filter((x) => x.left > 0).sort((a, b) => b.left - a.left || a.ok / a.n - b.ok / b.n || a.pos - b.pos).slice(0, 2);
+    return delay({ set: { id: s.id, title: s.title }, items });
   },
   async presentResult(code, deck) {
     const db = load(); if (!demoCodeOk(db, code)) throw new Error('코드 시간이 지났어요.');

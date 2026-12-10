@@ -8,7 +8,7 @@
   <title>수학 한 걸음 · 발표 화면</title>
   <link rel="icon" href="icons/student-192.png?v=4">
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/present.css?v=10">
+  <link rel="stylesheet" href="css/present.css?v=11">
 </head>
 <body>
   <!-- 발표 전용 화면 (030): 로그인 없이 수업 코드로 그 수업 자료만. 학생 이름 · 점수는 나오지 않음 -->
@@ -39,6 +39,7 @@
       <button type="button" id="pv-next" aria-label="다음 장">▶</button>
       <span id="pv-chip" class="pv-chip hidden"></span>
       <span class="pv-sp"></span>
+      <button type="button" id="pv-review" class="hidden">지난 수업 복습</button>
       <button type="button" id="pv-wrongs" class="hidden">많이 틀린 문제</button>
       <button type="button" id="pv-result" class="hidden">결과 보기</button>
       <button type="button" id="pv-live" class="hidden"></button>
@@ -54,6 +55,15 @@
       <button type="button" id="pv-res-wrong">많이 틀린 문제</button>
       <button type="button" id="pv-res-close">슬라이드로 (Esc)</button></div>
     <div id="pv-res-body"></div>
+  </section>
+
+  <!-- 047: 지난 수업 복습 — 반을 고르면 그 반이 지난 수업에서 아직 해결 못 한 학생이 많은 2문제 -->
+  <section id="pv-rv" class="pv-rv hidden">
+    <h1>지난 수업 복습</h1>
+    <p>반을 고르면 그 반이 <b>지난 수업에서 가장 많이 틀린 문제 2개</b>가 나와요 · 이름은 나오지 않아요</p>
+    <div id="pv-rv-cls" class="pv-rv-cls"></div>
+    <p id="pv-rv-msg" class="pv-rv-msg"></p>
+    <button type="button" id="pv-rv-skip" class="pv-rv-skip">건너뛰고 슬라이드로 ›</button>
   </section>
 
   <!-- 044: 많이 틀린 문제 (문제를 시험지 모양으로 크게, 이름 없이 숫자만, 정답 · 해설은 눌러야) -->
@@ -79,6 +89,6 @@
   </section>
 
   <div id="pv-toast" class="pv-toast hidden"></div>
-  <script type="module" src="js/present.js?v=18"></script>
+  <script type="module" src="js/present.js?v=19"></script>
 </body>
 </html>

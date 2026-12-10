@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=40';
+import { api, isDemo, demoByUrl } from './api.js?v=41';
 import { problemHtml, bodyHtml, mathText, fracText } from './paper.js?v=9';
 import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
@@ -361,7 +361,7 @@ $('set-list').addEventListener('click', async (ev) => {
       if (pick === 'wrong') { onlyWrong = true; problems = problems.filter((p) => wrong.has(p.id)); }
     }
     current = { set: { id: b.dataset.set, title: b.dataset.title }, mode: 'solo', problems, answers: { ...(resume?.answers || {}) },
-      works: PEN_DEVICE ? { ...(resume?.works || {}) } : {}, times: { ...(resume?.times || {}) },
+      works: PEN_DEVICE ? { ...(resume?.works || {}) } : {}, times: { ...(resume?.times || {}) }, hints: { ...(resume?.hints || {}) },
       idx: Math.min(resume?.idx || 0, problems.length - 1), done: false, onlyWrong };
     openSolve();
   } catch (e) {
@@ -389,7 +389,24 @@ function askRetry(title, nWrong, nAll) {
 
 // 학습지 번호(01, 생각 2 …)가 있으면 그것을, 없으면 순서 번호
 function labelOf(p, i) { return p?.label || String(i + 1); }
+// 단계 힌트 (045, 2026-12 사용자와 의논): 막히면 [힌트 1] 쓸 개념 → [힌트 2] 첫 줄. 몇 개 봤는지 제출할 때 같이 보냄(선생님 대시보드)
+// 해설은 답이라 풀기 전엔 안 줌. 한 번 연 힌트는 계속 보임(기기에 저장)
+function renderHint(p) {
+  const box = $('cl-hint'); if (!box) return;
+  const hs = Array.isArray(p.hints) ? p.hints.filter((h) => String(h || '').trim()) : [];
+  if (!hs.length) { box.innerHTML = ''; return; }
+  const n = Math.min(current.hints?.[p.id] || 0, hs.length);
+  box.innerHTML = hs.slice(0, n).map((h, k) => `<div class="hint-card"><div class="hint-h">힌트 ${k + 1}${k === 0 ? ' · 쓸 개념' : ' · 첫 줄'}</div><div class="paper-text">${expHtml(h)}</div></div>`).join('')
+    + (n < hs.length ? `<button type="button" class="hint-btn soft" data-hint="${n + 1}">${n ? '힌트 하나 더 보기' : '막혔어요 · 힌트 보기'} (${n + 1}/${hs.length})</button>` : '');
+}
 $('cl-problem').addEventListener('click', (ev) => {
+  const hb = ev.target.closest('[data-hint]');
+  if (hb) {
+    const p = current.problems[current.idx];
+    current.hints ||= {}; current.hints[p.id] = Number(hb.dataset.hint);
+    renderHint(p); classTouched(); saveDraft();
+    return;
+  }
   const b = ev.target.closest('.choice');
   if (!b) return;
   const box = b.closest('[data-pid]');
@@ -415,7 +432,7 @@ function solvedCount() {
 }
 async function submitNow(errEl) {
   try {
-    const res = await api.submitAttempt(current.set.id, student.no, student.name, student.pin, current.answers, roundTimes(current.times), !!current.onlyWrong);
+    const res = await api.submitAttempt(current.set.id, student.no, student.name, student.pin, current.answers, roundTimes(current.times), !!current.onlyWrong, current.hints || {});
     current.done = true;
     clearDraft(current.set.id);
     leaveClass();
@@ -445,7 +462,7 @@ function saveDraft() {
   const times = {};   // 지금 보고 있는 문제에 쓴 시간까지
   for (const p of current.problems) { const v = curSec(p); if (v) times[p.id] = Math.round(v * 10) / 10; }
   const d = { pids: current.problems.map((p) => p.id), mode: current.mode, onlyWrong: !!current.onlyWrong, answers: current.answers,
-    works: current.works, idx: current.idx, times, savedAt: Date.now() };
+    works: current.works, idx: current.idx, times, hints: current.hints || {}, savedAt: Date.now() };
   if (current.mode === 'class') Object.assign(d, { classLive: current.classLive, awayN: current.awayN || 0, awaySecs: current.awaySecs || 0 });
   try { localStorage.setItem(draftKey(current.set.id), JSON.stringify(d)); } catch { /* 저장 공간 부족 등은 무시 */ }
 }
@@ -496,7 +513,7 @@ async function enterClass(s) {
   const resume = d && sameTime(d.classLive, s.live_at) && d.pids.every((id) => problems.some((p) => p.id === id)) ? d : null;
   if (!resume && d) clearDraft(s.id);
   current = { set: { id: s.id, title: s.title }, mode: 'class', problems, answers: { ...(resume?.answers || {}) }, works: { ...(resume?.works || {}) },
-    times: { ...(resume?.times || {}) }, done: false, onlyWrong: false, classLive: s.live_at, idx: Math.min(resume?.idx || 0, problems.length - 1), enteredAt: Date.now(), touched: false,
+    times: { ...(resume?.times || {}) }, hints: { ...(resume?.hints || {}) }, done: false, onlyWrong: false, classLive: s.live_at, idx: Math.min(resume?.idx || 0, problems.length - 1), enteredAt: Date.now(), touched: false,
     awayN: resume?.awayN || 0, awaySecs: resume?.awaySecs || 0 };
   openSolve();
   classPing();
@@ -538,7 +555,8 @@ function leaveClass() {
 }
 function showClassProblem() {
   const i = current.idx, p = current.problems[i];
-  $('cl-problem').innerHTML = problemHtml(p, p.label, current.answers[p.id]);
+  $('cl-problem').innerHTML = problemHtml(p, p.label, current.answers[p.id]) + '<div id="cl-hint" class="cl-hint"></div>';
+  renderHint(p);
   $('cl-problem').scrollTop = 0;
   if (PEN_DEVICE) getPad().load(current.works[p.id] || '');
   $('cl-prev').disabled = i === 0;
@@ -725,7 +743,7 @@ async function submitLeftovers(sets) {
     if (!hasAns && !hasWork) { clearDraft(s.id); continue; }
     try {
       for (const [pid, w] of Object.entries(d.works || {})) if (w) await api.saveWork(s.id, pid, student.no, student.name, student.pin, w);
-      const res = await api.submitAttempt(s.id, student.no, student.name, student.pin, d.answers || {}, roundTimes(d.times), false);
+      const res = await api.submitAttempt(s.id, student.no, student.name, student.pin, d.answers || {}, roundTimes(d.times), false, d.hints || {});
       clearDraft(s.id);
       notes.push(`수업 때 풀던 ‘${s.title}’을(를) 자동으로 제출했어요. (${res.score} / ${res.total})`);
     } catch (e) { notes.push(`‘${s.title}’ 자동 제출 실패: ${e.message}`); }
@@ -960,7 +978,7 @@ function renderResult(res, review = false) {
     <div class="result-item">
       <div><span class="qno"><strong>${esc(r.label || labelOf(current?.problems?.find((p) => p.id === r.problem_id), i))}.</strong></span>
         ${r.is_correct ? '<span class="pill good">✓ 정답</span>' : '<span class="pill bad">✗ 오답</span>'}
-        <span class="pill">${esc(r.category)}</span></div>
+        <span class="pill">${esc(r.category)}</span>${r.hint_n ? `<span class="pill">힌트 ${r.hint_n}개 봄</span>` : ''}</div>
       <div class="paper-text" style="margin-top:6px">${paperBody(r.body)}</div>
       ${imgHtml(r.image_url)}
       <div class="ans">내 답: ${fmtAnswer(r, r.given)}${r.is_correct ? '' : ` &nbsp;·&nbsp; 정답: <strong>${fmtAnswer(r, r.answer)}</strong>`}${r.seconds != null ? ` &nbsp;·&nbsp; 풀이 시간 ${fmtSec(r.seconds)}` : ''}</div>

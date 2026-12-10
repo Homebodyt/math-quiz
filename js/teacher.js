@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=40';
+import { api, isDemo, demoByUrl } from './api.js?v=41';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
@@ -332,7 +332,9 @@ function setDetailHtml(a, th) {
   }
   const tw = new Map();   // 문항 → 학번 → 비슷한 문제 맞힘?
   for (const t of detail.get('tw:' + picks.set) || []) { if (!tw.has(t.problem_id)) tw.set(t.problem_id, new Map()); tw.get(t.problem_id).set(t.student_no, t.is_correct || t.review_ok === true); }
-  for (const it of items) { it.fb = fb.get(it.id); it.tw = tw.get(it.id) || new Map(); }
+  const hn = new Map();   // 단계 힌트(045): 문항 → { n: 힌트 본 학생, ok: 그중 맞힘 }
+  for (const x of a.rows) if (x.hint_n > 0 && !x.carried) { const h = hn.get(x.problem_id) || { n: 0, ok: 0 }; h.n++; if (x.is_correct) h.ok++; hn.set(x.problem_id, h); }
+  for (const it of items) { it.fb = fb.get(it.id); it.tw = tw.get(it.id) || new Map(); it.hint = hn.get(it.id); }
   return `
     <details class="acc">
       <summary><div class="acc-1"><span class="acc-name">학생 점수</span><span class="acc-meta">${low.length ? `<b class="bad">미도달 ${low.length}명</b>` : '<span class="good">모두 도달</span>'} / ${stus.length}명</span></div></summary>
@@ -366,12 +368,13 @@ function itemHtml(it, th) {
     <details class="acc">
       <summary>
         <div class="acc-1"><span class="acc-name item-name">${it.p.label ? `<b>${esc(it.p.label)}</b> ` : ''}${esc(short(it.p.body, 40))}</span>${timeTag(it)}<span class="acc-val${it.acc < th ? ' bad' : ''}">${it.acc}%</span></div>
-        <div class="acc-2">${mbar(it.acc, th)}<span class="acc-meta">${it.acc < th ? '<b class="bad">미도달</b>' : '<span class="good">도달</span>'} · 틀린 학생 ${it.n - it.ok}명 / ${it.n}명${it.fb?.no.length ? ` <br><b class="fb-no">해설 보고도 모르겠다 ${it.fb.no.length}명</b>` : ''}</span></div>
+        <div class="acc-2">${mbar(it.acc, th)}<span class="acc-meta">${it.acc < th ? '<b class="bad">미도달</b>' : '<span class="good">도달</span>'} · 틀린 학생 ${it.n - it.ok}명 / ${it.n}명${it.hint ? ` · 힌트 본 학생 ${it.hint.n}명` : ''}${it.fb?.no.length ? ` <br><b class="fb-no">해설 보고도 모르겠다 ${it.fb.no.length}명</b>` : ''}</span></div>
       </summary>
       <div class="acc-body">
         <p class="muted small" style="margin:0 0 4px">유형: ${esc(it.p.category)}</p>
         <p class="item-body">${fracText(it.p.body)}</p>
         <p class="small">정답 <b>${esc(answerText(it.p, it.p.answer))}</b></p>
+        ${it.hint ? `<p class="small">힌트를 보고 푼 학생 <b>${it.hint.n}명</b> · 그중 맞힘 <b>${it.hint.ok}명</b> <span class="muted">(정답률에는 그대로 들어가요)</span></p>` : ''}
         ${it.secN ? `<p class="small item-time">풀이 시간: 전체 평균 <b>${avgT(it)}</b>${it.okTimes.length >= 3
           ? `<br>맞힌 학생 ${it.okTimes.length}명: 평균 <b>${fmtSec(it.okTimes.reduce((t, v) => t + v, 0) / it.okTimes.length)}</b> · 상위 4% <b>${fmtSec(topPct(it.okTimes))}</b>`
           : it.okTimes.length ? ` <span class="muted">(맞힌 학생 ${it.okTimes.length}명 · 3명부터 상위 4% 계산)</span>` : ''}</p>` : ''}
@@ -810,6 +813,7 @@ function openProblemDialog(p, orig = null) {
   $('p-answer-choice').value = p?.kind === 'choice' ? p.answer : '1';
   $('p-answer-short').value = p?.kind === 'short' ? p.answer : '';
   $('p-exp').value = p?.explanation || '';
+  $('p-hint1').value = p?.hints?.[0] || ''; $('p-hint2').value = p?.hints?.[1] || '';
   $('p-error').textContent = '';
   imgState = { url: p?.image_url || null, blob: null };
   $('p-img-file').value = '';
@@ -828,6 +832,7 @@ $('form-problem').addEventListener('submit', async (e) => {
     choices: kind === 'choice' ? choices : null,
     answer: kind === 'choice' ? $('p-answer-choice').value : $('p-answer-short').value.trim(),
     explanation: $('p-exp').value.trim() || null,
+    hints: [$('p-hint1').value.trim(), $('p-hint2').value.trim()].filter(Boolean),
     label: $('p-label').value.trim() || null,
     difficulty: Number($('p-diff').value) || 2,
     practice: !twinOrig && $('p-prac').checked, subject: $('p-subj').value,

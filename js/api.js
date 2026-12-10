@@ -1,7 +1,7 @@
 // 데이터 저장소: Supabase(실제 운영) 또는 데모(브라우저 localStorage)
 import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, RETRY_DAYS, kstDay, kindOf, GRADE_CUTS, TIME_MIN_TAKERS, TIME_EST_WEIGHT, timeEst, blendTargets, timeRatio } from './config.js?v=18';
 import { answersMatch, easyPinReason } from './grade.js';
-import { makeDemoData, seedPractice } from './demo-data.js?v=7';
+import { makeDemoData, seedPractice, DEMO_HINTS } from './demo-data.js?v=8';
 import { blobToDataUrl } from './image.js';
 
 // 주소 끝에 ?demo 를 붙이면 실제 사이트에서도 데모(가짜 학생 데이터, 이 브라우저에만 저장)로 봄. ?demo=0 이면 끝냄
@@ -42,9 +42,10 @@ const supabaseApi = {
   async checkStudent(no, name, pin, create = false) {
     return unwrap(ok(await (await client()).rpc('check_student', { p_no: no, p_name: name, p_pin: pin, p_create: create })));
   },
-  async submitAttempt(setId, no, name, pin, answers, times = null, onlyWrong = false) {
+  // hints = { 문제 id: 연 힌트 수 } (045)
+  async submitAttempt(setId, no, name, pin, answers, times = null, onlyWrong = false, hints = null) {
     return unwrap(ok(await (await client()).rpc('submit_attempt', {
-      p_set_id: setId, p_student_no: no, p_student_name: name, p_pin: pin, p_answers: answers, p_times: times, p_only_wrong: onlyWrong,
+      p_set_id: setId, p_student_no: no, p_student_name: name, p_pin: pin, p_answers: answers, p_times: times, p_only_wrong: onlyWrong, p_hints: hints,
     })));
   },
   async getMyRecord(no, name, pin) {
@@ -187,7 +188,7 @@ const supabaseApi = {
   },
   async saveProblem(p) {
     const c = await client();
-    const row = { category: p.category, kind: p.kind, body: p.body, choices: p.choices, answer: p.answer, explanation: p.explanation, image_url: p.image_url || null, label: p.label || null, difficulty: p.difficulty || 2, practice: !!p.practice, subject: p.practice ? (p.subject || null) : null };
+    const row = { category: p.category, kind: p.kind, body: p.body, choices: p.choices, answer: p.answer, explanation: p.explanation, image_url: p.image_url || null, label: p.label || null, difficulty: p.difficulty || 2, practice: !!p.practice, subject: p.practice ? (p.subject || null) : null, hints: p.hints?.length ? p.hints : null };
     if (p.id) return ok(await c.from('problems').update(row).eq('id', p.id).select().single());
     if (p.twin_of) row.twin_of = p.twin_of;
     return ok(await c.from('problems').insert(row).select().single());
@@ -323,6 +324,7 @@ function load() {
   try { db = JSON.parse(localStorage.getItem(KEY)); } catch { /* ignore */ }
   if (!db) { db = makeDemoData(); save(db); }
   if (seedPractice(db)) save(db);
+  if (!db.hintsSeeded) { for (const p of db.problems) if (!p.hints && DEMO_HINTS[p.body]) p.hints = DEMO_HINTS[p.body]; db.hintsSeeded = true; save(db); }
   return db;
 }
 function save(db) { localStorage.setItem(KEY, JSON.stringify(db)); }
@@ -409,7 +411,7 @@ function demoRows(db) {
   const prob = new Map(db.problems.map((p) => [p.id, p]));
   return db.responses.filter((r) => att.has(r.attempt_id) && prob.has(r.problem_id)).map((r) => {
     const a = att.get(r.attempt_id);
-    return { id: r.id, attempt_id: a.id, set_id: a.set_id, student_no: a.student_no, student_name: a.student_name, created_at: a.created_at, problem_id: r.problem_id, category: prob.get(r.problem_id).category, given: r.given, is_correct: r.is_correct, seconds: r.seconds ?? null, difficulty: prob.get(r.problem_id).difficulty || 2, carried: !!r.carried,
+    return { id: r.id, attempt_id: a.id, set_id: a.set_id, student_no: a.student_no, student_name: a.student_name, created_at: a.created_at, problem_id: r.problem_id, category: prob.get(r.problem_id).category, given: r.given, is_correct: r.is_correct, seconds: r.seconds ?? null, difficulty: prob.get(r.problem_id).difficulty || 2, carried: !!r.carried, hint_n: r.hint_n ?? null,
       time_ok: r.seconds != null && (r.seconds > 5 || (r.is_correct && fastOk(a.id, r.problem_id))) && !fast.has(r.attempt_id) };
   });
 }
@@ -450,7 +452,7 @@ const demoApi = {
     if (!s) throw new Error('지금은 풀 수 없는 문제지입니다.');
     return delay(s.problem_ids.map((pid, i) => {
       const p = db.problems.find((x) => x.id === pid);
-      return { id: p.id, position: i + 1, category: p.category, kind: p.kind, body: p.body, choices: p.choices, image_url: p.image_url || null, label: p.label || null };
+      return { id: p.id, position: i + 1, category: p.category, kind: p.kind, body: p.body, choices: p.choices, image_url: p.image_url || null, label: p.label || null, hints: p.hints || null };
     }));
   },
   async checkStudent(no, name, pin, create = false) {
@@ -723,7 +725,7 @@ const demoApi = {
   },
   async getSignup() { const db = load(); return delay(db.signup_until === undefined ? new Date(Date.now() + 864e5).toISOString() : db.signup_until); },
   async setSignup(open) { const db = load(); db.signup_until = open ? new Date(Date.now() + 864e5).toISOString() : null; save(db); return delay(db.signup_until); },
-  async submitAttempt(setId, no, name, pin, answers, times = null, onlyWrong = false) {
+  async submitAttempt(setId, no, name, pin, answers, times = null, onlyWrong = false, hints = null) {
     if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('처음 화면에서 비밀번호를 먼저 정하세요.');
     const db = load();
     const s = db.sets.find((x) => x.id === setId && x.is_open);
@@ -755,8 +757,9 @@ const demoApi = {
       const given = String(answers[pid] ?? '');
       const is_correct = answersMatch(given, p.answer);
       const sec = times && /^[0-9]{1,6}$/.test(String(times[pid] ?? '')) ? Math.min(Number(times[pid]), 3600) : null;
-      db.responses.push({ id: db.responses.length + 1, attempt_id: attempt.id, problem_id: pid, given, is_correct, seconds: sec });
-      return { problem_id: pid, label: p.label || null, category: p.category, kind: p.kind, body: p.body, choices: p.choices, image_url: p.image_url || null, given, answer: p.answer, explanation: p.explanation, is_correct, seconds: sec };
+      const hint_n = Math.min(Number(hints?.[pid]) || 0, 3);
+      db.responses.push({ id: db.responses.length + 1, attempt_id: attempt.id, problem_id: pid, given, is_correct, seconds: sec, hint_n: hint_n || null });
+      return { problem_id: pid, label: p.label || null, category: p.category, kind: p.kind, body: p.body, choices: p.choices, image_url: p.image_url || null, given, answer: p.answer, explanation: p.explanation, is_correct, seconds: sec, hint_n };
     });
     attempt.score = carriedN + results.filter((r) => r.is_correct).length;
     attempt.total = carriedN + results.length;
@@ -864,7 +867,7 @@ const demoApi = {
   },
   async saveProblem(p) {
     const db = load();
-    const row = { category: p.category, kind: p.kind, body: p.body, choices: p.choices, answer: p.answer, explanation: p.explanation, image_url: p.image_url || null, label: p.label || null, difficulty: p.difficulty || 2, practice: !!p.practice, subject: p.practice ? (p.subject || null) : null };
+    const row = { category: p.category, kind: p.kind, body: p.body, choices: p.choices, answer: p.answer, explanation: p.explanation, image_url: p.image_url || null, label: p.label || null, difficulty: p.difficulty || 2, practice: !!p.practice, subject: p.practice ? (p.subject || null) : null, hints: p.hints?.length ? p.hints : null };
     let out;
     if (p.id) { out = Object.assign(db.problems.find((x) => x.id === p.id), row); } else { out = { id: uid(), created_at: new Date().toISOString(), ...row, ...(p.twin_of ? { twin_of: p.twin_of } : {}) }; db.problems.push(out); }
     save(db);

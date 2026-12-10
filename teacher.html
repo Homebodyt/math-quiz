@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>수학 한 걸음 교무실</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=128">
+  <link rel="stylesheet" href="css/style.css?v=129">
   <link rel="manifest" href="manifest-teacher.webmanifest?v=7">
   <link rel="icon" href="icons/teacher-192.png?v=4">
   <link rel="apple-touch-icon" href="icons/teacher-192.png?v=4">
@@ -222,6 +222,10 @@
         <label class="field" id="p-short-box"><span>정답 (공백 무시, 숫자는 값으로 비교 · 정답이 여러 개면 | 로 구분, 예: 1/2|0.5)</span>
           <input id="p-answer-short" type="text"></label>
         <label class="field"><span>해설 (선택, 제출 후 학생에게 보임)</span><textarea id="p-exp" rows="2"></textarea></label>
+        <div class="field-row hint-fields">
+          <label class="field"><span>힌트 1 · 쓸 개념 (선택, 풀 때 '힌트 보기'로)</span><input id="p-hint1" type="text" maxlength="300" placeholder="예: 서로 다른 n개에서 중복을 허락해 r개 고르기 → ₙHᵣ"></label>
+          <label class="field"><span>힌트 2 · 첫 줄 (선택)</span><input id="p-hint2" type="text" maxlength="300" placeholder="예: ₃H₄ = ₆C₄"></label>
+        </div>
         <div id="p-error" class="error"></div>
       </div>
       <div class="dlg-foot">
@@ -459,6 +463,6 @@
   </dialog>
 
   <div id="tooltip" class="tooltip hidden" role="tooltip"></div>
-  <script type="module" src="js/teacher.js?v=81"></script>
+  <script type="module" src="js/teacher.js?v=82"></script>
 </body>
 </html>

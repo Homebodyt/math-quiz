@@ -1903,3 +1903,13 @@ body.viewer #deck-list .deck-main { cursor: default; }
   .lv-card .lv-c1 { font-size: .85rem; }
   .lv-c2 { font-size: .76rem; }
 }
+
+/* 단계 힌트 (045): 문제 아래, 누를 때마다 하나씩 */
+.cl-hint { margin: 2px 0 6px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.cl-hint:empty { display: none; }
+.hint-card { align-self: stretch; background: #f6efe2; border-radius: 12px; padding: 8px 12px 10px; font-size: .88em; }
+.hint-h { font-size: .78rem; font-weight: 700; color: #8a5a2b; letter-spacing: .04em; margin-bottom: 2px; font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
+.hint-card .paper-text p { margin: 0; }
+.hint-btn { width: auto; padding: 7px 14px; font-size: .88rem; }
+.hint-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+@media (max-width: 560px) { .hint-fields { grid-template-columns: 1fr; } }

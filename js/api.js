@@ -186,6 +186,18 @@ const supabaseApi = {
   async presentDeck(code, deck) { return unwrap(ok(await (await client()).rpc('present_deck', { p_code: code, p_deck: deck }))); },
   async presentLive(code, deck, on) { return unwrap(ok(await (await client()).rpc('present_live', { p_code: code, p_deck: deck, p_on: on }))); },
   async presentStatus(code, deck) { return unwrap(ok(await (await client()).rpc('present_status', { p_code: code, p_deck: deck }))); },
+  // 설명 시간 (048): 시작/끝 · 학생 화면에 띄울 문제(null = 문제 없이 '설명 중') · 해설 열기
+  async presentExplain(code, deck, on) { return unwrap(ok(await (await client()).rpc('present_explain', { p_code: code, p_deck: deck, p_on: on }))); },
+  async presentFocus(code, deck, pid, reveal = false) { return unwrap(ok(await (await client()).rpc('present_focus', { p_code: code, p_deck: deck, p_pid: pid, p_reveal: reveal }))); },
+  // 학생: { live_on, live_at, explain, focus, reveal } (비밀번호 없이, 3초마다)
+  async getLiveFocus(setId) { return ok(await (await client()).rpc('get_live_focus', { p_set_id: setId })); },
+  async saveFocusNote(setId, problemId, no, name, pin, data) {
+    return unwrap(ok(await (await client()).rpc('save_focus_note', { p_set_id: setId, p_problem_id: problemId, p_student_no: no, p_student_name: name, p_pin: pin, p_data: data || '' })));
+  },
+  // 설명 때 쓴 내 필기 [[set_id, problem_id, data], …]
+  async getMyFocusNotes(no, name, pin) {
+    return unwrap(ok(await (await client()).rpc('get_my_focus_notes', { p_student_no: no, p_student_name: name, p_pin: pin }))).rows || [];
+  },
   async presentResult(code, deck) { return unwrap(ok(await (await client()).rpc('present_result', { p_code: code, p_deck: deck }))); },
   // 지난 수업 복습 (047): cls 없으면 { classes }, 있으면 { set, items(아직 해결 못 한 학생 많은 2문제) }
   async presentReview(code, deck, cls = null) { return unwrap(ok(await (await client()).rpc('present_review', { p_code: code, p_deck: deck, p_class: cls }))); },
@@ -454,6 +466,8 @@ function demoDeckSeed(db) {
   save(db);
 }
 const demoCodeOk = (db, code) => !!(db.presentCode && db.presentCode.code === String(code || '').trim() && new Date(db.presentCode.until) > new Date());
+// 설명 중 (048): 수업 중이고 설명 시작이 이번 수업 시작보다 나중
+const demoExplaining = (s) => !!s.live_on && !!s.explain_at && !!s.live_at && s.explain_at > s.live_at;
 const demoDeckByCode = (db, code, deck) => (demoCodeOk(db, code) ? (db.decks || []).find((d) => d.id === deck) : null);
 const demoApi = {
   async listOpenSets() {
@@ -871,7 +885,44 @@ const demoApi = {
     const seen = (db.liveSeen || []).filter((x) => x.set_id === s.id && x.live_at === s.live_at);
     const res = s.live_at ? db.attempts.filter((a) => a.set_id === s.id && a.in_class && a.created_at >= s.live_at).length : 0;
     return delay({ set: { id: s.id, title: s.title }, live_on: !!s.live_on, live_at: s.live_at || null, total,
-      joined: seen.length, done: seen.filter((x) => x.submitted_at || (x.answered || 0) >= total).length, submitted: seen.filter((x) => x.submitted_at).length, results: res });
+      joined: seen.length, done: seen.filter((x) => x.submitted_at || (x.answered || 0) >= total).length, submitted: seen.filter((x) => x.submitted_at).length, results: res,
+      explain: demoExplaining(s) });
+  },
+  async presentExplain(code, deck, on) {
+    const db = load(); if (!demoCodeOk(db, code)) throw new Error('코드 시간이 지났어요. 선생님 화면에서 코드를 다시 받아 주세요.');
+    const d = demoDeckByCode(db, code, deck);
+    const s = d && db.sets.find((x) => x.id === d.set_id);
+    if (!s) throw new Error('이 자료에 연결된 문제지가 없어요.');
+    if (on && !s.live_on) throw new Error('수업 중일 때만 설명을 시작할 수 있어요.');
+    Object.assign(s, { explain_at: on ? new Date(Math.max(Date.now(), Date.parse(s.live_at || 0) + 1)).toISOString() : null, focus_pid: null, focus_reveal: false });
+    save(db); return delay({ explain: on });
+  },
+  async presentFocus(code, deck, pid, reveal = false) {
+    const db = load(); if (!demoCodeOk(db, code)) throw new Error('코드 시간이 지났어요.');
+    const d = demoDeckByCode(db, code, deck);
+    const s = d && db.sets.find((x) => x.id === d.set_id);
+    if (!s) throw new Error('이 자료에 연결된 문제지가 없어요.');
+    if (pid && !s.problem_ids.includes(pid)) return delay({ focus: null });
+    if (demoExplaining(s)) { s.focus_pid = pid; s.focus_reveal = !!reveal; save(db); }
+    return delay({ focus: pid });
+  },
+  async getLiveFocus(setId) {
+    const s = load().sets.find((x) => x.id === setId && x.is_open);
+    if (!s) return { live_on: false, explain: false };
+    const ex = demoExplaining(s);
+    return { live_on: !!s.live_on, live_at: s.live_at || null, explain: ex, focus: ex ? s.focus_pid || null : null, reveal: ex && !!s.focus_reveal };
+  },
+  async saveFocusNote(setId, problemId, no, name, pin, data) {
+    if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('처음 화면에서 비밀번호를 먼저 정하세요.');
+    const db = load(); no = String(no).trim();
+    db.focusNotes = (db.focusNotes || []).filter((x) => !(x.student_no === no && x.set_id === setId && x.problem_id === problemId));
+    if (data) db.focusNotes.push({ student_no: no, set_id: setId, problem_id: problemId, data, updated_at: new Date().toISOString() });
+    save(db); return delay({ ok: true });
+  },
+  async getMyFocusNotes(no, name, pin) {
+    if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('처음 화면에서 비밀번호를 먼저 정하세요.');
+    no = String(no).trim();
+    return delay((load().focusNotes || []).filter((x) => x.student_no === no).sort((a, b) => b.updated_at.localeCompare(a.updated_at)).map((x) => [x.set_id, x.problem_id, x.data]));
   },
   async presentReview(code, deck, cls = null) {
     const db = load(); if (!demoCodeOk(db, code)) throw new Error('코드 시간이 지났어요.');

@@ -1927,3 +1927,17 @@ body.viewer #deck-list .deck-main { cursor: default; }
 .chal-in { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .chal-card .primary { background: #f1e9dc; color: #3a2f25; width: auto; white-space: nowrap; }
 .set-btns .chal-btn { color: #8a5a2b; }
+
+/* 선생님 설명 중 (048): 선생님이 띄운 문제만 · 내 답 · 필기. 수업 화면과 같은 배치 */
+#view-focus:not(.hidden) { display: flex; flex-direction: column; height: 100vh; height: 100dvh; background: var(--surface); }
+.fc-wait { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; color: var(--text-2); }
+.fc-wait b { font-size: 1.25rem; color: var(--text); font-family: var(--serif, serif); }
+.fc-mine { margin-top: 12px; padding: 8px 12px; border-radius: 12px; background: var(--bg); font-size: .92rem; font-family: var(--sans, inherit); }
+.fc-mine:empty { display: none; }
+.fc-mine .ok { color: var(--good); font-weight: 700; }
+.fc-mine .no { color: var(--critical); font-weight: 700; }
+#fc-exp .exp { margin-top: 10px; }
+#fc-problem .choice, #fc-problem .short-input { pointer-events: none; }
+#fc-pad { display: block; touch-action: none; background-color: #fff; }
+body.no-pen .fc-padbox { display: none; }
+body.no-pen #view-focus .cl-problem { max-height: none; flex: 1; border-bottom: 0; }

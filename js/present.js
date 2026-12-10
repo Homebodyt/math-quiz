@@ -5,7 +5,7 @@
 // - [열기]를 누르면 바로 전체 화면(사용자 요청: 화면 가득)
 // - 연결된 문제지가 있으면 수업 모드 시작/끝(사용자 선택: 교실 컴퓨터에서도 가능) · 상태(숫자만) · 결과(문항별 정답률, 이름 없음)
 // - 선생님이 코드를 끄거나 시간이 지나면 다음 확인(5초) 때 코드 화면으로 돌아감
-import { api } from './api.js?v=43';
+import { api } from './api.js?v=44';
 import { SUBJECTS, DEFAULT_THRESHOLD } from './config.js?v=18';
 import { esc, CHOICE_MARKS } from './grade.js';
 import { fracText, mathText, problemHtml } from './paper.js?v=9';
@@ -19,7 +19,10 @@ function toast(msg) {
   const t = $('pv-toast'); t.textContent = msg; t.classList.remove('hidden');
   clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.add('hidden'), 3000);
 }
-function show(id) { for (const v of ['pv-code', 'pv-pick', 'pv-show', 'pv-res', 'pv-prob', 'pv-rv']) $(v).classList.toggle('hidden', v !== id); }
+function show(id) {
+  for (const v of ['pv-code', 'pv-pick', 'pv-show', 'pv-res', 'pv-prob', 'pv-rv']) $(v).classList.toggle('hidden', v !== id);
+  if (id !== 'pv-prob' && focused) setFocus(null);   // 설명 중 문제 화면을 닫으면 학생 화면은 '설명 중'만
+}
 
 // ── 코드 넣기
 function toCode(msg = '') {
@@ -243,12 +246,17 @@ function setLiveUi() {
   const has = !!deck?.set && !!status?.set;
   const chip = $('pv-chip'), live = $('pv-live'), res = $('pv-result');
   live.classList.toggle('hidden', !has);
+  $('pv-explain').classList.toggle('hidden', !has || !status.live_on);
+  if (has && status.live_on) {
+    $('pv-explain').textContent = status.explain ? '설명 끝' : '풀이 끝 · 설명 시작';
+    $('pv-explain').className = status.explain ? 'pv-explain on' : 'pv-explain';
+  }
   res.classList.toggle('hidden', !has || !status.results);
   $('pv-wrongs').classList.toggle('hidden', !has || !status.results);
   chip.classList.toggle('hidden', !has || !status.live_on);
   if (!has) return;
   if (status.live_on) {
-    chip.innerHTML = `<span class="pv-dot"></span>수업 중 · 들어옴 ${status.joined}명 · 다 푼 학생 ${status.done}명${status.submitted ? ` · 제출 ${status.submitted}명` : ''}`;
+    chip.innerHTML = `<span class="pv-dot"></span>${status.explain ? '설명 중 · ' : '수업 중 · '}들어옴 ${status.joined}명 · 다 푼 학생 ${status.done}명${status.submitted ? ` · 제출 ${status.submitted}명` : ''}`;
     live.textContent = '수업 끝내기'; live.className = 'pv-end';
   } else {
     live.textContent = '수업 시작'; live.className = 'pv-start';
@@ -257,6 +265,7 @@ function setLiveUi() {
 $('pv-live').addEventListener('click', async () => {
   if (busy || !status?.set) return;
   const on = !status.live_on;
+  if (!on) focused = null;
   const msg = on ? `'${status.set.title}' 수업을 시작할까요?\n학생 화면 맨 위에 '수업 중'이 떠서 들어올 수 있어요.`
     : '수업을 끝낼까요?\n학생들이 푼 것은 저절로 제출돼요.';
   if (!confirm(msg)) return;
@@ -265,6 +274,39 @@ $('pv-live').addEventListener('click', async () => {
   catch (err) { toast(err.message); }
   finally { busy = false; $('pv-live').disabled = false; }
 });
+
+// ── 설명 시간 (048, 2026-12 사용자와 의논): [풀이 끝 · 설명 시작] → 학생들이 푼 것은 저절로 제출(오래 걸린 것도 기록),
+// 심화 · 다른 문제는 멈추고 학생 화면엔 지금 크게 띄운 문제만(내 답 + 필기). [정답 · 해설 보기]도 학생 화면에 같이. [설명 끝]이면 풀림
+let focused = null;   // 학생 화면에 띄운 문제 id (설명 중일 때만)
+function setFocus(pid, rev = false) {
+  if (!status?.explain || !code || !deck) { focused = null; return; }
+  focused = pid;
+  api.presentFocus(code, deck.id, pid, rev).catch(() => {});
+}
+async function startExplain() {
+  if (!confirm('학생들 풀이를 끝내고 설명을 시작할까요?\n\n· 풀던 학생은 쓴 데까지 저절로 제출돼요\n· 심화 · 다른 문제는 멈추고, 선생님이 띄운 문제만 학생 화면에 나와요 (필기는 돼요)')) return;
+  busy = true; $('pv-explain').disabled = true;
+  try {
+    await api.presentExplain(code, deck.id, true);
+    status.explain = true; setLiveUi();
+    toast('학생 답을 모으는 중이에요… (몇 초 걸려요)');
+    // 학생 기기가 3초마다 확인하고 자동 제출 → 들어온 학생이 다 내거나 15초가 지나면 많이 틀린 문제로
+    const t0 = Date.now();
+    while (Date.now() - t0 < 15000) {
+      await new Promise((ok) => setTimeout(ok, 2500));
+      try { const st = await api.presentStatus(code, deck.id); status = st; setLiveUi(); if (st.joined && st.submitted >= st.joined) break; } catch { /* 다음에 */ }
+    }
+    await openWrongs('show');
+  } catch (err) { toast(err.message); }
+  finally { busy = false; $('pv-explain').disabled = false; }
+}
+async function endExplain() {
+  busy = true; $('pv-explain').disabled = true;
+  try { await api.presentExplain(code, deck.id, false); focused = null; status.explain = false; setLiveUi(); toast('설명을 끝냈어요. 학생들은 하던 것을 이어서 해요'); }
+  catch (err) { toast(err.message); }
+  finally { busy = false; $('pv-explain').disabled = false; }
+}
+$('pv-explain').addEventListener('click', () => { if (!busy && status?.live_on) (status.explain ? endExplain() : startExplain()); });
 
 // ── 결과 (이름 없이 숫자만)
 const ansText = (it, g) => (it.kind === 'choice' && /^\d+$/.test(g) ? `${CHOICE_MARKS[Number(g) - 1] ?? g} ${fracText(it.choices?.[Number(g) - 1] ?? '')}` : fracText(g));
@@ -329,6 +371,7 @@ function drawProb() {
   $('pv-pprev').disabled = pIdx === 0; $('pv-pnext').disabled = pIdx >= probs.length - 1 && !toSlides;
   $('pv-pnext').textContent = toSlides ? '슬라이드 시작 ▶' : '▶'; $('pv-pnext').classList.toggle('pv-go-slides', toSlides);
   $('pv-prob').querySelector('.pv-prob-main').scrollTop = 0;
+  if (probFrom !== 'review') setFocus(it.id || null, false);
 }
 function reveal() {
   const it = probs[pIdx]; if (!it || it.answer == null) return;
@@ -339,6 +382,7 @@ function reveal() {
   $('pv-exp').innerHTML = `<div class="pv-exp-a">정답 ${ansText(it, ans)}</div>${it.explanation ? `<div class="pv-exp-b">${expHtml(it.explanation)}</div>` : ''}`;
   $('pv-exp').classList.toggle('hidden', !open);
   $('pv-reveal').textContent = open ? '정답 · 해설 가리기' : '정답 · 해설 보기';
+  if (probFrom !== 'review') setFocus(it.id || null, open);
 }
 function probGo(d) {
   const n = pIdx + d;

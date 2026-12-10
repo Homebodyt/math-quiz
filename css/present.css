@@ -84,6 +84,8 @@ body.pv-nocursor { cursor: none; }
 @keyframes pv-blink { 50% { opacity: .35; } }
 .pv-start { background: #f1e9dc; color: #3a2f25; font-weight: 700; }
 .pv-end { background: #c0533f; color: #fff; }
+.pv-explain { background: #8a5a2b; color: #fff; font-weight: 700; }
+.pv-explain.on { background: #fff; color: #8a5a2b; border: 2px solid #8a5a2b; }
 #pv-result { background: #f1e9dc; color: #3a2f25; }
 .pv-ghost { background: transparent; color: #b8a892; }
 

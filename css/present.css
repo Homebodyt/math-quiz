@@ -314,13 +314,14 @@ body.pv-penon .pv-nav { display: block; }
 .pv-tabs button { flex: none; white-space: nowrap; }
 #pv-q { flex: 1 1 220px; max-width: 360px; min-width: 0; }
 @media (max-width: 760px) { #pv-q { flex: none; max-width: none; } }
-/* 필기 도구 접기 (2026-12 사용자: 폰에서 도구 줄이 문제를 가림) */
-.pv-inkbar .iunfold { display: none; align-items: center; gap: 10px; font-weight: 700; }
-.pv-inkbar .iu-dot { display: block; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px rgba(0, 0, 0, .15); }
+/* 필기 도구 접기 (2026-12 사용자: 폰에서 도구 줄이 문제를 가림 → 접으면 아래 줄에 [● 도구] 하나만) */
 .pv-inkbar .ifold { width: 48px; padding: 0; display: grid; place-items: center; background: transparent; color: #f1e9dc; border: 1px solid rgba(241, 233, 220, .5); }
-.pv-inkbar.fold > * { display: none !important; }
-.pv-inkbar.fold > .iunfold { display: inline-flex !important; }
-.pv-inkbar.fold > [data-ink="undo"] { display: inline-grid !important; place-items: center; }
-.pv-inkbar.fold { left: 12px; transform: none; padding: 6px; gap: 6px; flex-wrap: nowrap; }
-@media (max-width: 760px) { .pv-inkbar .ifold { width: 40px; } }
-@media (max-width: 760px) { .pv-inkbar:not(.fold) { width: calc(100vw - 16px); } }
+.pv-tools { display: inline-flex; align-items: center; gap: 8px; }
+.pv-tools.hidden { display: none; }
+.pv-tools .iu-dot { display: block; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px rgba(255, 255, 255, .5); }
+@media (max-width: 760px) { .pv-inkbar .ifold { width: 40px; } .pv-inkbar:not(.fold) { width: calc(100vw - 16px); } }
+/* 폰 가로: 아래 줄 버튼이 넘치지 않게 (필기 중 [● 도구]가 늘어남) */
+@media (max-height: 500px) and (orientation: landscape) { .pv-bar { gap: 6px; padding: 0 8px; overflow-x: auto; scrollbar-width: none; } .pv-bar button { padding: 6px 10px; } }
+body.pv-rot .pv-bar { gap: 6px; padding: 0 8px; overflow-x: auto; scrollbar-width: none; }
+body.pv-rot .pv-bar button { padding: 6px 10px; }
+.pv-bar::-webkit-scrollbar { display: none; }

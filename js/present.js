@@ -385,7 +385,6 @@ function setPen(on) {
   penOn = on;
   stageInk.setOn(on && vis('pv-show')); probInk.setOn(on && vis('pv-prob'));
   document.body.classList.toggle('pv-penon', on);
-  $('pv-inkbar').classList.toggle('hidden', !on || !(vis('pv-show') || vis('pv-prob')));
   for (const b of document.querySelectorAll('.pv-pen')) { b.textContent = on ? '필기 끝' : '필기'; b.classList.toggle('on', on); }
   inkbarUi();
 }
@@ -394,6 +393,8 @@ const BGS = [['plain', '민무늬'], ['line', '줄'], ['grid', '모눈']];
 // 도구 줄 접기(2026-12 사용자: 폰 · 작은 화면에서 도구 줄이 문제를 가림) → 구석에 [● 도구] · 되돌리기만. 기기에 기억
 const FOLD_KEY = 'math-quiz-ink-fold';
 addEventListener('resize', () => { if (penOn) inkbarUi(); });
+function setFold(f) { inkFold = f; try { localStorage.setItem(FOLD_KEY, f ? '1' : '0'); } catch { /* 무시 */ } }
+for (const t of document.querySelectorAll('.pv-tools')) t.addEventListener('click', () => { setFold(false); inkbarUi(); });
 let inkFold = false;
 try { inkFold = localStorage.getItem(FOLD_KEY) === '1'; } catch { /* 무시 */ }
 function inkbarUi() {
@@ -402,15 +403,16 @@ function inkbarUi() {
   bar.querySelector('[data-ink="eraser"]').setAttribute('aria-pressed', String(inkTool.eraser));
   // 굵기: 버튼의 점 = 지금 굵기 · 색, 고르기 칸의 점도 지금 색으로
   const col = INK_COLORS[inkTool.color], DOT = [6, 9, 13, 18, 24];
-  bar.classList.toggle('fold', inkFold);
+  // 접으면 도구 줄을 숨기고 아래 줄 [필기 끝] 옆 [● 도구] 하나만 (2026-12 사용자)
+  bar.classList.toggle('hidden', !penOn || inkFold || !(vis('pv-show') || vis('pv-prob')));
+  for (const t of document.querySelectorAll('.pv-tools')) t.classList.toggle('hidden', !penOn || !inkFold);
   // 도구 줄 · 접은 버튼은 아래 버튼 줄 바로 위 (줄 높이가 폰 · 가로 · 전체 화면마다 달라서 재어 둠)
   {
     const foot = vis('pv-show') ? $('pv-bar') : document.querySelector('.pv-prob-foot');
     const r = foot?.getBoundingClientRect(), h = r && r.height ? innerHeight - r.top : 0;
     bar.style.top = 'auto'; bar.style.bottom = (h + 10) + 'px';
   }
-  const ud = bar.querySelector('.iu-dot');
-  ud.style.width = ud.style.height = DOT[inkTool.width] + 'px'; ud.style.background = inkTool.eraser ? '#fff' : col;
+  for (const ud of document.querySelectorAll('.pv-tools .iu-dot')) { ud.style.width = ud.style.height = DOT[inkTool.width] + 'px'; ud.style.background = inkTool.eraser ? '#fff' : col; }
   const dot = bar.querySelector('.iw-dot');
   dot.style.width = dot.style.height = DOT[inkTool.width] + 'px'; dot.style.background = col;
   bar.querySelectorAll('[data-ink-w]').forEach((b) => {
@@ -435,7 +437,7 @@ $('pv-inkbar').addEventListener('click', (ev) => {
   else if (act === 'undo') curInk().undo();
   else if (act === 'clear') curInk().clear();
   else if (act === 'off') { setPen(false); return; }
-  else if (act === 'fold' || act === 'unfold') { inkFold = act === 'fold'; try { localStorage.setItem(FOLD_KEY, inkFold ? '1' : '0'); } catch { /* 무시 */ } }
+  else if (act === 'fold') setFold(true);
   else if (act === 'bg' || act === 'del') {
     const e = seq[idx]; if (e?.type !== 'blank') return;
     if (act === 'bg') { const i = BGS.findIndex(([k]) => k === (e.b.bg || 'line')); e.b.bg = BGS[(i + 1) % BGS.length][0]; }

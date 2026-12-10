@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=45';
+import { api, isDemo, demoByUrl } from './api.js?v=46';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
@@ -950,7 +950,11 @@ $('set-list').addEventListener('click', async (e) => {
     if (b.dataset.toggle) { const s = state.sets.find((x) => x.id === b.dataset.toggle); await api.setOpen(s.id, !s.is_open); }
     else if (b.dataset.live) { openLive(b.dataset.live); return; }
     else if (b.dataset.edit) { openSetDialog(state.sets.find((x) => x.id === b.dataset.edit)); return; }
-    else if (b.dataset.del) { if (!confirm('문제지를 삭제할까요?\n이 문제지의 학생 풀이 기록도 함께 삭제됩니다. (문제 은행의 문제는 남습니다)')) return; await api.deleteSet(b.dataset.del); }
+    else if (b.dataset.del) {
+      if (!confirm('문제지를 삭제할까요?\n· 문제는 문제 은행에 남고, 다른 문제지에 안 쓰는 문제는 \'유형별 연습\' 문제로 바뀌어요.\n· 이 문제지의 학생 풀이 기록은 함께 삭제돼요.')) return;
+      const r = await api.deleteSet(b.dataset.del);
+      if (r?.practice) toast(`문제지를 지웠어요 · ${r.practice}문제는 유형별 연습으로 남겼어요`);
+    }
     await loadAll(); fillFilters(); renderSets();
   } catch (err) { fail(err); }
 });

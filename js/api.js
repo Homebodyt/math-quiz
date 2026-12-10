@@ -248,7 +248,7 @@ const supabaseApi = {
     }));
   },
   async setOpen(id, isOpen) { ok(await (await client()).from('problem_sets').update({ is_open: isOpen }).eq('id', id)); },
-  async deleteSet(id) { ok(await (await client()).from('problem_sets').delete().eq('id', id)); },
+  async deleteSet(id) { return ok(await (await client()).rpc('delete_set', { p_set_id: id })) || { practice: 0 }; },   // 050: 문제는 연습 문제로 남김
   // 대시보드 요약 { rows: (학습지·학생·유형)마다 [set_id, student_no, 이름, 유형, 맞은 수, 푼 수, 시간 합, 시간 기록 수, 마지막 응시],
   //                 items: 문항마다 [problem_id, 맞은 수, 푼 수] }
   async dashSummary(latest = false) { return ok(await (await client()).rpc('dash_summary', { p_latest: latest })); },
@@ -1050,11 +1050,21 @@ const demoApi = {
   async setOpen(id, isOpen) { const db = load(); db.sets.find((x) => x.id === id).is_open = isOpen; save(db); },
   async deleteSet(id) {
     const db = load();
+    const set = db.sets.find((s) => s.id === id);
     db.sets = db.sets.filter((s) => s.id !== id);
+    let practice = 0;   // 050: 다른 문제지에 안 쓰이는 문제는 연습 문제로
+    if (set) {
+      const used = new Set(db.sets.flatMap((s) => [...s.problem_ids, ...(s.challenge_ids || []), ...(s.example_ids || [])]));
+      for (const pid of new Set([...set.problem_ids, ...(set.challenge_ids || []), ...(set.example_ids || [])])) {
+        const p = db.problems.find((x) => x.id === pid);
+        if (p && !p.twin_of && !p.practice && !used.has(pid)) { p.practice = true; p.subject ||= set.subject || '확률과 통계'; practice++; }
+      }
+    }
     const gone = new Set(db.attempts.filter((a) => a.set_id === id).map((a) => a.id));
     db.attempts = db.attempts.filter((a) => !gone.has(a.id));
     db.responses = db.responses.filter((r) => !gone.has(r.attempt_id));
     save(db);
+    return delay({ practice });
   },
   async listResponses(filter = {}) {
     const db = load();

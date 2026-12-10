@@ -41,3 +41,26 @@ export const blendTargets = (est) => {
 };       // 기준 시간을 계산할 최소 응시 학생 수. SQL time_min_takers() 와 같게
 // 문항 하나의 등급별 기준 시간 → 맞힌 문제의 시간 지수 (기준이 없으면(맞히기만 하면 달성) 1, 3배에서 자름)
 export const timeRatio = (sec, target) => (target == null ? 1 : Math.min(sec / Math.max(target, 1), 3));
+
+// 수업 참여 점수 (042, 2026-12 사용자와 의논: 10점, 정답은 안 넣음 — 성실히 하면 누구나 10점)
+// x = live_seen 한 줄 { live_at, first_at, answered, wrote, away_n, pen }, n = 문항 수
+// 제때 들어옴 2(5분 넘으면 1) · 문제 풀기 4(답한 비율) · 풀이 쓰기 2(풀이 쓴 비율, 펜 칸 없는 폰이면 문제 풀기 6) · 자리 지킴 2(벗어남 0번 2, 1~2번 1, 3번+ 0)
+export const CLASS_LATE_MIN = 5;
+export function classPoints(x, n) {
+  n = Math.max(1, n || 1);
+  const lateMin = (Date.parse(x.first_at) - Date.parse(x.live_at)) / 60e3;
+  const ans = Math.min(x.answered || 0, n), wr = Math.min(x.wrote || 0, n), away = x.away_n || 0, pen = x.pen !== false;
+  const parts = {
+    join: lateMin > CLASS_LATE_MIN ? 1 : 2,
+    solve: (ans / n) * (pen ? 4 : 6),
+    write: pen ? (wr / n) * 2 : 0,
+    seat: away === 0 ? 2 : away <= 2 ? 1 : 0,
+  };
+  const total = Math.round(parts.join + parts.solve + parts.write + parts.seat);
+  const why = [];
+  if (parts.join < 2) why.push(`${Math.round(lateMin)}분 늦게 들어왔어요`);
+  if (ans < n) why.push(`답한 문제 ${ans}/${n}`);
+  if (pen && wr < n) why.push(`풀이 쓴 문제 ${wr}/${n}`);
+  if (away) why.push(`화면을 ${away}번 벗어났어요`);
+  return { total, parts, why };
+}

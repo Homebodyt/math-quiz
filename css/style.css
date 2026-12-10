@@ -1852,3 +1852,37 @@ body.viewer #deck-list .deck-main { cursor: default; }
 @keyframes fx-twinkle { 50% { opacity: .3; transform: scale(.7); } }
 .dlg-cele .cele-ok { margin-top: 16px; width: auto; padding: 9px 26px; border: 0; border-radius: 999px; background: #f0d58e; color: #3a2f25; font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .sp-badge .shine, .climb-svg .cl-halo, .cele-big, .cele-s { animation: none; } }
+
+/* ---------- 수업 참여 점수 · 관찰 메모 (042) ---------- */
+.class-pts { display: flex; align-items: center; gap: 14px; background: var(--surface); border-radius: 20px; padding: 12px 16px; margin: 0 0 12px; box-shadow: var(--shadow); }
+.cp-score { flex: none; display: flex; align-items: baseline; gap: 2px; min-width: 64px; justify-content: center; padding: 8px 10px; border-radius: 14px; background: #f3ece1; color: #3a2f25; }
+.cp-score b { font-size: 1.6rem; line-height: 1; }
+.cp-score span { font-size: .8rem; color: #8a7b6a; }
+.cp-score.full { background: #e3efe5; color: #2f6b3e; }
+.cp-tx { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.cp-tx strong { font-size: .95rem; }
+.cp-why { color: #7a6a58; }
+.cp-avg { margin: 0 0 6px; }
+.cp-avg b { font-size: 1.2rem; }
+.cp-list { list-style: none; margin: 0; padding: 0; }
+.cp-list li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #f0e8dc; }
+.cp-list li:first-child { border-top: none; }
+.cp-d { flex: none; width: 40px; font-size: .82rem; color: #8a7b6a; }
+.cp-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cp-t b { font-size: .9rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cp-n { flex: none; min-width: 34px; text-align: center; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: #f3ece1; }
+.cp-n.full { background: #e3efe5; color: #2f6b3e; }
+.cp-sum { margin: 10px 0 4px; padding: 8px 12px; border-radius: 10px; background: #f6efe2; }
+.cp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cp-chip { font-size: .78rem; padding: 2px 9px; border-radius: 999px; background: #f3ece1; color: #5c4d3f; white-space: nowrap; }
+.cp-chip.full { background: #e3efe5; color: #2f6b3e; }
+.cp-chip.low { background: #f7e3de; color: #a43d2f; }
+.lv-pts { float: right; font-size: .75rem; font-weight: 700; color: #8a5a2b; background: #f6efe2; border-radius: 999px; padding: 0 7px; margin-left: 4px; }
+.note-add { display: flex; gap: 8px; margin: 4px 0 6px; }
+.note-add input { flex: 1; min-width: 0; margin: 0; }
+.note-add button { flex: none; }
+.note-item { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; border-top: 1px solid #f0e8dc; font-size: .9rem; }
+.note-item:first-child { border-top: none; }
+.note-d { flex: none; width: 40px; font-size: .8rem; color: #8a7b6a; }
+.note-b { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.wk-note { padding: 8px 12px; margin: 0; border-top: 1px solid #eee3d3; background: var(--surface); }

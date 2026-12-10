@@ -4,7 +4,7 @@ import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?
 import { setupBack } from './back.js?v=5';
 import { resizeImage } from './image.js?v=2';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
-import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay, GRADE_CUTS, DEFAULT_TARGET_GRADE, TIME_MIN_TAKERS, timeRatio } from './config.js?v=16';
+import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay, GRADE_CUTS, DEFAULT_TARGET_GRADE, TIME_MIN_TAKERS, timeRatio, classPoints } from './config.js?v=17';
 
 const $ = (id) => document.getElementById(id);
 // 데모(?demo)는 다른 이름으로 저장 → 실제 로그인 정보와 섞이지 않음
@@ -163,7 +163,8 @@ async function loadAll() {
   const [done, tasks, times, steps, prac] = await Promise.all([doneSets(), api.listOpenTasks(student.no, student.name, student.pin).catch(() => []),
     api.getTimeStats(student.no, student.name, student.pin).catch(() => null), api.getMySteps(student.no, student.name, student.pin).catch(() => null),
     api.getPracticeList(student.no, student.name, student.pin).catch(() => null), loadNote(),
-    api.getSpeedRank(student.no, student.name, student.pin).then((r) => { lastRank = r; }).catch(() => { lastRank = null; })]);
+    api.getSpeedRank(student.no, student.name, student.pin).then((r) => { lastRank = r; }).catch(() => { lastRank = null; }),
+    api.getMyClassLog(student.no, student.name, student.pin).then((r) => { lastClass = r; }).catch(() => {})]);
   setCache = { sets, done, tasks };
   lastTime = times; lastSteps = steps; if (prac) lastPrac = prac;
   $('class-note').innerHTML = notes.map((n) => `<p>${esc(n)}</p>`).join('');
@@ -635,7 +636,7 @@ async function classPing() {
   const active = current.touched; current.touched = false;
   try {
     const r = await api.livePing(current.set.id, student.no, student.name, student.pin,
-      { answered: answeredCount(), wrote: wroteCount(), cur: current.idx + 1, active, away: !!awayAt, awayN: current.awayN || 0, awaySecs: current.awaySecs || 0 });
+      { answered: answeredCount(), wrote: wroteCount(), cur: current.idx + 1, active, away: !!awayAt, awayN: current.awayN || 0, awaySecs: current.awaySecs || 0, pen: PEN_DEVICE });
     if (workDirty.size) flushWork();
     if (current.mode === 'class' && !current.done && (!r.live_on || !sameTime(r.live_at, current.classLive))) await classEnded();
   } catch (e) {
@@ -665,7 +666,7 @@ function awayEnd() {
   const secs = Math.round((Date.now() - awayAt) / 1000);
   awayAt = 0;
   if (!inClassNow()) return;
-  if (secs >= 2) {   // 아주 잠깐(알림 확인 등)은 세지 않음
+  if (secs >= 5) {   // 5초 안에 돌아오면(알림 확인 · 화면 잠깐 꺼짐 등) 세지 않음 — 042 참여 점수와 같이 사용자와 정함
     current.awayN = (current.awayN || 0) + 1;
     current.awaySecs = (current.awaySecs || 0) + secs;
     saveDraft();
@@ -999,6 +1000,7 @@ function renderHome() {
   renderClimb();
   renderLive();
   renderTaskCards();
+  renderClassPts();
   const live = setCache.sets.filter((s) => s.live_on), open = setCache.sets.filter((s) => !s.live_on);
   const todo = open.filter((s) => setState(s) === 'todo'), retry = open.filter(setCanRetry);
   const taskTodo = (setCache.tasks || []).filter((t) => !t.sub?.complete).length;
@@ -1178,6 +1180,32 @@ function placeClimb(box, total) {
   svg.querySelector('.cl-me').setAttribute('transform', `translate(${me.x.toFixed(1)} ${me.y.toFixed(1)})`);
 }
 let lastRank = null;
+// ---------------- 수업 참여 점수 (042, 2026-12 사용자 요청: 세특 근거 + 동기부여, 정답은 안 넣음) ----------------
+let lastClass = null;   // [[문제지 제목, 수업 시작, 들어온 때, 답한 수, 풀이 쓴 수, 벗어난 수, 펜?, 문항 수], …] 최근 것부터
+const classRow = (r) => ({ title: r[0], live_at: r[1], first_at: r[2], answered: r[3], wrote: r[4], away_n: r[5], pen: r[6], n: r[7] });
+const ptsHtml = (x) => { const p = classPoints(x, x.n); return { p, why: p.why.length ? p.why.map(esc).join(' · ') : '빠짐없이 참여했어요!' }; };
+// 처음 화면: 오늘 수업이 끝났으면 한 줄 카드 (수업 중엔 숨김)
+function renderClassPts() {
+  const box = $('class-pts');
+  const rows = (lastClass || []).map(classRow).filter((x) => kstDay(x.live_at) === kstDay(Date.now()));
+  if (!rows.length || setCache.sets.some((s) => s.live_on)) { box.classList.add('hidden'); return; }
+  const x = rows[0], { p, why } = ptsHtml(x);
+  box.innerHTML = `<div class="cp-score${p.total >= 10 ? ' full' : ''}"><b>${p.total}</b><span>/ 10</span></div>
+    <div class="cp-tx"><strong>오늘 수업 참여</strong><span class="muted small">${esc(x.title)}</span><span class="small cp-why">${why}</span></div>`;
+  box.classList.remove('hidden');
+}
+// 내 기록: 수업 참여 (평균 + 최근 5번)
+function renderClassRec() {
+  const rows = (lastClass || []).map(classRow);
+  $('rec-class-card').classList.toggle('hidden', !rows.length);
+  if (!rows.length) return;
+  const ps = rows.map((x) => ({ x, ...ptsHtml(x) }));
+  const avg = ps.reduce((a, v) => a + v.p.total, 0) / ps.length;
+  const md = (t) => { const d = new Date(Date.parse(t) + 9 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
+  $('rec-class').innerHTML = `<p class="cp-avg">평균 <b>${avg.toFixed(1)}</b> / 10 <span class="muted small">수업 ${ps.length}번</span></p>
+    <ul class="cp-list">${ps.slice(0, 5).map((v) => `<li><span class="cp-d">${md(v.x.live_at)}</span><span class="cp-t"><b>${esc(v.x.title)}</b><span class="muted small">${v.why}</span></span><span class="cp-n${v.p.total >= 10 ? ' full' : ''}">${v.p.total}</span></li>`).join('')}</ul>
+    <p class="muted small" style="margin:6px 0 0">제때 들어오기 2 · 문제 답하기 4 · 풀이 쓰기 2 · 화면 지키기 2 (맞고 틀림은 안 들어가요)</p>`;
+}
 // 등산로 위 내 동물 테두리: 학년 1위 · 반 1~3등(금 · 은 · 동), 아니면 1등급이면 금색
 const ringOf = (sp) => (lastRank?.grade_top ? ' ring-top' : lastRank?.cls_rank ? ` ring-${lastRank.cls_rank}` : sp.cur === 1 ? ' ring-1' : '');
 // 처음 도착한 순간 한 번만 축하 (3 · 2 · 1등급은 학기마다, 순위는 주마다)
@@ -1311,6 +1339,8 @@ async function showRecord() {
   }
   lastRec = rec;
   renderRecord();
+  renderClassRec();
+  api.getMyClassLog(student.no, student.name, student.pin).then((r) => { lastClass = r; renderClassRec(); }).catch(() => {});
 }
 // 정답률 기준: '★4개까지'(기본, ★5 고난도는 따로) 또는 '★3개까지'(★4·★5를 따로). 기기에 기억
 const REC_LEVEL_KEY = 'math-quiz-rec-level';

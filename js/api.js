@@ -1,5 +1,5 @@
 // 데이터 저장소: Supabase(실제 운영) 또는 데모(브라우저 localStorage)
-import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, RETRY_DAYS, kstDay, kindOf, GRADE_CUTS, TIME_MIN_TAKERS, TIME_EST_WEIGHT, timeEst, blendTargets, timeRatio } from './config.js?v=16';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, RETRY_DAYS, kstDay, kindOf, GRADE_CUTS, TIME_MIN_TAKERS, TIME_EST_WEIGHT, timeEst, blendTargets, timeRatio } from './config.js?v=17';
 import { answersMatch, easyPinReason } from './grade.js';
 import { makeDemoData, seedPractice } from './demo-data.js?v=7';
 import { blobToDataUrl } from './image.js';
@@ -79,6 +79,10 @@ const supabaseApi = {
   async getSpeedRank(no, name, pin) {
     return unwrap(ok(await (await client()).rpc('get_speed_rank', { p_student_no: no, p_student_name: name, p_pin: pin })));
   },
+  // 수업 참여 기록 (042, 학생 본인): [[문제지 제목, 수업 시작, 들어온 때, 답한 수, 풀이 쓴 수, 벗어난 수, 펜 기기?, 문항 수], …] 최근 것부터
+  async getMyClassLog(no, name, pin) {
+    return unwrap(ok(await (await client()).rpc('get_my_class_log', { p_student_no: no, p_student_name: name, p_pin: pin }))).rows || [];
+  },
   // 풀이 시간 비교: 문항마다 내가 처음 푼 시간 · 맞힌 학생 중 상위 4% · 평균 (처음 푼 기록 기준)
   // 처음 화면 등산로: 걸음 계산용 기록 [[시각, 푼 수, 맞힌 수, 제출 보너스], …] (036)
   async getMySteps(no, name, pin) {
@@ -100,8 +104,8 @@ const supabaseApi = {
     return unwrap(ok(await (await client()).rpc('change_pin', { p_student_no: no, p_student_name: name, p_old_pin: oldPin, p_new_pin: newPin })));
   },
   // 수업 모드 (학생): 15초마다 신호 → { live_on, live_at } (수업이 끝났는지 앎)
-  async livePing(setId, no, name, pin, { answered = 0, wrote = 0, cur = null, active = false, away = null, awayN = null, awaySecs = null } = {}) {
-    return unwrap(ok(await (await client()).rpc('live_ping', { p_set_id: setId, p_student_no: no, p_student_name: name, p_pin: pin, p_answered: answered, p_wrote: wrote, p_cur: cur, p_active: active, p_away: away, p_away_n: awayN, p_away_secs: awaySecs })));
+  async livePing(setId, no, name, pin, { answered = 0, wrote = 0, cur = null, active = false, away = null, awayN = null, awaySecs = null, pen = null } = {}) {
+    return unwrap(ok(await (await client()).rpc('live_ping', { p_set_id: setId, p_student_no: no, p_student_name: name, p_pin: pin, p_answered: answered, p_wrote: wrote, p_cur: cur, p_active: active, p_away: away, p_away_n: awayN, p_away_secs: awaySecs, p_pen: pen })));
   },
   // 펜 풀이 저장 (빈 글자면 지움). 제출하면 서버가 그 응시에 붙임
   async saveWork(setId, problemId, no, name, pin, data) {
@@ -228,6 +232,18 @@ const supabaseApi = {
     if (filter.problem_ids) q = q.in('problem_id', filter.problem_ids);
     return ok(await q.order('created_at'));
   },
+  // 수업 참여 기록 (교사, 042): 한 학생의 live_seen 줄들
+  async listClassLog(no) {
+    return ok(await (await client()).from('live_seen').select('set_id, live_at, first_at, answered, wrote, away_n, away_secs, pen').eq('student_no', no).order('live_at', { ascending: false }));
+  },
+  // 선생님 관찰 메모 (042, 세특 근거)
+  async listNotes(no) {
+    return ok(await (await client()).from('teacher_notes').select('id, student_no, set_id, body, author, created_at').eq('student_no', no).order('created_at', { ascending: false }));
+  },
+  async addNote(no, setId, body) {
+    return ok(await (await client()).from('teacher_notes').insert({ student_no: no, set_id: setId || null, body }).select().single());
+  },
+  async deleteNote(id) { ok(await (await client()).from('teacher_notes').delete().eq('id', id)); },
   // 연습 문제 푼 기록 (교사): {student_no}
   async listPracticeTries(filter = {}) {
     let q = (await client()).from('practice_tries').select('student_no, problem_id, given, is_correct, seconds, created_at');
@@ -590,6 +606,29 @@ const demoApi = {
     const db = load();
     return delay((db.practiceTries || []).filter((x) => !filter.student_no || x.student_no === filter.student_no));
   },
+  async getMyClassLog(no, name, pin) {
+    if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('아직 등록되지 않은 학생입니다.');
+    const db = load(); no = String(no).trim();
+    return delay((db.liveSeen || []).filter((x) => x.student_no === no).sort((a, b) => b.live_at.localeCompare(a.live_at)).slice(0, 30).map((x) => {
+      const st = db.sets.find((y) => y.id === x.set_id);
+      return [st?.title || '', x.live_at, x.first_at, x.answered || 0, x.wrote || 0, x.away_n || 0, x.pen ?? null, st?.problem_ids.length || 0];
+    }));
+  },
+  async listClassLog(no) {
+    const db = load();
+    return delay((db.liveSeen || []).filter((x) => x.student_no === no).sort((a, b) => b.live_at.localeCompare(a.live_at))
+      .map((x) => ({ set_id: x.set_id, live_at: x.live_at, first_at: x.first_at, answered: x.answered || 0, wrote: x.wrote || 0, away_n: x.away_n || 0, away_secs: x.away_secs || 0, pen: x.pen ?? null })));
+  },
+  async listNotes(no) {
+    const db = load();
+    return delay((db.notes || []).filter((x) => x.student_no === no).sort((a, b) => b.created_at.localeCompare(a.created_at)));
+  },
+  async addNote(no, setId, body) {
+    const db = load(); db.notes ||= [];
+    const n = { id: Date.now(), student_no: no, set_id: setId || null, body: String(body).slice(0, 500), author: 'demo@teacher', created_at: new Date().toISOString() };
+    db.notes.push(n); save(db); return delay(n);
+  },
+  async deleteNote(id) { const db = load(); db.notes = (db.notes || []).filter((x) => x.id !== id); save(db); return delay(); },
   async listTwinTries(filter = {}) {
     const db = load();
     return delay((db.twinTries || []).filter((x) => (!filter.student_no || x.student_no === filter.student_no) && (!filter.problem_ids || filter.problem_ids.includes(x.problem_id))));
@@ -664,7 +703,7 @@ const demoApi = {
     if (db.students) delete db.students[no];
     db.attempts = db.attempts.filter((a) => !gone.has(a.id));
     db.responses = db.responses.filter((r) => !gone.has(r.attempt_id));
-    for (const k of ['work', 'practiceTries', 'twinTries', 'taskSubs', 'liveSeen']) if (Array.isArray(db[k])) db[k] = db[k].filter((x) => !mine(x) && !gone.has(x.attempt_id));
+    for (const k of ['work', 'practiceTries', 'twinTries', 'taskSubs', 'liveSeen', 'notes']) if (Array.isArray(db[k])) db[k] = db[k].filter((x) => !mine(x) && !gone.has(x.attempt_id));
     for (const k of Object.keys(db.feedback || {})) if (k.startsWith(no + '|')) delete db.feedback[k];
     save(db);
   },
@@ -895,7 +934,7 @@ const demoApi = {
     const db = load(); db.students[String(no).trim()].pin = newPin; save(db);
     return delay({ status: 'ok' });
   },
-  async livePing(setId, no, name, pin, { answered = 0, wrote = 0, cur = null, active = false, away = null, awayN = null, awaySecs = null } = {}) {
+  async livePing(setId, no, name, pin, { answered = 0, wrote = 0, cur = null, active = false, away = null, awayN = null, awaySecs = null, pen = null } = {}) {
     if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('처음 화면에서 비밀번호를 먼저 정하세요.');
     const db = load(); no = String(no).trim();
     const s = db.sets.find((x) => x.id === setId);
@@ -909,6 +948,7 @@ const demoApi = {
       if (away === true) x.away_since ||= now; else if (away === false) x.away_since = null;
       if (awayN != null) x.away_n = Math.max(x.away_n || 0, awayN);
       if (awaySecs != null) x.away_secs = Math.max(x.away_secs || 0, awaySecs);
+      if (pen != null) x.pen = pen;
       save(db);
     }
     return delay({ live_on: !!s.live_on, live_at: s.live_at || null });

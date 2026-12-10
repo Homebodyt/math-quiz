@@ -4,7 +4,7 @@ import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
 import { fracText } from './paper.js?v=9';
-import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars, DEFAULT_TARGET_GRADE, SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=16';
+import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars, DEFAULT_TARGET_GRADE, SUPABASE_URL, SUPABASE_ANON_KEY, classPoints } from './config.js?v=17';
 
 const $ = (id) => document.getElementById(id);
 const state = { problems: [], sets: [], summary: [], tab: 'dash', last: null };
@@ -501,6 +501,24 @@ $('dash-content').addEventListener('click', async (e) => {
   if (g) { picks.stu = g.dataset.gotoStu; setDashView('stu'); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 });
 
+// 수업 참여 점수(042): 평균 + 최근 수업 칩(누르면 깎인 이유)
+function classLine(clog) {
+  if (!clog?.length) return '';
+  const setById = new Map(state.sets.map((x) => [x.id, x]));
+  const ps = clog.map((x) => { const st = setById.get(x.set_id); return { x, st, p: classPoints(x, st?.problem_ids.length || 1) }; });
+  const avg = ps.reduce((a, v) => a + v.p.total, 0) / ps.length;
+  const md = (t) => { const d = new Date(Date.parse(t) + 9 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
+  return `<p class="small cp-sum">수업 참여 평균 <b>${avg.toFixed(1)}</b> / 10 <span class="muted">(수업 ${ps.length}번)</span></p>
+    <div class="cp-chips">${ps.slice(0, 8).map((v) => `<span class="cp-chip${v.p.total >= 10 ? ' full' : v.p.total <= 6 ? ' low' : ''}" title="${esc(`${v.st?.title || ''} · ${v.p.why.join(' · ') || '빠짐없이 참여'}`)}">${md(v.x.live_at)} <b>${v.p.total}</b></span>`).join('')}</div>
+    ${ps.some((v) => v.p.why.length) ? `<p class="muted small" style="margin:2px 0 0">최근 깎인 이유: ${esc(ps.find((v) => v.p.why.length).p.why.join(' · '))}</p>` : ''}`;
+}
+// 관찰 메모 목록 (최근 것부터, 지우기)
+function notesHtml(notes) {
+  if (!notes.length) return '<p class="muted small" style="margin:4px 0 0">아직 메모가 없어요. 수업 화면에서 학생 풀이를 크게 볼 때도 남길 수 있어요.</p>';
+  const setById = new Map(state.sets.map((x) => [x.id, x.title]));
+  const md = (t) => { const d = new Date(Date.parse(t) + 9 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
+  return notes.map((n) => `<div class="note-item"><span class="note-d">${md(n.created_at)}</span><span class="note-b">${esc(n.body)}${n.set_id && setById.get(n.set_id) ? ` <span class="muted small">· ${esc(setById.get(n.set_id))}</span>` : ''}</span><button type="button" class="link small danger" data-del-note="${esc(String(n.id))}" data-no="${esc(n.student_no)}">지우기</button></div>`).join('');
+}
 // 유형별 연습(037): 정답률과 따로 한 줄 — 푼 문제 수 · 맞힌 비율 · 최근 7일
 function pracLine(prac) {
   if (!prac?.length) return '';
@@ -516,7 +534,9 @@ async function openStudent(no) {
   let src;
   let tries;
   let prac = [];
-  try { [src, tries, prac] = await Promise.all([getDetail('stu:' + no, { student_no: no }), api.listTwinTries({ student_no: no }).catch(() => []), api.listPracticeTries({ student_no: no }).catch(() => [])]); } catch (e) { fail(e); return; }
+  let clog = [], notes = [];
+  try { [src, tries, prac, clog, notes] = await Promise.all([getDetail('stu:' + no, { student_no: no }), api.listTwinTries({ student_no: no }).catch(() => []), api.listPracticeTries({ student_no: no }).catch(() => []),
+    api.listClassLog(no).catch(() => []), api.listNotes(no).catch(() => [])]); } catch (e) { fail(e); return; }
   const tw = new Map(tries.map((t) => [t.problem_id, t.is_correct || t.review_ok === true]));   // 비슷한 문제 또는 3일 뒤 복습으로 해결
   const a = analyze(src);
   const s = a.stuList.find((x) => x.no === no);
@@ -558,6 +578,10 @@ async function openStudent(no) {
         <div class="val"><span class="pct">${c.acc}%</span> <span class="muted small">(${c.ok}/${c.n})</span> ${c.acc < th ? '<span class="flag">⚠</span>' : ''}</div></div>`).join('')}</div>
     <p class="muted small" style="margin:4px 0 0">유형을 누르면 그 유형의 틀린 문제가 펼쳐져요.</p>
     ${pracLine(prac)}
+    ${classLine(clog)}
+    <h3 style="margin-top:16px">관찰 메모 <span class="muted small">세특 근거 · 학생에게 안 보여요</span></h3>
+    <form class="note-add" data-note-for="${esc(s.no)}" autocomplete="off"><input type="text" maxlength="500" placeholder="예: 중복조합을 공 나누기로 설명함" aria-label="관찰 메모"><button type="submit" class="small-btn primary">남기기</button></form>
+    <div class="note-list">${notesHtml(notes)}</div>
     <h3 style="margin-top:16px">틀린 문제 (${wrong.length})</h3>
     ${twPids.length ? `<p class="small tw-sum" style="margin:0 0 6px">오답노트 해결 <b class="good">${twOk}</b> / ${twPids.length} <span class="muted">(비슷한 문제 있는 문항 · 풀어 봄 ${twTried})</span></p>` : ''}
     ${wrong.length ? [...wg.entries()].sort((x, y) => y[1].length - x[1].length).map(([c, list]) => `
@@ -568,7 +592,21 @@ async function openStudent(no) {
     ${attList.length > 5 ? `<ul class="list hidden att-more">${attList.slice(5).map(attLine).join('')}</ul><button type="button" class="link small att-more-btn">더 보기 (${attList.length - 5}회 더)</button>` : ''}`;
   $('dlg-student').showModal();
 }
+$('student-detail').addEventListener('submit', async (e) => {
+  const f = e.target.closest('[data-note-for]');
+  if (!f) return;
+  e.preventDefault();
+  const inp = f.querySelector('input'), body = inp.value.trim(), no = f.dataset.noteFor;
+  if (!body) return;
+  try { await api.addNote(no, null, body); inp.value = ''; $('student-detail').querySelector('.note-list').innerHTML = notesHtml(await api.listNotes(no)); toast('메모를 남겼어요'); } catch (err) { fail(err); }
+});
 $('student-detail').addEventListener('click', async (e) => {
+  const dn = e.target.closest('[data-del-note]');
+  if (dn) {
+    if (!confirm('이 메모를 지울까요?')) return;
+    try { await api.deleteNote(Number(dn.dataset.delNote)); $('student-detail').querySelector('.note-list').innerHTML = notesHtml(await api.listNotes(dn.dataset.no)); } catch (err) { fail(err); }
+    return;
+  }
   const mb = e.target.closest('.att-more-btn');
   if (mb) { mb.previousElementSibling.classList.remove('hidden'); mb.remove(); return; }
   const ow = e.target.closest('[data-open-wrong]');
@@ -1011,13 +1049,13 @@ function renderLive() {
     <span><b>${cnt('stall') + cnt('lost')}</b> 멈춤 · 끊김</span>
     <span class="${cnt('away') ? 'bad' : ''}"><b>${live.list.filter((v) => v.x?.away_n || v.st.k === 'away').length}</b> 다른 화면 감</span>
     ${cls === 'joined' ? '' : `<span><b>${cnt('out')}</b> ${s.live_on ? '안 들어옴' : '참여 안 함'}</span>`}` : '';
-  const sig = JSON.stringify(live.list.map((v) => [v.no, v.st.t, v.pid, v.at, v.x?.answered, v.x?.wrote, v.x?.away_n, v.x?.away_secs]));
+  const sig = JSON.stringify(live.list.map((v) => [v.no, v.st.t, v.pid, v.at, v.x?.answered, v.x?.wrote, v.x?.away_n, v.x?.away_secs, v.x?.pen]));
   if (sig === live.sig) return;
   live.sig = sig;
   $('lv-grid').innerHTML = !s.live_at ? '' : live.list.map((v, i) => `
     <button type="button" class="lv-card k-${v.st.k}" data-i="${i}">
       <div class="lv-c1"><span class="who-no">${esc(v.no)}</span> <strong>${esc(v.name)}</strong></div>
-      <div class="lv-st">${esc(v.st.t)}</div>
+      <div class="lv-st">${esc(v.st.t)}${v.x ? `<span class="lv-pts" title="수업 참여 점수 (10점)">참여 ${classPoints({ ...v.x, live_at: s.live_at }, s.problem_ids.length).total}</span>` : ''}</div>
       <div class="lv-c2 muted small">${v.x ? `답 ${v.x.answered}/${s.problem_ids.length} · 풀이 ${v.x.wrote}문항` : '&nbsp;'}${pick === 'cur' && v.x ? ` · <b>${esc(probLabel(s, v.pid))}번</b>` : ''}</div>
       ${v.x?.away_n ? `<div class="lv-away">다른 화면 ${v.x.away_n}번 · ${fmtDur(v.x.away_secs || 0)}</div>` : ''}
       ${v.data ? '<canvas class="lv-thumb"></canvas>' : `<div class="lv-empty">${v.x ? '이 문항 풀이 없음' : ''}</div>`}
@@ -1031,7 +1069,7 @@ $('lv-grid').addEventListener('click', (e) => {
   const c = e.target.closest('.lv-card');
   if (!c) return;
   const s = live.set;
-  openWorkView(live.list.map((v) => ({ title: `${v.no} ${v.name}`, sub: `${probLabel(s, v.pid)}번 · ${v.st.t}`, data: v.data })), Number(c.dataset.i));
+  openWorkView(live.list.map((v) => ({ title: `${v.no} ${v.name}`, sub: `${probLabel(s, v.pid)}번 · ${v.st.t}`, data: v.data, no: v.no, setId: s.id })), Number(c.dataset.i));
 });
 
 // 풀이 크게 보기 (수업 화면 · 대시보드 공통): ◀ ▶로 다음 학생
@@ -1051,7 +1089,15 @@ function showWork() {
   if (v.data) { c.classList.remove('hidden'); $('wk-empty').classList.add('hidden'); drawWorkThumb(c, v.data, $('wk-body').clientWidth - 24); }
   else { c.classList.add('hidden'); $('wk-empty').classList.remove('hidden'); }
   $('wk-body').scrollTop = 0;
+  $('wk-note').classList.toggle('hidden', !v.no);   // 수업 화면에서 연 것만: 그 학생 관찰 메모
+  $('wk-note-in').value = '';
 }
+$('wk-note').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const v = wk.list[wk.i], body = $('wk-note-in').value.trim();
+  if (!v?.no || !body) return;
+  try { await api.addNote(v.no, v.setId, body); $('wk-note-in').value = ''; toast(`${v.title} 메모를 남겼어요`); } catch (err) { fail(err); }
+});
 $('wk-prev').addEventListener('click', () => { if (wk.i > 0) { wk.i--; showWork(); } });
 $('wk-next').addEventListener('click', () => { if (wk.i < wk.list.length - 1) { wk.i++; showWork(); } });
 

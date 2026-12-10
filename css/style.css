@@ -1886,3 +1886,20 @@ body.viewer #deck-list .deck-main { cursor: default; }
 .note-d { flex: none; width: 40px; font-size: .8rem; color: #8a7b6a; }
 .note-b { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .wk-note { padding: 8px 12px; margin: 0; border-top: 1px solid #eee3d3; background: var(--surface); }
+
+/* 수업 화면 폰에서 (2026-12 사용자 요청): 학생 칸 위 이름 줄이 잘리던 것(버튼 기본 가운데 정렬) · 상자 글자 잘림 */
+/* 칸 높이가 내용만큼 자라게: 높이가 정해진 스크롤 칸 안의 grid는 auto 줄이 최소 높이(92px)로 눌림 */
+.lv-grid { grid-auto-rows: max-content; }
+.lv-card > * { flex-shrink: 0; }
+@media (max-width: 640px) {
+  dialog.dlg-live { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; }
+  .lv-head { padding: 10px 12px; }
+  .lv-ctrl { flex-wrap: wrap; padding: 8px 12px 0; gap: 6px; }
+  .lv-ctrl .sel-box { flex: 1 1 100%; }
+  .lv-kpis { padding: 8px 12px; gap: 4px 12px; font-size: .82rem; }
+  .lv-kpis b { font-size: 1.02rem; }
+  #lv-grid { padding: 4px 10px 14px; }
+  .lv-card { padding: 7px 8px; }
+  .lv-card .lv-c1 { font-size: .85rem; }
+  .lv-c2 { font-size: .76rem; }
+}

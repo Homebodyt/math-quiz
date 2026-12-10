@@ -49,7 +49,7 @@ export const CLASS_LATE_MIN = 5;
 export function classPoints(x, n) {
   n = Math.max(1, n || 1);
   const lateMin = (Date.parse(x.first_at) - Date.parse(x.live_at)) / 60e3;
-  const ans = Math.min(x.answered || 0, n), wr = Math.min(x.wrote || 0, n), away = x.away_n || 0, pen = x.pen !== false;
+  const answered = Math.min(x.answered || 0, n), ans = Math.min(x.solved ?? x.answered ?? 0, answered), wr = Math.min(x.wrote || 0, n), away = x.away_n || 0, pen = x.pen !== false;
   const parts = {
     join: lateMin > CLASS_LATE_MIN ? 1 : 2,
     solve: (ans / n) * (pen ? 4 : 6),
@@ -59,7 +59,7 @@ export function classPoints(x, n) {
   const total = Math.round(parts.join + parts.solve + parts.write + parts.seat);
   const why = [];
   if (parts.join < 2) why.push(`${Math.round(lateMin)}분 늦게 들어왔어요`);
-  if (ans < n) why.push(`답한 문제 ${ans}/${n}`);
+  if (ans < n) why.push(`답한 문제 ${ans}/${n}${ans < answered ? ' (빨리 찍은 답은 빼요)' : ''}`);
   if (pen && wr < n) why.push(`풀이 쓴 문제 ${wr}/${n}`);
   if (away) why.push(`화면을 ${away}번 벗어났어요`);
   return { total, parts, why };

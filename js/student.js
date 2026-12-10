@@ -1,10 +1,10 @@
-import { api, isDemo, demoByUrl } from './api.js?v=38';
+import { api, isDemo, demoByUrl } from './api.js?v=39';
 import { problemHtml, bodyHtml, mathText, fracText } from './paper.js?v=9';
 import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
 import { resizeImage } from './image.js?v=2';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
-import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay, GRADE_CUTS, DEFAULT_TARGET_GRADE, TIME_MIN_TAKERS, timeRatio, classPoints } from './config.js?v=17';
+import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay, GRADE_CUTS, DEFAULT_TARGET_GRADE, TIME_MIN_TAKERS, timeRatio, classPoints } from './config.js?v=18';
 
 const $ = (id) => document.getElementById(id);
 // 데모(?demo)는 다른 이름으로 저장 → 실제 로그인 정보와 섞이지 않음
@@ -408,6 +408,11 @@ $('cl-problem').addEventListener('input', (ev) => {
 function answeredCount() {
   return current.problems.filter((p) => String(current.answers[p.id] ?? '').trim() !== '').length;
 }
+// 수업 참여 점수용(043): 그 문제를 5초 넘게 보고 낸 답만 '푼 문제'로 셈 (다 찍은 답은 빼기)
+const SOLVE_MIN_SECS = 5;
+function solvedCount() {
+  return current.problems.filter((p) => String(current.answers[p.id] ?? '').trim() !== '' && curSec(p) > SOLVE_MIN_SECS).length;
+}
 async function submitNow(errEl) {
   try {
     const res = await api.submitAttempt(current.set.id, student.no, student.name, student.pin, current.answers, roundTimes(current.times), !!current.onlyWrong);
@@ -636,7 +641,7 @@ async function classPing() {
   const active = current.touched; current.touched = false;
   try {
     const r = await api.livePing(current.set.id, student.no, student.name, student.pin,
-      { answered: answeredCount(), wrote: wroteCount(), cur: current.idx + 1, active, away: !!awayAt, awayN: current.awayN || 0, awaySecs: current.awaySecs || 0, pen: PEN_DEVICE });
+      { answered: answeredCount(), wrote: wroteCount(), cur: current.idx + 1, active, away: !!awayAt, awayN: current.awayN || 0, awaySecs: current.awaySecs || 0, pen: PEN_DEVICE, solved: solvedCount() });
     if (workDirty.size) flushWork();
     if (current.mode === 'class' && !current.done && (!r.live_on || !sameTime(r.live_at, current.classLive))) await classEnded();
   } catch (e) {
@@ -1182,7 +1187,7 @@ function placeClimb(box, total) {
 let lastRank = null;
 // ---------------- 수업 참여 점수 (042, 2026-12 사용자 요청: 세특 근거 + 동기부여, 정답은 안 넣음) ----------------
 let lastClass = null;   // [[문제지 제목, 수업 시작, 들어온 때, 답한 수, 풀이 쓴 수, 벗어난 수, 펜?, 문항 수], …] 최근 것부터
-const classRow = (r) => ({ title: r[0], live_at: r[1], first_at: r[2], answered: r[3], wrote: r[4], away_n: r[5], pen: r[6], n: r[7] });
+const classRow = (r) => ({ title: r[0], live_at: r[1], first_at: r[2], answered: r[3], wrote: r[4], away_n: r[5], pen: r[6], n: r[7], solved: r[8] });
 const ptsHtml = (x) => { const p = classPoints(x, x.n); return { p, why: p.why.length ? p.why.map(esc).join(' · ') : '빠짐없이 참여했어요!' }; };
 // 처음 화면: 오늘 수업이 끝났으면 한 줄 카드 (수업 중엔 숨김)
 function renderClassPts() {

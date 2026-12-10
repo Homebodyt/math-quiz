@@ -325,3 +325,9 @@ body.pv-penon .pv-nav { display: block; }
 body.pv-rot .pv-bar { gap: 6px; padding: 0 8px; overflow-x: auto; scrollbar-width: none; }
 body.pv-rot .pv-bar button { padding: 6px 10px; }
 .pv-bar::-webkit-scrollbar { display: none; }
+/* 폰: 과목 버튼 줄만 옆으로 밀고, 화면 전체는 옆으로 안 움직이게 (2026-12 사용자 폰) */
+@media (max-width: 760px) {
+  .pv-filter { flex-wrap: nowrap; }
+  .pv-tabs { width: 100%; max-width: 100%; min-width: 0; overscroll-behavior-x: contain; }
+  .pv-pick { overflow-x: hidden; }
+}

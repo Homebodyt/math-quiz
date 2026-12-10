@@ -1043,6 +1043,9 @@ function renderHome() {
   const notes = lastNote || [];
   $('hm-note-sub').innerHTML = !lastNote ? '' : notes.length ? `틀린 문제 ${notes.length}개 중 ${notes.filter(noteSolved).length}개 해결` : '아직 틀린 문제가 없어요';
   $('hm-note-n').textContent = q.length; $('hm-note-n').classList.toggle('hidden', !q.length);
+  // 지금 할 일이 있는 메뉴만 진한 아이콘(2026-12 사용자와 의논: 늘 문제지 풀기만 진하면 뜻이 없음)
+  $('hm-sets').classList.toggle('main', !!(todo.length || retry.length));
+  $('hm-note').classList.toggle('main', !!q.length);
   const items = lastRec?.items || [], hardFrom = Number($('f-rec-level').value) + 1;
   const base = items.filter((it) => (it.difficulty || 2) < hardFrom);
   const cats = new Map();

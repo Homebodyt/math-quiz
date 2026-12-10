@@ -391,12 +391,26 @@ function setPen(on) {
 }
 function wpopClose() { $('pv-wpop').classList.add('hidden'); $('pv-inkbar').querySelector('[data-ink="width"]').setAttribute('aria-expanded', 'false'); }
 const BGS = [['plain', '민무늬'], ['line', '줄'], ['grid', '모눈']];
+// 도구 줄 접기(2026-12 사용자: 폰 · 작은 화면에서 도구 줄이 문제를 가림) → 구석에 [● 도구] · 되돌리기만. 기기에 기억
+const FOLD_KEY = 'math-quiz-ink-fold';
+addEventListener('resize', () => { if (penOn) inkbarUi(); });
+let inkFold = false;
+try { inkFold = localStorage.getItem(FOLD_KEY) === '1'; } catch { /* 무시 */ }
 function inkbarUi() {
   const bar = $('pv-inkbar');
   bar.querySelectorAll('[data-ink-color]').forEach((b) => b.setAttribute('aria-pressed', String(!inkTool.eraser && Number(b.dataset.inkColor) === inkTool.color)));
   bar.querySelector('[data-ink="eraser"]').setAttribute('aria-pressed', String(inkTool.eraser));
   // 굵기: 버튼의 점 = 지금 굵기 · 색, 고르기 칸의 점도 지금 색으로
   const col = INK_COLORS[inkTool.color], DOT = [6, 9, 13, 18, 24];
+  bar.classList.toggle('fold', inkFold);
+  // 도구 줄 · 접은 버튼은 아래 버튼 줄 바로 위 (줄 높이가 폰 · 가로 · 전체 화면마다 달라서 재어 둠)
+  {
+    const foot = vis('pv-show') ? $('pv-bar') : document.querySelector('.pv-prob-foot');
+    const r = foot?.getBoundingClientRect(), h = r && r.height ? innerHeight - r.top : 0;
+    bar.style.top = 'auto'; bar.style.bottom = (h + 10) + 'px';
+  }
+  const ud = bar.querySelector('.iu-dot');
+  ud.style.width = ud.style.height = DOT[inkTool.width] + 'px'; ud.style.background = inkTool.eraser ? '#fff' : col;
   const dot = bar.querySelector('.iw-dot');
   dot.style.width = dot.style.height = DOT[inkTool.width] + 'px'; dot.style.background = col;
   bar.querySelectorAll('[data-ink-w]').forEach((b) => {
@@ -421,6 +435,7 @@ $('pv-inkbar').addEventListener('click', (ev) => {
   else if (act === 'undo') curInk().undo();
   else if (act === 'clear') curInk().clear();
   else if (act === 'off') { setPen(false); return; }
+  else if (act === 'fold' || act === 'unfold') { inkFold = act === 'fold'; try { localStorage.setItem(FOLD_KEY, inkFold ? '1' : '0'); } catch { /* 무시 */ } }
   else if (act === 'bg' || act === 'del') {
     const e = seq[idx]; if (e?.type !== 'blank') return;
     if (act === 'bg') { const i = BGS.findIndex(([k]) => k === (e.b.bg || 'line')); e.b.bg = BGS[(i + 1) % BGS.length][0]; }

@@ -1941,3 +1941,9 @@ body.viewer #deck-list .deck-main { cursor: default; }
 #fc-pad { display: block; touch-action: none; background-color: #fff; }
 body.no-pen .fc-padbox { display: none; }
 body.no-pen #view-focus .cl-problem { max-height: none; flex: 1; border-bottom: 0; }
+.pk-row.pk-e { background: #eef2ec; }
+.pk-row.pk-e .pk-ex { background: #4f6b55; color: #fff; border-color: #4f6b55; }
+.dk-ex-rows { display: grid; gap: 6px; }
+.dk-ex-row { display: flex; align-items: center; gap: 8px; }
+.dk-ex-row > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .88rem; }
+.dk-ex-row select { width: auto; max-width: 55%; }

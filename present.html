@@ -8,7 +8,7 @@
   <title>수학 한 걸음 · 발표 화면</title>
   <link rel="icon" href="icons/student-192.png?v=4">
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/present.css?v=13">
+  <link rel="stylesheet" href="css/present.css?v=14">
 </head>
 <body>
   <!-- 발표 전용 화면 (030): 로그인 없이 수업 코드로 그 수업 자료만. 학생 이름 · 점수는 나오지 않음 -->
@@ -32,13 +32,24 @@
   </section>
 
   <section id="pv-show" class="pv-show hidden">
-    <div id="pv-stage" class="pv-stage"><img id="pv-img" alt="수업 자료"></div>
+    <div id="pv-stage" class="pv-stage"><img id="pv-img" alt="수업 자료">
+      <!-- 049: 예제 (학습지의 예제를 크게, 옆 · 아래는 칠판처럼 비워 둠) · 빈 칠판 -->
+      <div id="pv-ex" class="pv-ex hidden">
+        <div id="pv-ex-paper" class="pv-paper q"></div>
+        <div class="pv-ex-side"><button type="button" id="pv-ex-reveal" class="pv-reveal">정답 · 해설 보기</button><div id="pv-ex-exp" class="pv-exp hidden"></div></div>
+      </div>
+      <div id="pv-blank" class="pv-blank hidden"></div>
+    </div>
+    <button type="button" id="pv-sl" class="pv-nav l" aria-label="앞 장">◀</button>
+    <button type="button" id="pv-sr" class="pv-nav r" aria-label="다음 장">▶</button>
     <div id="pv-bar" class="pv-bar">
       <button type="button" id="pv-prev" aria-label="앞 장">◀</button>
       <span id="pv-pg" class="pv-pg">1 / 1</span>
       <button type="button" id="pv-next" aria-label="다음 장">▶</button>
       <span id="pv-chip" class="pv-chip hidden"></span>
       <span class="pv-sp"></span>
+      <button type="button" id="pv-pen" class="pv-pen">필기</button>
+      <button type="button" id="pv-blank-add">빈 칠판 +</button>
       <button type="button" id="pv-review" class="hidden">지난 수업 복습</button>
       <button type="button" id="pv-wrongs" class="hidden">많이 틀린 문제</button>
       <button type="button" id="pv-result" class="hidden">결과 보기</button>
@@ -71,6 +82,7 @@
   <section id="pv-prob" class="pv-prob hidden">
     <div class="pv-prob-head">
       <div><h2 id="pv-prob-title"></h2><p id="pv-prob-sub"></p></div>
+      <button type="button" id="pv-prob-pen" class="pv-pen">필기</button>
       <button type="button" id="pv-prob-list">결과 목록</button>
       <button type="button" id="pv-prob-close">슬라이드로 (Esc)</button>
     </div>
@@ -82,6 +94,8 @@
         <div id="pv-exp" class="pv-exp hidden"></div>
       </aside>
     </div>
+    <button type="button" id="pv-psl" class="pv-nav l" aria-label="앞 문제">◀</button>
+    <button type="button" id="pv-psr" class="pv-nav r" aria-label="다음 문제">▶</button>
     <div class="pv-prob-foot">
       <button type="button" id="pv-pprev" aria-label="앞 문제">◀</button>
       <span id="pv-ppg" class="pv-pg"></span>
@@ -89,7 +103,22 @@
     </div>
   </section>
 
+  <!-- 049: 필기 도구 (필기를 켠 동안만) -->
+  <div id="pv-inkbar" class="pv-inkbar hidden" role="toolbar" aria-label="필기 도구">
+    <button type="button" data-ink-color="0" class="ic" aria-label="검정 펜"><span style="background:#1b1b1b"></span></button>
+    <button type="button" data-ink-color="1" class="ic" aria-label="파랑 펜"><span style="background:#1d4ed8"></span></button>
+    <button type="button" data-ink-color="2" class="ic" aria-label="빨강 펜"><span style="background:#c62828"></span></button>
+    <button type="button" data-ink-color="3" class="ic hl" aria-label="형광펜"><span style="background:#f5c518"></span></button>
+    <button type="button" data-ink="width" class="iw">가늘게</button>
+    <button type="button" data-ink="eraser">지우개</button>
+    <button type="button" data-ink="undo" aria-label="되돌리기"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+    <button type="button" data-ink="clear">이 장 지우기</button>
+    <button type="button" data-ink="bg" class="hidden">줄</button>
+    <button type="button" data-ink="del" class="hidden">빈 칠판 빼기</button>
+    <button type="button" data-ink="all">필기 모두 지우기</button>
+    <button type="button" data-ink="off" class="ioff">필기 끝</button>
+  </div>
   <div id="pv-toast" class="pv-toast hidden"></div>
-  <script type="module" src="js/present.js?v=21"></script>
+  <script type="module" src="js/present.js?v=22"></script>
 </body>
 </html>

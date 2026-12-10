@@ -232,3 +232,50 @@ body.pv-rot .pv-pg { min-width: 56px; }
 .pv-rv-skip { background: transparent; color: #7a6a58; font-size: 19px; text-decoration: underline; }
 #pv-review { background: #f1e9dc; color: #3a2f25; }
 .pv-prob-foot .pv-go-slides { background: #8a5a2b; font-weight: 700; padding: .5em 1.4em; }
+
+/* 049: 예제 · 빈 칠판 · 전자칠판 필기 */
+.pv-show, .pv-prob { position: relative; }
+.pv-stage { position: relative; }
+.pv-stage.pv-board { padding: 0; cursor: default; }
+.pv-prob-main { position: relative; }
+.pv-ink { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 2; }
+.pv-ink.on { pointer-events: auto; touch-action: none; cursor: crosshair; }
+.pv-reveal { position: relative; z-index: 3; }
+.pv-ex { position: absolute; inset: 0; background: #faf7f1; display: grid; grid-template-columns: minmax(0, 1fr) clamp(240px, 24vw, 380px); gap: clamp(16px, 2vw, 32px);
+  align-items: start; padding: clamp(18px, 2.4vw, 36px) clamp(80px, 6vw, 110px); overflow: auto; }
+.pv-ex-side { display: flex; flex-direction: column; gap: 14px; }
+.pv-blank { position: absolute; inset: 0; background: #fff; }
+.pv-blank.bg-line { background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 63px, #e3e8ee 63px, #e3e8ee 64px); }
+.pv-blank.bg-grid { background-image: linear-gradient(#e6ebf0 1px, transparent 1px), linear-gradient(90deg, #e6ebf0 1px, transparent 1px); background-size: 48px 48px; }
+/* 양옆 큰 ◀ ▶ (칠판 앞에 서서 손으로) */
+.pv-nav { position: absolute; top: 50%; transform: translateY(-50%); z-index: 4; width: clamp(52px, 4.4vw, 76px); height: clamp(110px, 22vh, 200px); padding: 0;
+  border-radius: 18px; background: rgba(58, 47, 37, .32); color: #fff; font-size: 28px; opacity: .55; transition: opacity .2s; }
+.pv-nav.l { left: 10px; } .pv-nav.r { right: 10px; }
+.pv-nav:hover, .pv-nav:active { opacity: 1; }
+.pv-nav:disabled { opacity: .12; }
+.pv-prob .pv-nav { top: 55%; }
+/* 필기 도구 */
+.pv-pen.on { background: #8a5a2b !important; color: #fff !important; }
+.pv-inkbar { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px;
+  max-width: 96vw; background: rgba(43, 37, 32, .93); padding: 8px 12px; border-radius: 30px; box-shadow: 0 6px 20px rgba(0, 0, 0, .25); }
+.pv-inkbar button { background: #f1e9dc; color: #3a2f25; padding: 0 16px; font-size: 17px; min-height: 48px; border-radius: 24px; white-space: nowrap; }
+.pv-inkbar .ic { width: 48px; padding: 0; display: grid; place-items: center; background: #fff; }
+.pv-inkbar .ic span { width: 24px; height: 24px; border-radius: 50%; display: block; }
+.pv-inkbar .ic.hl span { width: 28px; height: 14px; border-radius: 4px; }
+.pv-inkbar .ic[aria-pressed=true] { outline: 3px solid #e0b27a; outline-offset: 2px; }
+.pv-inkbar [data-ink="eraser"][aria-pressed=true] { background: #8a5a2b; color: #fff; }
+.pv-inkbar [data-ink="all"] { background: transparent; color: #f1e9dc; border: 1px solid rgba(241, 233, 220, .5); }
+.pv-inkbar .ioff { background: #c0533f; color: #fff; font-weight: 700; }
+@media (max-width: 760px) {
+  .pv-nav { display: none; }
+  .pv-inkbar { top: 6px; gap: 5px; padding: 6px 8px; }
+  .pv-inkbar button { min-height: 40px; font-size: 14px; padding: 0 10px; }
+  .pv-inkbar .ic { width: 40px; }
+  .pv-ex { grid-template-columns: 1fr; padding: 14px; }
+}
+/* 도구는 아래쪽(문제 · 슬라이드 제목을 가리지 않게, 칠판 앞에서 손이 닿게) */
+.pv-inkbar { top: auto; bottom: 74px; flex-wrap: nowrap; }
+.pv-inkbar [data-ink="undo"] { font-size: 26px; min-width: 56px; }
+@media (max-width: 1100px) { .pv-inkbar { flex-wrap: wrap; } .pv-inkbar button { padding: 0 12px; font-size: 15px; } }
+@media (max-width: 760px) { .pv-inkbar { bottom: auto; top: 6px; } }
+@media (min-width: 761px) { .pv-prob-main, .pv-prob-head { padding-left: clamp(84px, 6vw, 110px); padding-right: clamp(84px, 6vw, 110px); } }

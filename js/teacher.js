@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=44';
+import { api, isDemo, demoByUrl } from './api.js?v=45';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
@@ -937,7 +937,7 @@ function renderSets() {
     <li class="tset">
       <div class="tset-1"><strong class="tset-title">${s.live_on ? '<span class="live-tag"><span class="live-dot"></span>수업 중</span> ' : ''}${esc(s.title)}</strong>
         <button class="sw ${s.is_open ? 'on' : ''}" data-toggle="${esc(s.id)}" aria-pressed="${!!s.is_open}" title="눌러서 공개/비공개 바꾸기"><span class="sw-knob"></span>${s.is_open ? '공개' : '비공개'}</button></div>
-      <div class="tset-2"><span class="muted small grow">${selS === 'all' ? esc(SUBJ_SHORT[subj(s)] || subj(s)) + ' · ' : ''}${esc(kindOf(s))} · ${s.problem_ids.length}문항${s.challenge_ids?.length ? ` + 심화 ${s.challenge_ids.length}` : ''} · ${takers.get(s.id)?.size || 0}명</span>
+      <div class="tset-2"><span class="muted small grow">${selS === 'all' ? esc(SUBJ_SHORT[subj(s)] || subj(s)) + ' · ' : ''}${esc(kindOf(s))} · ${s.problem_ids.length}문항${s.example_ids?.length ? ` + 예제 ${s.example_ids.length}` : ''}${s.challenge_ids?.length ? ` + 심화 ${s.challenge_ids.length}` : ''} · ${takers.get(s.id)?.size || 0}명</span>
         <button class="link small${s.live_on ? ' live-link' : ''}" data-live="${esc(s.id)}">${s.live_on ? '수업 화면' : '수업'}</button><button class="link small" data-edit="${esc(s.id)}">수정</button><button class="link small danger" data-del="${esc(s.id)}">삭제</button></div></li>`).join('')
     || `<li class="muted">${state.sets.length ? '조건에 맞는 문제지가 없습니다.' : '문제지가 없습니다.'}</li>`;
 }
@@ -1154,7 +1154,7 @@ async function showItemWorks(btn) {
 }
 
 
-let editingSet = null, picked = [], pickedC = [];   // pickedC: 심화 문제(046)
+let editingSet = null, picked = [], pickedC = [], pickedE = [];   // pickedC: 심화 문제(046), pickedE: 예제(049, 교사가 칠판에서 풂)
 function renderPicker() {
   const f = $('s-filter').value;
   const items = state.items;   // 문항마다 기존 정답률 (요약에서)
@@ -1162,13 +1162,17 @@ function renderPicker() {
   for (const p of state.problems) if (f === 'all' || p.category === f) { if (!groups.has(p.category)) groups.set(p.category, []); groups.get(p.category).push(p); }
   $('s-picker').innerHTML = [...groups].map(([cat, ps]) => `<h4>${esc(cat)}</h4>${ps.map((p) => {
     const it = items?.get(p.id);
-    return `<div class="pk-row${pickedC.includes(p.id) ? ' pk-c' : ''}"><label><input type="checkbox" value="${esc(p.id)}" ${picked.includes(p.id) ? 'checked' : ''}>
+    return `<div class="pk-row${pickedC.includes(p.id) ? ' pk-c' : pickedE.includes(p.id) ? ' pk-e' : ''}"><label><input type="checkbox" value="${esc(p.id)}" ${picked.includes(p.id) ? 'checked' : ''}>
       <span>${esc(short(p.body, 70))} <span class="muted small">${stars(p.difficulty || 2)} · ${p.kind === 'choice' ? '객관식' : '단답형'}${it ? ` · 기존 정답률 ${pct(it.ok, it.n)}%` : ' · 아직 출제 안 됨'}</span></span></label>
+      <label class="pk-chal pk-ex" title="선생님이 칠판에서 풀어 주는 예제 (발표 화면에 크게, 학생 점수엔 안 들어감)"><input type="checkbox" data-ex="${esc(p.id)}" ${pickedE.includes(p.id) ? 'checked' : ''}>예제</label>
       <label class="pk-chal" title="다 푼 학생이 더 풀 심화 문제"><input type="checkbox" data-chal="${esc(p.id)}" ${pickedC.includes(p.id) ? 'checked' : ''}>심화</label></div>`;
   }).join('')}`).join('') || '<p class="muted">문제 은행에 문제가 없습니다.</p>';
   pickCount();
 }
-const pickCount = () => { $('s-count').textContent = picked.length; $('s-ccount').textContent = pickedC.length ? ` + 심화 ${pickedC.length}` : ''; };
+const pickCount = () => { $('s-count').textContent = picked.length; $('s-ccount').textContent = (pickedE.length ? ` + 예제 ${pickedE.length}` : '') + (pickedC.length ? ` + 심화 ${pickedC.length}` : ''); };
+// 예제 순서: 번호(label '예제 2' 의 2)대로, 번호가 없으면 고른 순서
+const exNum = (p) => { const m = /(\d+)/.exec(p?.label || ''); return m ? Number(m[1]) : 999; };
+const exOrder = (ids) => [...ids].sort((a, b) => exNum(state.problems.find((p) => p.id === a)) - exNum(state.problems.find((p) => p.id === b)));
 function openSetDialog(set, suppCategory) {
   editingSet = set || null;
   $('dlg-set-title').textContent = set ? '문제지 수정' : suppCategory ? `보충 문제지 만들기 · ${suppCategory}` : '문제지 만들기';
@@ -1182,6 +1186,7 @@ function openSetDialog(set, suppCategory) {
   $('kind-list').innerHTML = [...new Set([...KINDS, ...state.sets.map(kindOf)])].map((x) => `<option value="${esc(x)}"></option>`).join('');
   $('s-kind').value = set ? kindOf(set) : suppCategory ? '보충' : (localStorage.getItem('math-quiz-teacher-kind') || '학습지');
   pickedC = set ? [...(set.challenge_ids || [])] : [];
+  pickedE = set ? [...(set.example_ids || [])] : [];
   picked = set ? [...set.problem_ids] : suppCategory ? state.problems.filter((p) => p.category === suppCategory).map((p) => p.id) : [];
   $('s-filter').innerHTML = '<option value="all">전체 유형 보기</option>' + categories().map((c) => `<option>${esc(c)}</option>`).join('');
   $('s-filter').value = suppCategory || 'all';
@@ -1194,14 +1199,19 @@ function openSetDialog(set, suppCategory) {
 }
 $('s-filter').addEventListener('change', renderPicker);
 $('s-picker').addEventListener('change', (e) => {
-  const c = e.target.dataset.chal;
-  if (c) {   // 심화: 기본 문제에서는 빠짐
-    if (e.target.checked) { if (!pickedC.includes(c)) pickedC.push(c); picked = picked.filter((x) => x !== c); } else pickedC = pickedC.filter((x) => x !== c);
+  const c = e.target.dataset.chal, x = e.target.dataset.ex;
+  if (c) {   // 심화: 기본 문제 · 예제에서는 빠짐
+    if (e.target.checked) { if (!pickedC.includes(c)) pickedC.push(c); picked = picked.filter((y) => y !== c); pickedE = pickedE.filter((y) => y !== c); } else pickedC = pickedC.filter((y) => y !== c);
+    renderPicker(); return;
+  }
+  if (x) {   // 예제: 기본 문제 · 심화에서는 빠짐
+    if (e.target.checked) { if (!pickedE.includes(x)) pickedE.push(x); picked = picked.filter((y) => y !== x); pickedC = pickedC.filter((y) => y !== x); } else pickedE = pickedE.filter((y) => y !== x);
     renderPicker(); return;
   }
   const id = e.target.value;
-  if (e.target.checked) { if (!picked.includes(id)) picked.push(id); pickedC = pickedC.filter((x) => x !== id); } else picked = picked.filter((x) => x !== id);
-  e.target.closest('.pk-row')?.classList.remove('pk-c'); const cb = e.target.closest('.pk-row')?.querySelector('[data-chal]'); if (cb && e.target.checked) cb.checked = false;
+  if (e.target.checked) { if (!picked.includes(id)) picked.push(id); pickedC = pickedC.filter((y) => y !== id); pickedE = pickedE.filter((y) => y !== id); } else picked = picked.filter((y) => y !== id);
+  e.target.closest('.pk-row')?.classList.remove('pk-c', 'pk-e');
+  if (e.target.checked) e.target.closest('.pk-row')?.querySelectorAll('[data-chal], [data-ex]').forEach((cb) => { cb.checked = false; });
   pickCount();
 });
 $('form-set').addEventListener('submit', async (e) => {
@@ -1217,7 +1227,7 @@ $('form-set').addEventListener('submit', async (e) => {
     localStorage.setItem('math-quiz-teacher-subject', $('s-subject').value);
     const kind = $('s-kind').value.trim() || '실전 점검';
     if (!editingSet) localStorage.setItem('math-quiz-teacher-kind', kind);
-    await api.saveSet({ id: editingSet?.id, title: $('s-title').value.trim(), is_open: $('s-open').checked, mode: 'timed', subject: $('s-subject').value, kind, problem_ids: ids, challenge_ids: [...pickedC] });
+    await api.saveSet({ id: editingSet?.id, title: $('s-title').value.trim(), is_open: $('s-open').checked, mode: 'timed', subject: $('s-subject').value, kind, problem_ids: ids, challenge_ids: [...pickedC], example_ids: exOrder(pickedE) });
     await loadAll(); fillFilters();
     $('dlg-set').close();
     setTab('sets');
@@ -1653,6 +1663,32 @@ function drawDecks() {
 function deckSetOptions(sel) {
   $('dk-set').innerHTML = '<option value="">연결 안 함</option>' + state.sets.map((x) => `<option value="${esc(x.id)}"${x.id === sel ? ' selected' : ''}>${esc(x.title)}</option>`).join('');
 }
+// 예제 자리 (049): 연결 문제지의 예제마다 '몇 장 다음' / '자리 표시 장' / 마지막 장 다음
+function deckExRows() {
+  const d = editingDeck, set = state.sets.find((x) => x.id === $('dk-set').value);
+  const ids = set?.example_ids || [];
+  $('dk-ex').classList.toggle('hidden', !d || !ids.length);
+  if (!d || !ids.length) return;
+  const n = (d.pages || []).length, marks = d.ex_marks || {};
+  $('dk-ex-rows').innerHTML = ids.map((pid, i) => {
+    const p = state.problems.find((x) => x.id === pid), k = exNum(p) < 999 ? exNum(p) : i + 1, m = marks[k];
+    const cur = m ? `${m.ph ? 'r' : 'a'}:${m.p}` : '', h = m?.h ?? (m?.ph ? m.p : null);
+    const opts = [['', '마지막 장 다음'], ...(h != null ? [[`r:${h}`, `${h + 1}장 자리 ('예제 ${k}' 장)`]] : []), ...Array.from({ length: n }, (_, j) => [`a:${j}`, `${j + 1}장 다음`])];
+    return `<label class="dk-ex-row"><span>예제 ${k} <small class="muted">${esc(short(p?.body || '', 24))}</small></span>
+      <select data-exk="${k}">${opts.map(([v, t]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+  }).join('');
+}
+function deckExMarks() {
+  const out = {};
+  for (const sel of $('dk-ex-rows').querySelectorAll('select[data-exk]')) {
+    const [t, p] = sel.value.split(':');
+    const old = (editingDeck?.ex_marks || {})[sel.dataset.exk], h = old?.h ?? (old?.ph ? old.p : null);
+    if (sel.value) out[sel.dataset.exk] = { p: Number(p), ph: t === 'r', ...(h != null ? { h } : {}) };
+    else if (h != null) out[sel.dataset.exk] = { p: -1, ph: false, h };   // 마지막 장 다음 (자리 표시 장은 기억)
+  }
+  return out;
+}
+$('dk-set').addEventListener('change', deckExRows);
 function openDeckDialog(d) {
   editingDeck = d;
   $('form-deck').reset();
@@ -1664,6 +1700,7 @@ function openDeckDialog(d) {
   $('dk-progress').textContent = ''; $('dk-error').textContent = '';
   $('dk-save').textContent = d ? '저장' : '올리기'; $('dk-save').disabled = false;
   $('dk-del').classList.toggle('hidden', !d);
+  deckExRows();
   $('dlg-deck').showModal();
 }
 $('btn-new-deck').addEventListener('click', () => openDeckDialog(null));
@@ -1677,15 +1714,16 @@ $('form-deck').addEventListener('submit', async (e) => {
   const title = $('dk-title').value.trim(), setId = $('dk-set').value || null;
   const btn = $('dk-save'); btn.disabled = true;
   try {
-    if (editingDeck) { await api.updateDeck(editingDeck.id, title, setId); toast('저장했어요'); }
+    if (editingDeck) { await api.updateDeck(editingDeck.id, title, setId, $('dk-ex').classList.contains('hidden') ? null : deckExMarks()); toast('저장했어요'); }
     else {
       const f = $('dk-file').files[0];
       if (!f) throw new Error('PDF 파일을 골라 주세요.');
       $('dk-progress').textContent = 'PDF를 그림으로 바꾸는 중…';
-      const { pdfToImages } = await import('./deck.js?v=2');
+      const { pdfToImages } = await import('./deck.js?v=4');
       const blobs = await pdfToImages(f, (i, n) => { $('dk-progress').textContent = `그림으로 바꾸는 중 ${i} / ${n}장`; });
-      await api.createDeck(title, setId, blobs, (i, n) => { $('dk-progress').textContent = `올리는 중 ${i} / ${n}장`; });
-      toast(`${blobs.length}장을 올렸어요`);
+      await api.createDeck(title, setId, blobs, (i, n) => { $('dk-progress').textContent = `올리는 중 ${i} / ${n}장`; }, blobs.marks || {});
+      const nm = Object.keys(blobs.marks || {}).length;
+      toast(`${blobs.length}장을 올렸어요${nm ? ` · 예제 자리 ${nm}곳을 찾았어요` : ''}`);
     }
     $('dlg-deck').close();
     renderDecks();

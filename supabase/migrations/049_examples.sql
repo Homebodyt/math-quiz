@@ -50,17 +50,27 @@ end $$;
 revoke all on function public.save_set(uuid, text, boolean, uuid[], text, text, text, uuid[], uuid[]) from public, anon;
 grant execute on function public.save_set(uuid, text, boolean, uuid[], text, text, text, uuid[], uuid[]) to authenticated;
 
--- 교실 컴퓨터: 연결 문제지의 예제 (교사 코드가 열쇠 → 정답 · 해설 포함, 화면에서 눌러야 보임)
-create or replace function public.present_examples(p_code text, p_deck uuid)
- returns jsonb language plpgsql stable security definer set search_path to 'public' as $$
-declare d decks;
+-- 수업 자료의 예제 자리: {"1": {"p": 4, "ph": true}, …} (예제 번호 → 0부터 센 장 번호, ph = 그 장이 '예제 1'처럼 자리 표시 장이라 바꿔 끼움,
+-- false면 그 장 다음에 넣음). PDF를 올릴 때 '예제 N'이라고만 쓴 장을 찾아 채우고, 교사가 수업 자료 창에서 고침. 없으면 마지막 장 뒤
+alter table public.decks add column if not exists ex_marks jsonb not null default '{}'::jsonb;
+
+-- 교실 컴퓨터: 수업 자료 열기 + 연결 문제지의 예제(교사 코드가 열쇠 → 정답 · 해설 포함, 화면에서 눌러야 보임)
+drop function if exists public.present_examples(text, uuid);
+create or replace function public.present_deck(p_code text, p_deck uuid)
+ returns jsonb language plpgsql security definer set search_path to 'public' as $$
+declare d decks; s problem_sets; v_email text;
 begin
-  if not public.present_code_ok(p_code) then return jsonb_build_object('error', '코드 시간이 지났어요.'); end if;
+  v_email := public.present_code_owner(p_code);
+  if v_email is null then return jsonb_build_object('error', '코드 시간이 지났어요.'); end if;
   d := public.present_pick(p_code, p_deck);
-  if d.id is null or d.set_id is null then return jsonb_build_object('items', '[]'::jsonb); end if;
-  return jsonb_build_object('items', coalesce((select jsonb_agg(jsonb_build_object(
-      'id', p.id, 'label', coalesce(nullif(p.label, ''), '예제 ' || e.position), 'kind', p.kind, 'body', p.body, 'choices', p.choices,
+  if d.id is null then return jsonb_build_object('error', '수업 자료를 찾을 수 없어요. 목록에서 다시 골라 주세요.'); end if;
+  insert into deck_shown (email, deck_id, shown_at) values (v_email, d.id, now())
+    on conflict (email, deck_id) do update set shown_at = now();
+  select * into s from problem_sets where id = d.set_id;
+  return jsonb_build_object('id', d.id, 'title', d.title, 'pages', d.pages, 'ex_marks', d.ex_marks,
+    'set', case when s.id is null then null else jsonb_build_object('id', s.id, 'title', s.title) end,
+    'examples', coalesce((select jsonb_agg(jsonb_build_object(
+      'id', p.id, 'label', coalesce(nullif(p.label, ''), '예제 ' || e.position), 'pos', e.position, 'kind', p.kind, 'body', p.body, 'choices', p.choices,
       'image_url', p.image_url, 'answer', p.answer, 'explanation', p.explanation) order by e.position)
-    from set_examples e join problems p on p.id = e.problem_id where e.set_id = d.set_id), '[]'::jsonb));
+    from set_examples e join problems p on p.id = e.problem_id where e.set_id = s.id), '[]'::jsonb));
 end $$;
-grant execute on function public.present_examples(text, uuid) to anon, authenticated;

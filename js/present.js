@@ -373,9 +373,10 @@ function drawEx(ex) {
   $('pv-ex-paper').innerHTML = problemHtml({ ...ex, id: ex.id || 'ex' }, esc(ex.label || `예제 ${exNumOf(ex)}`), null);
   for (const el of $('pv-ex-paper').querySelectorAll('button, input')) { el.tabIndex = -1; if (el.tagName === 'INPUT') el.readOnly = true; }
   $('pv-ex-exp').classList.add('hidden'); $('pv-ex-exp').innerHTML = '';
+  $('pv-ex').classList.remove('rev');   // 선택지 · 답 칸은 [정답 · 해설 보기]를 누를 때만 (사용자: 풀이 공간이 더 중요)
   $('pv-ex-reveal').classList.toggle('hidden', ex.answer == null); $('pv-ex-reveal').textContent = '정답 · 해설 보기';
 }
-$('pv-ex-reveal').addEventListener('click', (e) => { e.stopPropagation(); const cur = seq[idx]; if (cur?.type === 'ex') toggleReveal(cur.ex, $('pv-ex-paper'), $('pv-ex-exp'), $('pv-ex-reveal')); });
+$('pv-ex-reveal').addEventListener('click', (e) => { e.stopPropagation(); const cur = seq[idx]; if (cur?.type === 'ex') { const open = toggleReveal(cur.ex, $('pv-ex-paper'), $('pv-ex-exp'), $('pv-ex-reveal')); if (open != null) $('pv-ex').classList.toggle('rev', open); } });
 $('pv-ex').addEventListener('click', (e) => { if (e.target.closest('.pv-ex-side')) e.stopPropagation(); });   // 해설 칸을 눌러도 넘어가지 않게
 // 필기 켜고 끄기 (보이는 화면의 필기 칸만 켜짐)
 const vis = (id) => !$(id).classList.contains('hidden');

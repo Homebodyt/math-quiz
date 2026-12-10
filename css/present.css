@@ -279,3 +279,15 @@ body.pv-rot .pv-pg { min-width: 56px; }
 @media (max-width: 1100px) { .pv-inkbar { flex-wrap: wrap; } .pv-inkbar button { padding: 0 12px; font-size: 15px; } }
 @media (max-width: 760px) { .pv-inkbar { bottom: auto; top: 6px; } }
 @media (min-width: 761px) { .pv-prob-main, .pv-prob-head { padding-left: clamp(84px, 6vw, 110px); padding-right: clamp(84px, 6vw, 110px); } }
+/* 예제 화면: 풀이 공간을 넓게 (2026-12 사용자) — 문제 칸은 왼쪽 위에 작게, 선택지 · 답 칸은 [정답 · 해설 보기]를 누를 때만,
+   오른쪽은 평소 작은 버튼만(해설은 누를 때 겹쳐 나옴) */
+.pv-ex { display: block; }
+.pv-ex .pv-paper { width: fit-content; max-width: min(60%, 1050px); font-size: clamp(17px, 1.45vw, 26px); padding: clamp(14px, 1.6vw, 26px) clamp(18px, 2vw, 32px); }
+.pv-ex:not(.rev) .q-choices, .pv-ex:not(.rev) .q-answer { display: none; }
+.pv-ex-side { position: absolute; z-index: 3; top: clamp(18px, 2.4vw, 36px); right: clamp(80px, 6vw, 110px); width: clamp(240px, 24vw, 380px); align-items: flex-end; }
+.pv-ex-side .pv-reveal { width: auto; font-size: clamp(15px, 1.15vw, 18px); padding: .55em 1.1em; }
+.pv-ex-side .pv-exp { width: 100%; box-shadow: 0 6px 18px rgba(80, 60, 20, .12); }
+@media (max-width: 760px) {
+  .pv-ex .pv-paper { max-width: none; }
+  .pv-ex-side { position: static; width: auto; margin-top: 12px; }
+}

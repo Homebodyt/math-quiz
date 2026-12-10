@@ -137,13 +137,21 @@ $('pv-switch').addEventListener('click', async () => {
 
 // ── 슬라이드
 function draw() {
-  const n = deck.pages.length;
+  const n = (deck.pages || []).length;
   idx = Math.max(0, Math.min(idx, n - 1));
-  $('pv-img').src = deck.pages[idx] || '';
-  $('pv-pg').textContent = `${idx + 1} / ${n}`;
-  $('pv-prev').disabled = idx === 0; $('pv-next').disabled = idx === n - 1;
+  $('pv-miss')?.remove(); $('pv-img').classList.remove('hidden');
+  if (n) $('pv-img').src = deck.pages[idx]; else miss('이 수업 자료에 장이 없어요. 선생님 화면에서 PDF를 다시 올려 주세요.');
+  $('pv-pg').textContent = n ? `${idx + 1} / ${n}` : '0 / 0';
+  $('pv-prev').disabled = idx <= 0; $('pv-next').disabled = idx >= n - 1;
   for (const k of [idx + 1, idx - 1]) if (deck.pages[k]) { const im = new Image(); im.src = deck.pages[k]; }   // 앞뒤 장 미리 받기
 }
+// 그림을 못 받으면(인터넷 · 지운 자료) 깨진 그림 대신 안내
+function miss(msg) {
+  $('pv-img').classList.add('hidden');
+  if (!$('pv-miss')) $('pv-stage').insertAdjacentHTML('beforeend', '<p id="pv-miss" class="pv-miss"></p>');
+  $('pv-miss').textContent = msg;
+}
+$('pv-img').addEventListener('error', () => { if ($('pv-img').getAttribute('src')) miss('이 장 그림을 불러오지 못했어요.\n인터넷 연결을 확인하고 새로고침해 보세요.'); });
 const go = (d) => { if (deck) { idx += d; draw(); } };
 $('pv-prev').addEventListener('click', () => go(-1));
 $('pv-next').addEventListener('click', () => go(1));

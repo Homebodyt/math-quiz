@@ -229,3 +229,4 @@ body.pv-rot .pv-pg { min-width: 56px; }
 .pv-rv-msg { color: #8a5a2b !important; font-weight: 700; min-height: 1.4em; }
 .pv-rv-skip { background: transparent; color: #7a6a58; font-size: 19px; text-decoration: underline; }
 #pv-review { background: #f1e9dc; color: #3a2f25; }
+.pv-prob-foot .pv-go-slides { background: #8a5a2b; font-weight: 700; padding: .5em 1.4em; }

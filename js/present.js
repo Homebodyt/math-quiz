@@ -164,7 +164,7 @@ document.addEventListener('keydown', (e) => {
   if (!$('pv-rv').classList.contains('hidden')) { if (e.key === 'Escape') show('pv-show'); return; }
   if (!$('pv-prob').classList.contains('hidden')) {
     if (e.key === 'Escape') closeResult();
-    else if (['ArrowRight', 'ArrowDown', 'PageDown'].includes(e.key)) { e.preventDefault(); probGo(1); }
+    else if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); probGo(1); }
     else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); probGo(-1); }
     return;
   }
@@ -324,7 +324,10 @@ function drawProb() {
   $('pv-exp').classList.add('hidden'); $('pv-exp').innerHTML = '';
   $('pv-reveal').classList.toggle('hidden', it.answer == null); $('pv-reveal').textContent = '정답 · 해설 보기';
   $('pv-ppg').textContent = `${pIdx + 1} / ${probs.length}`;
-  $('pv-pprev').disabled = pIdx === 0; $('pv-pnext').disabled = pIdx >= probs.length - 1;
+  // 복습은 마지막 문제에서 ▶(리모컨 · 화살표도) 누르면 바로 슬라이드 첫 장으로 (2026-12 사용자: 슬라이드를 또 눌러야 하나?)
+  const toSlides = probFrom === 'review' && pIdx >= probs.length - 1;
+  $('pv-pprev').disabled = pIdx === 0; $('pv-pnext').disabled = pIdx >= probs.length - 1 && !toSlides;
+  $('pv-pnext').textContent = toSlides ? '슬라이드 시작 ▶' : '▶'; $('pv-pnext').classList.toggle('pv-go-slides', toSlides);
   $('pv-prob').querySelector('.pv-prob-main').scrollTop = 0;
 }
 function reveal() {
@@ -337,7 +340,11 @@ function reveal() {
   $('pv-exp').classList.toggle('hidden', !open);
   $('pv-reveal').textContent = open ? '정답 · 해설 가리기' : '정답 · 해설 보기';
 }
-function probGo(d) { const n = pIdx + d; if (n >= 0 && n < probs.length) { pIdx = n; drawProb(); } }
+function probGo(d) {
+  const n = pIdx + d;
+  if (n >= 0 && n < probs.length) { pIdx = n; drawProb(); }
+  else if (d > 0 && probFrom === 'review') { idx = 0; draw(); show('pv-show'); barWake(); }
+}
 $('pv-wrongs').addEventListener('click', () => openWrongs('show'));
 $('pv-res-wrong').addEventListener('click', () => openWrongs('res'));
 $('pv-reveal').addEventListener('click', reveal);

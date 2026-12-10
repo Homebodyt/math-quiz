@@ -132,3 +132,21 @@ body.pv-rot .pv-bar { height: 46px; gap: 8px; padding: 0 10px; font-size: 14px; 
 body.pv-rot .pv-bar button { padding: 6px 12px; font-size: 14px; }
 body.pv-rot .pv-stage { padding: 0; }
 body.pv-rot .pv-pg { min-width: 56px; }
+
+/* 폰(좁은 화면): 자료 고르기 (2026-12 사용자 폰에서 과목 버튼이 세로로 깨짐) */
+.pv-tabs button { white-space: nowrap; }
+@media (max-width: 760px) {
+  .pv-pick { padding: 16px 14px 24px; }
+  .pv-pick-head h1 { font-size: 24px; }
+  .pv-filter { flex-direction: column; align-items: stretch; gap: 10px; margin-bottom: 16px; }
+  .pv-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .pv-tabs::-webkit-scrollbar { display: none; }
+  .pv-tabs button { flex: none; font-size: 15px; padding: .45em 1em; }
+  #pv-q { width: 100%; font-size: 16px; }
+  #pv-recent .pv-row-near { grid-template-columns: 1fr; gap: 4px; }
+  #pv-recent .pv-near { display: grid; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 160px; overflow-x: auto; padding: 12px 2px 4px; scrollbar-width: none; }
+  #pv-recent .pv-near::-webkit-scrollbar { display: none; }
+  .pv-cols { grid-template-columns: 1fr; }
+  .pv-flow { columns: 1; }
+  .pv-tl b { font-size: 16px; }
+}

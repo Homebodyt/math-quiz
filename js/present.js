@@ -33,7 +33,8 @@ $('pv-in').addEventListener('input', () => { $('pv-in').value = $('pv-in').value
 $('pv-form').addEventListener('submit', (e) => {
   e.preventDefault();
   // 전체 화면은 누른 순간에만 허락되므로 코드 확인 전에 먼저 켬(코드가 틀리면 다시 끔)
-  if (/^\d{6}$/.test($('pv-in').value) && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+  // 폰에서는 저절로 전체 화면을 켜지 않음(고르기 화면이 가려짐) — [가로로 보기] · [전체 화면]으로
+  if (/^\d{6}$/.test($('pv-in').value) && !document.fullscreenElement && !isPhone()) document.documentElement.requestFullscreen?.().catch(() => {});
   open($('pv-in').value);
 });
 
@@ -71,7 +72,7 @@ function showPick() {
   document.title = '수업 자료 고르기 · 발표 화면';
   $('pv-q').value = '';
   show('pv-pick'); renderPick(); $('pv-pick').scrollTop = 0;
-  $('pv-q').focus({ preventScroll: true });
+  if (!isPhone()) $('pv-q').focus({ preventScroll: true });   // 폰은 자판이 화면을 가려서 안 함
 }
 function renderPick() {
   const subs = ['전체', ...SUBJECTS, ...(list.some((d) => !d.subject || !SUBJECTS.includes(d.subject)) ? ['기타'] : [])];

@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=41';
+import { api, isDemo, demoByUrl } from './api.js?v=42';
 import { problemHtml, bodyHtml, mathText, fracText } from './paper.js?v=9';
 import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
@@ -307,7 +307,7 @@ function renderSetList() {
       ? `<button class="primary" data-set="${esc(s.id)}" data-title="${esc(s.title)}">풀기</button>`
       : `<div class="set-btns">${left > 0
           && !wait ? `<button class="primary" data-set="${esc(s.id)}" data-title="${esc(s.title)}">풀기</button>` : ''}
-          <button class="soft" data-review="${esc(s.id)}" data-title="${esc(s.title)}">해설</button></div>`;
+          <button class="soft" data-review="${esc(s.id)}" data-title="${esc(s.title)}">해설</button>${s.challenge_count ? `<button class="soft chal-btn" data-chal="${esc(s.id)}" data-title="${esc(s.title)}">심화 ${s.challenge_count}</button>` : ''}</div>`;
     const scores = tries.map((a, k) => `<span class="try-n">${k + 1}회</span> ${a.score}/${a.total}`);
     return `
       <li class="set-row${tries.length ? ' set-done' : ' set-todo'}${stateOf(s) === 'perfect' ? ' set-perfect' : ''}"><strong class="set-title">${esc(s.title)}</strong>
@@ -336,6 +336,8 @@ $('sets-live').addEventListener('click', onLiveClick);
 $('set-list').addEventListener('click', async (ev) => {
   const rv = ev.target.closest('button[data-review]');
   if (rv) { showReview(rv.dataset.review, rv.dataset.title, rv); return; }
+  const ch = ev.target.closest('button[data-chal]');
+  if (ch) { startChallenge(ch.dataset.chal, ch.dataset.title, 'sets'); return; }
   const b = ev.target.closest('button[data-set]');
   if (!b) return;
   b.disabled = true;
@@ -573,7 +575,9 @@ function renderClassNav() {
     const wrote = !!current.works[p.id];
     return `<button type="button" class="cl-n${ans ? ' ans' : ''}${wrote ? ' wrote' : ''}" data-i="${i}" aria-current="${i === current.idx}" aria-label="${esc(p.label)}번${ans ? ' 답함' : ''}${wrote ? ' 풀이 씀' : ''}">${esc(p.label)}</button>`;
   }).join('');
-  $('cl-count').textContent = `답 ${answeredCount()} / ${current.problems.length}`;
+  const allAns = answeredCount() === current.problems.length && current.problems.length > 0;
+  const cn = setCache.sets.find((x) => x.id === current.set.id)?.challenge_count || 0;
+  $('cl-count').textContent = `답 ${answeredCount()} / ${current.problems.length}${allAns && cn && !current.onlyWrong ? ' · 내면 심화 도전!' : ''}`;
 }
 function idleCheck() {
   if (current.mode !== 'class') return;
@@ -965,6 +969,11 @@ function renderResult(res, review = false) {
   $('result-note').textContent = review ? `${fmtDate(res.created_at)}에 낸 답 기준${res.tries > 1 ? ` (${res.tries}번째 풀이)` : ''}`
     : current.autoNote || (res.only_wrong ? `틀린 ${res.results.length}문항만 다시 풀었어요. 점수는 전에 맞힌 문제까지 합친 것이에요.` : '');
   $('result-h').textContent = review ? '문항별 해설' : '문항별 채점';
+  // 심화 문제 (046): 이 문제지에 있으면 결과 위에 도전 카드
+  const cn = setCache.sets.find((x) => x.id === current.set.id)?.challenge_count || 0;
+  $('result-chal').classList.toggle('hidden', !cn);
+  if (cn) $('result-chal').innerHTML = `<div class="chal-in"><div><b>심화 문제 ${cn}개</b><div class="muted small">${review ? '언제든 풀 수 있어요' : '다 풀었어요! 더 어려운 문제에 도전해 볼까요?'} · 점수엔 안 들어가요</div></div>
+    <button type="button" class="primary" data-chal-go="${esc(current.set.id)}">심화 도전 ›</button></div>`;
   const cats = new Map();
   for (const r of res.results) {
     const c = cats.get(r.category) || { ok: 0, n: 0 };
@@ -1609,7 +1618,7 @@ const pracHas = (c) => (lastPrac || []).some((x) => x[PR.cat] === c);
 const stars = (n) => '★'.repeat(n);
 async function showPractice(cat = null) {
   $('global-error').textContent = '';
-  ps = null;
+  ps = null; cs = null;
   show('view-practice');
   $('pr-title').textContent = '유형별 연습';
   $('pr-sub').textContent = '유형을 고르면 한 문제씩 나와요 · 횟수 제한 없음 · 정답률엔 안 들어가요';
@@ -1653,7 +1662,7 @@ function pracNext(cat, skip = null) {
 }
 function startPractice(cat) {
   if (!pracHas(cat)) { showPractice(); return; }
-  ps = { cat, done: 0, ok: 0, last: null };
+  ps = { cat, done: 0, ok: 0, last: null }; cs = null;
   show('view-practice');
   $('pr-title').textContent = cat;
   prShow();
@@ -1698,7 +1707,7 @@ async function prSubmit(btn) {
     ${res.explanation ? `<div class="exp"><div class="exp-h">해설</div><div class="paper-text exp-body">${expHtml(res.explanation)}</div></div>` : ''}
     <div class="nt-act"><button type="button" class="soft pr-list-btn">유형 목록</button><button type="button" class="primary pr-next">다음 문제 ▶</button></div>`;
 }
-$('pr-back').addEventListener('click', () => { if (ps) showPractice(ps.cat); else { showHome(); } });
+$('pr-back').addEventListener('click', () => { if (cs) chalBack(); else if (ps) showPractice(ps.cat); else { showHome(); } });
 $('pr-main').addEventListener('click', (ev) => {
   const t = ev.target;
   const ch = t.closest('.choice');
@@ -1708,7 +1717,82 @@ $('pr-main').addEventListener('click', (ev) => {
   if (t.closest('.pr-submit')) { prSubmit(t.closest('.pr-submit')); return; }
   if (t.closest('.pr-next')) { prShow(); return; }
   if (t.closest('.pr-list-btn')) showPractice(ps?.cat);
+  if (t.closest('.ch-submit')) { chSubmit(t.closest('.ch-submit')); return; }
+  if (t.closest('.ch-next')) { chShow(); return; }
+  const hb = t.closest('[data-ch-hint]');
+  if (hb && cs?.q) { cs.hint = Number(hb.dataset.chHint); chHint(); return; }
+  if (t.closest('.ch-back')) chalBack();
 });
+// ---------------- 심화 문제 (046, 2026-12 사용자: 다 푼 학생은 심화 · 못 푼 학생도 나중에) ----------------
+// 문제지를 한 번 낸 학생만. 유형별 연습처럼 한 문제씩, 낼 때마다 정답 · 해설, 횟수 제한 없음. 점수 · 정답률엔 안 들어감(걸음 · 속도엔 들어감)
+let cs = null;
+const chTime = () => (cs?.t0 != null ? cs.acc + (Date.now() - cs.t0) : cs?.acc || 0);
+document.addEventListener('visibilitychange', () => {
+  if (!cs?.q || cs.res) return;
+  if (document.hidden) { cs.acc = chTime(); cs.t0 = null; } else if (cs.t0 == null) cs.t0 = Date.now();
+});
+async function startChallenge(setId, title, from = 'sets') {
+  ps = null;
+  cs = { setId, title, from, list: [], done: 0, ok: 0, last: null };
+  show('view-practice');
+  $('pr-title').textContent = `심화 · ${title}`;
+  $('pr-sub').textContent = '';
+  $('pr-main').innerHTML = '<div class="card"><p class="muted">불러오는 중…</p></div>';
+  try { cs.list = await api.getChallenges(setId, student.no, student.name, student.pin); }
+  catch (e) { if (isAuthError(e.message)) { authFailed(e.message); return; } $('pr-main').innerHTML = `<div class="card"><p class="error">${esc(e.message)}</p></div>`; return; }
+  if (!cs.list.length) { $('pr-main').innerHTML = '<div class="card"><p class="muted">이 문제지에는 심화 문제가 없어요.</p></div>'; return; }
+  chShow();
+}
+function chalBack() { const from = cs?.from; cs = null; if (from === 'result') show('view-result'); else showSets(); }
+// 다음 문제: 아직 못 맞힌 것(안 푼 것 → 틀린 것) → 맞힌 것 중 오래 안 푼 것. 방금 푼 것은 하나뿐일 때만 다시
+function chPick() {
+  const rank = (x) => (!x.n ? 0 : !x.ever_ok ? 1 : 2);
+  const xs = cs.list.filter((x) => x.id !== cs.last);
+  return [...xs].sort((a, b) => rank(a) - rank(b) || (a.difficulty || 2) - (b.difficulty || 2))[0] || cs.list[0];
+}
+function chSub() {
+  const ok = cs.list.filter((x) => x.ever_ok).length;
+  $('pr-sub').innerHTML = `심화 ${cs.list.length}문제 중 <b>${ok}개</b> 맞힘${cs.done ? ` · 이번에 ${cs.done}문제 풀어 봄` : ''} · 점수엔 안 들어가요`;
+}
+function chShow() {
+  const q = chPick();
+  Object.assign(cs, { q, res: null, acc: 0, hint: 0, t0: document.hidden ? null : Date.now() });
+  chSub();
+  window.scrollTo(0, 0);
+  $('pr-main').innerHTML = `<div class="card paper nt-paper">
+    <div class="nt-tag"><span class="tw-chip ${!q.n ? 'new' : !q.ever_ok ? 'due' : 'ok'}">${!q.n ? '새 문제' : !q.ever_ok ? '다시 도전' : '맞힌 문제'}</span> <span class="muted small">${esc(q.category)} · ${stars(q.difficulty || 2)}</span></div>
+    <div class="nt-q">${problemHtml(q, '', null)}</div>
+    <div id="ch-hint" class="cl-hint"></div>
+    <div class="nt-act"><button type="button" class="soft ch-back">그만하기</button><button type="button" class="primary ch-submit">답 내기</button></div></div>`;
+  chHint();
+}
+function chHint() {
+  const box = $('ch-hint'), q = cs.q; if (!box) return;
+  const hs = Array.isArray(q.hints) ? q.hints.filter((h) => String(h || '').trim()) : [];
+  const n = Math.min(cs.hint, hs.length);
+  box.innerHTML = cs.res || !hs.length ? '' : hs.slice(0, n).map((h, k) => `<div class="hint-card"><div class="hint-h">힌트 ${k + 1}${k === 0 ? ' · 쓸 개념' : ' · 첫 줄'}</div><div class="paper-text">${expHtml(h)}</div></div>`).join('')
+    + (n < hs.length ? `<button type="button" class="hint-btn soft" data-ch-hint="${n + 1}">${n ? '힌트 하나 더 보기' : '막혔어요 · 힌트 보기'} (${n + 1}/${hs.length})</button>` : '');
+}
+async function chSubmit(btn) {
+  const q = cs.q, box = $('pr-main');
+  const given = q.kind === 'choice' ? (box.querySelector('.choice[aria-pressed="true"]')?.dataset.val || '') : (box.querySelector('.short-input')?.value || '').trim();
+  if (!given) { alert(q.kind === 'choice' ? '답을 골라 주세요.' : '답을 입력해 주세요.'); return; }
+  btn.disabled = true;
+  const secs = Math.round(chTime() / 1000);
+  let res;
+  try { res = await api.submitChallenge(cs.setId, q.id, student.no, student.name, student.pin, given, secs); }
+  catch (e) { alert(e.message); btn.disabled = false; return; }
+  cs.res = res; cs.t0 = null; cs.done++; if (res.is_correct) cs.ok++; cs.last = q.id;
+  q.n++; q.last_ok = !!res.is_correct; if (res.is_correct) q.ever_ok = true;
+  chSub(); chHint();
+  box.querySelectorAll('.nt-q button, .nt-q input').forEach((el) => { el.disabled = true; });
+  const more = cs.list.length > 1;
+  box.querySelector('.nt-act').outerHTML = `<div class="tw-res ${res.is_correct ? 'ok' : 'no'}">${res.is_correct ? '맞혔어요! 심화 문제도 해냈어요.' : '아쉬워요. 해설을 읽고 나중에 다시 도전해 봐요.'}
+      <div class="small">내 답 ${fmtAnswer(q, given)} / 정답 <b>${fmtAnswer(q, res.answer)}</b> · ${secs < 60 ? `${secs}초` : `${Math.floor(secs / 60)}분 ${secs % 60}초`}</div></div>
+    ${res.explanation ? `<div class="exp"><div class="exp-h">해설</div><div class="paper-text exp-body">${expHtml(res.explanation)}</div></div>` : ''}
+    <div class="nt-act"><button type="button" class="soft ch-back">그만하기</button>${more ? '<button type="button" class="primary ch-next">다음 문제 ▶</button>' : ''}</div>`;
+}
+$('result-chal').addEventListener('click', (e) => { const b = e.target.closest('[data-chal-go]'); if (b) startChallenge(b.dataset.chalGo, current.set.title, 'result'); });
 // 풀이 시간: 목표 등급(9등급제) 기준 시간과 비교. 기준 시간 = 문제마다 고정된 예상 시간(★ 기본표 × time_factor, 038)
 // 학생 기록으로 움직이지 않음. null 이면 '맞히기만 하면 달성'
 const TARGET_KEY = 'math-quiz-target-grade', PERIOD_KEY = 'math-quiz-time-period';
@@ -1915,6 +1999,7 @@ setupBack(() => {
   if (cur === 'view-class') { $('cl-list').click(); return true; }   // 푸는 중: '목록으로 나갈까요?' 확인
   if (cur === 'view-task') { $('tk-back').click(); return true; }
   if (cur === 'view-note') { showNotes(); return true; }
+  if (cur === 'view-practice' && cs) { chalBack(); return true; }
   if (cur === 'view-practice' && ps) { showPractice(ps.cat); return true; }
   if (cur === 'view-result') { showSets(); return true; }
   showHome();

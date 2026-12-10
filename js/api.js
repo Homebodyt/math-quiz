@@ -81,6 +81,17 @@ const supabaseApi = {
     return unwrap(ok(await (await client()).rpc('get_speed_rank', { p_student_no: no, p_student_name: name, p_pin: pin })));
   },
   // 수업 참여 기록 (042, 학생 본인): [[문제지 제목, 수업 시작, 들어온 때, 답한 수, 풀이 쓴 수, 벗어난 수, 펜 기기?, 문항 수, 5초 넘게 보고 답한 수(043)], …] 최근 것부터
+  // 심화 문제 (046): 문제지를 한 번 낸 학생만. 정답 없이 + 내 기록 { problems: [{…, n, last_ok, ever_ok}] }
+  async getChallenges(setId, no, name, pin) {
+    return unwrap(ok(await (await client()).rpc('get_challenges', { p_set_id: setId, p_student_no: no, p_student_name: name, p_pin: pin }))).problems || [];
+  },
+  async submitChallenge(setId, problemId, no, name, pin, given, seconds) {
+    return unwrap(ok(await (await client()).rpc('submit_challenge', { p_set_id: setId, p_problem_id: problemId, p_student_no: no, p_student_name: name, p_pin: pin, p_given: given, p_seconds: seconds })));
+  },
+  // 심화 문제 푼 기록 (교사): 한 문제지
+  async listChallengeTries(setId) {
+    return ok(await (await client()).from('practice_tries').select('student_no, problem_id, is_correct, created_at').eq('src_set', setId).order('created_at'));
+  },
   async getMyClassLog(no, name, pin) {
     return unwrap(ok(await (await client()).rpc('get_my_class_log', { p_student_no: no, p_student_name: name, p_pin: pin }))).rows || [];
   },
@@ -204,16 +215,18 @@ const supabaseApi = {
   },
   // 문제지
   async listSets() {
-    const rows = ok(await (await client()).from('problem_sets').select('*, set_items(problem_id, position)').order('created_at', { ascending: false }));
+    const rows = ok(await (await client()).from('problem_sets').select('*, set_items(problem_id, position), set_challenges(problem_id, position)').order('created_at', { ascending: false }));
     return rows.map((s) => ({
       id: s.id, title: s.title, is_open: s.is_open, mode: s.mode || 'all', subject: s.subject || '확률과 통계', kind: kindOf(s), created_at: s.created_at,
       live_on: !!s.live_on, live_at: s.live_at || null, live_ended_at: s.live_ended_at || null,
       problem_ids: (s.set_items || []).sort((a, b) => a.position - b.position).map((i) => i.problem_id),
+      challenge_ids: (s.set_challenges || []).sort((a, b) => a.position - b.position).map((i) => i.problem_id),
     }));
   },
   async saveSet(s) {
     return ok(await (await client()).rpc('save_set', {
       p_id: s.id || null, p_title: s.title, p_is_open: s.is_open, p_problem_ids: s.problem_ids, p_mode: s.mode || 'all', p_subject: s.subject || '확률과 통계', p_kind: s.kind || '실전 점검',
+      p_challenge_ids: s.challenge_ids ?? null,
     }));
   },
   async setOpen(id, isOpen) { ok(await (await client()).from('problem_sets').update({ is_open: isOpen }).eq('id', id)); },
@@ -444,7 +457,7 @@ const demoApi = {
   async listOpenSets() {
     const db = load();
     return delay(db.sets.filter((s) => s.is_open).sort((a, b) => (b.live_on ? 1 : 0) - (a.live_on ? 1 : 0))
-      .map((s) => ({ id: s.id, title: s.title, problem_count: s.problem_ids.length, mode: s.mode || 'all', subject: s.subject || '확률과 통계', kind: kindOf(s), live_on: !!s.live_on, live_at: s.live_at || null })));
+      .map((s) => ({ id: s.id, title: s.title, problem_count: s.problem_ids.length, mode: s.mode || 'all', subject: s.subject || '확률과 통계', kind: kindOf(s), live_on: !!s.live_on, live_at: s.live_at || null, challenge_count: (s.challenge_ids || []).length })));
   },
   async getSetProblems(setId) {
     const db = load();
@@ -607,6 +620,36 @@ const demoApi = {
   async listPracticeTries(filter = {}) {
     const db = load();
     return delay((db.practiceTries || []).filter((x) => !filter.student_no || x.student_no === filter.student_no));
+  },
+  async getChallenges(setId, no, name, pin) {
+    if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('아직 등록되지 않은 학생입니다.');
+    const db = load(); no = String(no).trim();
+    const s = db.sets.find((x) => x.id === setId && x.is_open);
+    if (!s) throw new Error('지금은 풀 수 없는 문제지입니다.');
+    if (!db.attempts.some((a) => a.set_id === setId && a.student_no === no)) throw new Error('문제지를 먼저 풀어서 내면 심화 문제에 도전할 수 있어요.');
+    return delay((s.challenge_ids || []).map((pid) => db.problems.find((p) => p.id === pid)).filter(Boolean).map((p) => {
+      const ts = (db.practiceTries || []).filter((t) => t.student_no === no && t.problem_id === p.id && t.src_set === setId);
+      return { id: p.id, category: p.category, kind: p.kind, body: p.body, choices: p.choices, image_url: p.image_url || null, difficulty: p.difficulty || 2, hints: p.hints || null,
+        n: ts.length, last_ok: ts.length ? ts[ts.length - 1].is_correct : null, ever_ok: ts.some((t) => t.is_correct) };
+    }));
+  },
+  async submitChallenge(setId, problemId, no, name, pin, given, seconds) {
+    if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('아직 등록되지 않은 학생입니다.');
+    const db = load(); no = String(no).trim();
+    const s = db.sets.find((x) => x.id === setId && x.is_open);
+    const p = s && (s.challenge_ids || []).includes(problemId) && db.problems.find((x) => x.id === problemId);
+    if (!p) throw new Error('지금은 풀 수 없는 심화 문제예요.');
+    if (!db.attempts.some((a) => a.set_id === setId && a.student_no === no)) throw new Error('문제지를 먼저 풀어서 내면 심화 문제에 도전할 수 있어요.');
+    given = String(given ?? '').slice(0, 100);
+    if (!given.trim()) throw new Error('답을 입력해 주세요.');
+    const ok = answersMatch(given, p.answer);
+    (db.practiceTries ||= []).push({ student_no: no, problem_id: p.id, given, is_correct: ok, seconds: Math.min(3600, Math.max(0, seconds | 0)), created_at: new Date().toISOString(), src_set: setId });
+    save(db);
+    return delay({ is_correct: ok, given, answer: p.answer, explanation: p.explanation });
+  },
+  async listChallengeTries(setId) {
+    const db = load();
+    return delay((db.practiceTries || []).filter((x) => x.src_set === setId).map((x) => ({ student_no: x.student_no, problem_id: x.problem_id, is_correct: x.is_correct, created_at: x.created_at })));
   },
   async getMyClassLog(no, name, pin) {
     if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('아직 등록되지 않은 학생입니다.');
@@ -893,13 +936,14 @@ const demoApi = {
   async uploadImage(blob) { return blobToDataUrl(blob); }, // 데모: 브라우저에 저장
   async listSets() {
     const db = load();
-    return delay([...db.sets].sort((a, b) => b.created_at.localeCompare(a.created_at)).map((s) => ({ ...s, kind: kindOf(s), problem_ids: [...s.problem_ids] })));
+    return delay([...db.sets].sort((a, b) => b.created_at.localeCompare(a.created_at)).map((s) => ({ ...s, kind: kindOf(s), problem_ids: [...s.problem_ids], challenge_ids: [...(s.challenge_ids || [])] })));
   },
   async saveSet(s) {
     const db = load();
     let row = s.id && db.sets.find((x) => x.id === s.id);
     if (!row) { row = { id: uid(), created_at: new Date().toISOString() }; db.sets.push(row); }
     Object.assign(row, { title: s.title, is_open: s.is_open, mode: s.mode || 'all', subject: s.subject || '확률과 통계', kind: s.kind || '실전 점검', problem_ids: [...s.problem_ids] });
+    if (s.challenge_ids) row.challenge_ids = s.challenge_ids.filter((id) => !s.problem_ids.includes(id));
     save(db);
     return delay(row.id);
   },

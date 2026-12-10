@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>수학 한 걸음 교무실</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=129">
+  <link rel="stylesheet" href="css/style.css?v=130">
   <link rel="manifest" href="manifest-teacher.webmanifest?v=7">
   <link rel="icon" href="icons/teacher-192.png?v=4">
   <link rel="apple-touch-icon" href="icons/teacher-192.png?v=4">
@@ -264,7 +264,7 @@
           <label class="field auto"><span>종류 <small class="muted">(고르거나 새로 적기)</small></span><input id="s-kind" type="text" list="kind-list" maxlength="20" required placeholder="예: 학습지" autocomplete="off"><datalist id="kind-list"></datalist></label>
           <label class="field auto" style="display:flex;gap:6px;align-items:center;padding-bottom:10px"><input id="s-open" type="checkbox" checked> 학생에게 공개</label>
         </div>
-        <div class="card-head" style="margin-bottom:6px"><span class="muted small">문제 선택 (<span id="s-count">0</span>문항 선택됨)</span>
+        <div class="card-head" style="margin-bottom:6px"><span class="muted small">문제 선택 (<span id="s-count">0</span>문항<span id="s-ccount"></span>) · 오른쪽 <b>심화</b> = 다 푼 학생이 더 풀 문제(점수엔 안 들어감)</span>
           <select id="s-filter" style="width:auto"></select></div>
         <div class="picker" id="s-picker"></div>
         <div id="s-error" class="error"></div>
@@ -463,6 +463,6 @@
   </dialog>
 
   <div id="tooltip" class="tooltip hidden" role="tooltip"></div>
-  <script type="module" src="js/teacher.js?v=82"></script>
+  <script type="module" src="js/teacher.js?v=83"></script>
 </body>
 </html>

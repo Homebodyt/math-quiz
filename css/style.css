@@ -1913,3 +1913,17 @@ body.viewer #deck-list .deck-main { cursor: default; }
 .hint-btn { width: auto; padding: 7px 14px; font-size: .88rem; }
 .hint-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
 @media (max-width: 560px) { .hint-fields { grid-template-columns: 1fr; } }
+
+/* 문제지 창: 심화 문제 표시 (046) */
+.pk-row { display: flex; align-items: flex-start; gap: 8px; border-radius: 8px; }
+.pk-row > label:first-child { flex: 1; min-width: 0; }
+.picker .pk-chal { flex: none; align-items: center; gap: 4px; font-size: .78rem; color: var(--text-2); padding: 4px 8px; border: 1px solid var(--border); border-radius: 999px; margin-top: 2px; white-space: nowrap; }
+.picker .pk-chal input { margin: 0; }
+.pk-row.pk-c { background: #f6efe2; }
+.pk-row.pk-c .pk-chal { background: #8a5a2b; color: #fff; border-color: #8a5a2b; }
+/* 심화 문제 (046) */
+.chal-card { background: #3a2f25; color: #f1e9dc; }
+.chal-card .muted { color: #d8cbb8; }
+.chal-in { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.chal-card .primary { background: #f1e9dc; color: #3a2f25; width: auto; white-space: nowrap; }
+.set-btns .chal-btn { color: #8a5a2b; }

@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=41';
+import { api, isDemo, demoByUrl } from './api.js?v=42';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
@@ -204,9 +204,10 @@ async function renderDash() {
       $('dash-content').innerHTML = '<p class="muted view-hint">불러오는 중…</p>';
       try {
         const pids = (state.sets.find((x) => x.id === picks.set)?.problem_ids || []).filter((id) => state.twins.has(id));
-        const [, fb, tw] = await Promise.all([getDetail(key, { set_id: picks.set }), api.listFeedback(picks.set).catch(() => []),
-          pids.length ? api.listTwinTries({ problem_ids: pids }).catch(() => []) : []]);
-        detail.set('fb:' + picks.set, fb); detail.set('tw:' + picks.set, tw);
+        const hasC = !!state.sets.find((x) => x.id === picks.set)?.challenge_ids?.length;
+        const [, fb, tw, ch] = await Promise.all([getDetail(key, { set_id: picks.set }), api.listFeedback(picks.set).catch(() => []),
+          pids.length ? api.listTwinTries({ problem_ids: pids }).catch(() => []) : [], hasC ? api.listChallengeTries(picks.set).catch(() => []) : []]);
+        detail.set('fb:' + picks.set, fb); detail.set('tw:' + picks.set, tw); detail.set('ch:' + picks.set, ch);
       } catch (e) { fail(e); return; }
       if (seq !== dashSeq) return;   // 그사이 다른 것을 골랐음
     }
@@ -345,7 +346,22 @@ function setDetailHtml(a, th) {
       </div>
     </details>
     <div class="sec-title">문항별 정답률</div>
-    <div class="acc-list">${items.map((it) => itemHtml(it, th)).join('')}</div>`;
+    <div class="acc-list">${items.map((it) => itemHtml(it, th)).join('')}</div>${chalHtml(set)}`;
+}
+// 심화 문제 (046): 문항마다 도전한 학생 · 맞힌 학생 (반 상자를 따름, 점수엔 안 들어감)
+function chalHtml(set) {
+  const ids = set?.challenge_ids || [];
+  if (!ids.length) return '';
+  const cls = $('f-class').value, pmap = new Map(state.problems.map((p) => [p.id, p]));
+  const tries = (detail.get('ch:' + set.id) || []).filter((t) => cls === 'all' || classOf(t.student_no) === cls);
+  const rows = ids.map((id) => {
+    const p = pmap.get(id); if (!p) return '';
+    const by = new Map(); for (const t of tries) if (t.problem_id === id) by.set(t.student_no, (by.get(t.student_no) || false) || t.is_correct);
+    const ok = [...by.values()].filter(Boolean).length;
+    return `<div class="acc-row chal-row"><div class="acc-1"><span class="acc-name item-name">${esc(short(p.body, 40))}</span><span class="acc-meta">${stars(p.difficulty || 2)}</span></div>
+      <div class="acc-2"><span class="acc-meta">${by.size ? `도전 <b>${by.size}명</b> · 맞힌 학생 <b class="good">${ok}명</b>` : '아직 도전한 학생이 없어요'}</span></div></div>`;
+  }).join('');
+  return `<div class="sec-title">심화 문제 <span class="muted small">점수엔 안 들어가요 · 문제지를 낸 학생은 언제든 풀 수 있어요</span></div><div class="acc-list">${rows}</div>`;
 }
 // 틀린 학생을 쓴 답별로 묶음 (사용자와 의논: 학생이 많아도 줄 수 = 오답 종류 수, 오개념 설명에 바로 씀). 많은 답부터
 function ansGroups(it) {
@@ -921,7 +937,7 @@ function renderSets() {
     <li class="tset">
       <div class="tset-1"><strong class="tset-title">${s.live_on ? '<span class="live-tag"><span class="live-dot"></span>수업 중</span> ' : ''}${esc(s.title)}</strong>
         <button class="sw ${s.is_open ? 'on' : ''}" data-toggle="${esc(s.id)}" aria-pressed="${!!s.is_open}" title="눌러서 공개/비공개 바꾸기"><span class="sw-knob"></span>${s.is_open ? '공개' : '비공개'}</button></div>
-      <div class="tset-2"><span class="muted small grow">${selS === 'all' ? esc(SUBJ_SHORT[subj(s)] || subj(s)) + ' · ' : ''}${esc(kindOf(s))} · ${s.problem_ids.length}문항 · ${takers.get(s.id)?.size || 0}명</span>
+      <div class="tset-2"><span class="muted small grow">${selS === 'all' ? esc(SUBJ_SHORT[subj(s)] || subj(s)) + ' · ' : ''}${esc(kindOf(s))} · ${s.problem_ids.length}문항${s.challenge_ids?.length ? ` + 심화 ${s.challenge_ids.length}` : ''} · ${takers.get(s.id)?.size || 0}명</span>
         <button class="link small${s.live_on ? ' live-link' : ''}" data-live="${esc(s.id)}">${s.live_on ? '수업 화면' : '수업'}</button><button class="link small" data-edit="${esc(s.id)}">수정</button><button class="link small danger" data-del="${esc(s.id)}">삭제</button></div></li>`).join('')
     || `<li class="muted">${state.sets.length ? '조건에 맞는 문제지가 없습니다.' : '문제지가 없습니다.'}</li>`;
 }
@@ -1138,7 +1154,7 @@ async function showItemWorks(btn) {
 }
 
 
-let editingSet = null, picked = [];
+let editingSet = null, picked = [], pickedC = [];   // pickedC: 심화 문제(046)
 function renderPicker() {
   const f = $('s-filter').value;
   const items = state.items;   // 문항마다 기존 정답률 (요약에서)
@@ -1146,11 +1162,13 @@ function renderPicker() {
   for (const p of state.problems) if (f === 'all' || p.category === f) { if (!groups.has(p.category)) groups.set(p.category, []); groups.get(p.category).push(p); }
   $('s-picker').innerHTML = [...groups].map(([cat, ps]) => `<h4>${esc(cat)}</h4>${ps.map((p) => {
     const it = items?.get(p.id);
-    return `<label><input type="checkbox" value="${esc(p.id)}" ${picked.includes(p.id) ? 'checked' : ''}>
-      <span>${esc(short(p.body, 70))} <span class="muted small">${p.kind === 'choice' ? '객관식' : '단답형'}${it ? ` · 기존 정답률 ${pct(it.ok, it.n)}%` : ' · 아직 출제 안 됨'}</span></span></label>`;
+    return `<div class="pk-row${pickedC.includes(p.id) ? ' pk-c' : ''}"><label><input type="checkbox" value="${esc(p.id)}" ${picked.includes(p.id) ? 'checked' : ''}>
+      <span>${esc(short(p.body, 70))} <span class="muted small">${stars(p.difficulty || 2)} · ${p.kind === 'choice' ? '객관식' : '단답형'}${it ? ` · 기존 정답률 ${pct(it.ok, it.n)}%` : ' · 아직 출제 안 됨'}</span></span></label>
+      <label class="pk-chal" title="다 푼 학생이 더 풀 심화 문제"><input type="checkbox" data-chal="${esc(p.id)}" ${pickedC.includes(p.id) ? 'checked' : ''}>심화</label></div>`;
   }).join('')}`).join('') || '<p class="muted">문제 은행에 문제가 없습니다.</p>';
-  $('s-count').textContent = picked.length;
+  pickCount();
 }
+const pickCount = () => { $('s-count').textContent = picked.length; $('s-ccount').textContent = pickedC.length ? ` + 심화 ${pickedC.length}` : ''; };
 function openSetDialog(set, suppCategory) {
   editingSet = set || null;
   $('dlg-set-title').textContent = set ? '문제지 수정' : suppCategory ? `보충 문제지 만들기 · ${suppCategory}` : '문제지 만들기';
@@ -1163,6 +1181,7 @@ function openSetDialog(set, suppCategory) {
   // 종류: 기존 문제지는 그 종류, 보충은 '보충', 새 문제지는 마지막으로 고른 종류. 목록에 없는 종류도 직접 적을 수 있음
   $('kind-list').innerHTML = [...new Set([...KINDS, ...state.sets.map(kindOf)])].map((x) => `<option value="${esc(x)}"></option>`).join('');
   $('s-kind').value = set ? kindOf(set) : suppCategory ? '보충' : (localStorage.getItem('math-quiz-teacher-kind') || '학습지');
+  pickedC = set ? [...(set.challenge_ids || [])] : [];
   picked = set ? [...set.problem_ids] : suppCategory ? state.problems.filter((p) => p.category === suppCategory).map((p) => p.id) : [];
   $('s-filter').innerHTML = '<option value="all">전체 유형 보기</option>' + categories().map((c) => `<option>${esc(c)}</option>`).join('');
   $('s-filter').value = suppCategory || 'all';
@@ -1175,9 +1194,15 @@ function openSetDialog(set, suppCategory) {
 }
 $('s-filter').addEventListener('change', renderPicker);
 $('s-picker').addEventListener('change', (e) => {
+  const c = e.target.dataset.chal;
+  if (c) {   // 심화: 기본 문제에서는 빠짐
+    if (e.target.checked) { if (!pickedC.includes(c)) pickedC.push(c); picked = picked.filter((x) => x !== c); } else pickedC = pickedC.filter((x) => x !== c);
+    renderPicker(); return;
+  }
   const id = e.target.value;
-  if (e.target.checked) { if (!picked.includes(id)) picked.push(id); } else picked = picked.filter((x) => x !== id);
-  $('s-count').textContent = picked.length;
+  if (e.target.checked) { if (!picked.includes(id)) picked.push(id); pickedC = pickedC.filter((x) => x !== id); } else picked = picked.filter((x) => x !== id);
+  e.target.closest('.pk-row')?.classList.remove('pk-c'); const cb = e.target.closest('.pk-row')?.querySelector('[data-chal]'); if (cb && e.target.checked) cb.checked = false;
+  pickCount();
 });
 $('form-set').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -1192,7 +1217,7 @@ $('form-set').addEventListener('submit', async (e) => {
     localStorage.setItem('math-quiz-teacher-subject', $('s-subject').value);
     const kind = $('s-kind').value.trim() || '실전 점검';
     if (!editingSet) localStorage.setItem('math-quiz-teacher-kind', kind);
-    await api.saveSet({ id: editingSet?.id, title: $('s-title').value.trim(), is_open: $('s-open').checked, mode: 'timed', subject: $('s-subject').value, kind, problem_ids: ids });
+    await api.saveSet({ id: editingSet?.id, title: $('s-title').value.trim(), is_open: $('s-open').checked, mode: 'timed', subject: $('s-subject').value, kind, problem_ids: ids, challenge_ids: [...pickedC] });
     await loadAll(); fillFilters();
     $('dlg-set').close();
     setTab('sets');

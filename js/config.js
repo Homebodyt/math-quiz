@@ -18,6 +18,8 @@ export const kindOf = (s) => s.kind || (/차시/.test(s.title) ? '학습지' : /
 
 // 문제지 하나를 풀 수 있는 횟수 (처음 1번 + 다시 풀기 2번). SQL submit_attempt 와 같게
 export const MAX_TRIES = 3;
+// 052 개인정보 수집 · 이용 동의 안내문 판 — 안내문(index.html dlg-consent)을 고치면 1 올림 → 모든 학생이 다음 로그인 때 다시 동의
+export const CONSENT_VER = 1;
 // 다시 풀기는 마지막으로 푼 날(한국 날짜)부터 이 날수 뒤부터 (SQL retry_days()와 같게)
 export const RETRY_DAYS = 3;
 // 한국 날짜 번호(1970-01-01부터 며칠째)

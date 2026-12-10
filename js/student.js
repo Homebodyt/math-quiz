@@ -1,10 +1,10 @@
-import { api, isDemo, demoByUrl } from './api.js?v=47';
+import { api, isDemo, demoByUrl } from './api.js?v=48';
 import { problemHtml, bodyHtml, mathText, fracText } from './paper.js?v=9';
 import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
 import { resizeImage } from './image.js?v=2';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
-import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay, GRADE_CUTS, DEFAULT_TARGET_GRADE, TIME_MIN_TAKERS, timeRatio, classPoints } from './config.js?v=18';
+import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay, GRADE_CUTS, DEFAULT_TARGET_GRADE, TIME_MIN_TAKERS, timeRatio, classPoints, CONSENT_VER } from './config.js?v=19';
 
 const $ = (id) => document.getElementById(id);
 // 데모(?demo)는 다른 이름으로 저장 → 실제 로그인 정보와 섞이지 않음
@@ -40,6 +40,34 @@ function fmtSec(sec) {
 }
 const fmtDate = (s) => new Date(s).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
+// ---------------- 개인정보 수집 · 이용 동의 (052, 2026-12 사용자 요청) ----------------
+// 처음 가입할 때 비밀번호를 정하기 전에 한 번 · 그전에 가입한 학생(또는 안내문이 바뀌면)은 다음 로그인 때 한 번. 동의하지 않으면 앱을 못 씀
+const NO_CONSENT = '동의하지 않으면 이 앱을 쓸 수 없어요. 선생님께 말씀드리면 다른 방법으로 수업에 참여할 수 있어요.';
+function askConsent() {
+  return new Promise((resolve) => {
+    const d = $('dlg-consent');
+    $('cs-chk').checked = false; $('cs-ok').disabled = true; $('cs-error').textContent = '';
+    d.querySelector('.consent-text').scrollTop = 0;
+    let done = false;
+    const fin = (v) => { if (done) return; done = true; d.removeEventListener('cancel', onCancel); d.close(); resolve(v); };
+    const onCancel = (e) => { e.preventDefault(); fin(false); };
+    d.addEventListener('cancel', onCancel);
+    $('cs-ok').onclick = () => fin(true);
+    $('cs-no').onclick = () => fin(false);
+    d.showModal();
+  });
+}
+$('cs-chk').addEventListener('change', () => { $('cs-ok').disabled = !$('cs-chk').checked; });
+// 로그인한 학생이 아직 이번 판 안내문에 동의하지 않았으면 물어봄 → false면 로그아웃
+async function ensureConsent(no, name, pin) {
+  let ver;
+  try { ver = (await api.studentConsent(no, name, pin)).ver; } catch { return true; }   // 인터넷 문제 등은 다음 로그인 때 다시
+  if (ver >= CONSENT_VER) return true;
+  if (!(await askConsent())) return false;
+  try { await api.studentConsent(no, name, pin, CONSENT_VER); } catch { /* 다음 로그인 때 다시 물어봄 */ }
+  return true;
+}
+
 // ---------------- 로그인 ----------------
 let pendingNew = false;
 $('form-login').addEventListener('submit', async (ev) => {
@@ -52,11 +80,13 @@ $('form-login').addEventListener('submit', async (ev) => {
     if (pendingNew) {
       if ($('in-pin2').value.trim() !== pin) { $('login-error').textContent = '두 비밀번호가 다릅니다. 다시 입력하세요.'; return; }
       await api.checkStudent(no, name, pin, true);
+      try { await api.studentConsent(no, name, pin, CONSENT_VER); } catch { /* 다음 로그인 때 다시 물어봄 */ }
     } else {
       const res = await api.checkStudent(no, name, pin, false);
       if (res.status === 'new') {
         const why = easyPinReason(pin, no);
         if (why) { $('login-error').textContent = `처음 오셨네요! 비밀번호를 정해야 하는데, ${why}`; $('in-pin').value = ''; $('in-pin').focus(); return; }
+        if (!(await askConsent())) { $('login-error').textContent = NO_CONSENT; return; }
         pendingNew = true;
         $('pin-new-box').classList.remove('hidden');
         $('btn-login').textContent = '비밀번호 정하고 시작하기';
@@ -64,6 +94,7 @@ $('form-login').addEventListener('submit', async (ev) => {
         $('in-pin2').focus();
         return;
       }
+      if (!(await ensureConsent(no, name, pin))) { $('login-error').textContent = NO_CONSENT; return; }
     }
     student = { no, name, pin };
     localStorage.setItem(STUDENT_KEY, JSON.stringify({ no, name }));
@@ -2217,6 +2248,8 @@ if (saved?.no && saved?.name && savedPin) {
   student = { ...saved, pin: savedPin };
   setWho();
   showHome();
+  // 052: 저장된 로그인으로 바로 들어와도 동의 안 했으면 물어봄
+  ensureConsent(student.no, student.name, student.pin).then((ok) => { if (!ok) { logout(); $('login-error').textContent = NO_CONSENT; } });
 } else {
   if (saved) { $('in-no').value = saved.no || ''; $('in-name').value = saved.name || ''; }
   setWho();

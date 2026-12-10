@@ -1957,3 +1957,11 @@ body.no-pen #view-focus .cl-problem { max-height: none; flex: 1; border-bottom: 
 #view-wait:not(.hidden) { display: flex; flex-direction: column; height: 100vh; height: 100dvh; background: var(--surface); }
 .cl-dl { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 6px 12px 0; padding: 10px 14px; border-radius: 14px; background: #3a2f25; color: #fff; font-weight: 600; }
 .cl-dl b { font-size: 1.6rem; min-width: 1.4em; text-align: center; font-variant-numeric: tabular-nums; color: #f3c98b; }
+/* 052 개인정보 동의 창 */
+.dlg-consent { width: min(520px, 94vw); }
+.consent-text { max-height: min(46vh, 420px); overflow-y: auto; margin: 10px 0; padding: 4px 14px 10px; border: 1px solid var(--line, #e6dccb); border-radius: 12px; background: #fdfbf7; font-size: .92rem; line-height: 1.6; word-break: keep-all; }
+.consent-text h3 { font-size: .95rem; margin: 12px 0 4px; }
+.consent-text p { margin: 0 0 6px; }
+.consent-text ul { margin: 0 0 6px; padding-left: 1.2em; }
+.consent-chk { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; margin: 6px 0 4px; cursor: pointer; word-break: keep-all; }
+.consent-chk input { width: 20px; height: 20px; flex: none; margin-top: 2px; }

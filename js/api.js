@@ -1,5 +1,5 @@
 // 데이터 저장소: Supabase(실제 운영) 또는 데모(브라우저 localStorage)
-import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, RETRY_DAYS, kstDay, kindOf, GRADE_CUTS, TIME_MIN_TAKERS, TIME_EST_WEIGHT, timeEst, blendTargets, timeRatio } from './config.js?v=18';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, RETRY_DAYS, kstDay, kindOf, GRADE_CUTS, TIME_MIN_TAKERS, TIME_EST_WEIGHT, timeEst, blendTargets, timeRatio } from './config.js?v=19';
 import { answersMatch, easyPinReason } from './grade.js';
 import { makeDemoData, seedPractice, DEMO_HINTS } from './demo-data.js?v=8';
 import { blobToDataUrl } from './image.js';
@@ -39,6 +39,7 @@ const supabaseApi = {
   // 학생
   async listOpenSets() { return ok(await (await client()).rpc('get_open_sets')); },
   async getSetProblems(setId) { return ok(await (await client()).rpc('get_set_problems', { p_set_id: setId })); },
+  async studentConsent(no, name, pin, ver = null) { return unwrap(ok(await (await client()).rpc('student_consent', { p_no: no, p_name: name, p_pin: pin, p_ver: ver }))); },
   async checkStudent(no, name, pin, create = false) {
     return unwrap(ok(await (await client()).rpc('check_student', { p_no: no, p_name: name, p_pin: pin, p_create: create })));
   },
@@ -523,6 +524,12 @@ const demoApi = {
       const p = db.problems.find((x) => x.id === pid);
       return { id: p.id, position: i + 1, category: p.category, kind: p.kind, body: p.body, choices: p.choices, image_url: p.image_url || null, label: p.label || null, hints: p.hints || null };
     }));
+  },
+  async studentConsent(no, name, pin, ver = null) {
+    if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('처음 화면에서 비밀번호를 먼저 정하세요.');
+    const db = load(); const st = db.students[String(no).trim()];
+    if (st && ver) { st.consent_ver = Math.max(st.consent_ver || 0, ver); st.consent_at = new Date().toISOString(); save(db); }
+    return delay({ ver: st?.consent_ver || 0 });
   },
   async checkStudent(no, name, pin, create = false) {
     const db = load();

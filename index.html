@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>수학 한 걸음</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=134">
+  <link rel="stylesheet" href="css/style.css?v=135">
   <!-- 주소가 …/math-quiz/ 로 끝나면 …/index.html 로 (설치한 앱 범위가 index.html 이라서) -->
   <script>if (location.pathname.endsWith('/')) history.replaceState(null, '', location.pathname + 'index.html' + location.search + location.hash);</script>
   <link rel="manifest" href="manifest-student.webmanifest?v=4">
@@ -316,6 +316,36 @@
     <form method="dialog"><div id="cele-body" class="cele"></div><button type="submit" class="cele-ok">멋져요</button></form>
   </dialog>
 
+  <!-- 052: 개인정보 수집 · 이용 동의 (처음 가입할 때 · 동의 전에 가입한 학생은 다음 로그인 때 한 번) -->
+  <dialog id="dlg-consent" class="dlg-retry dlg-consent">
+    <div class="dlg-body">
+      <h2>개인정보 수집 · 이용 동의</h2>
+      <p class="muted small">‘수학 한 걸음’은 수학 수업에서 쓰는 학습 앱이에요. 아래 내용을 읽고 동의해 주세요.</p>
+      <div class="consent-text">
+        <h3>1. 무엇에 쓰나요</h3>
+        <p>수학 수업의 문제 풀이 · 채점, 유형별 정답률과 풀이 시간 분석, 오답노트 · 복습, 수업 참여 확인, 수행평가 제출에만 써요.</p>
+        <h3>2. 어떤 정보를 모으나요</h3>
+        <ul>
+          <li>학번, 이름</li>
+          <li>비밀번호 4자리 (알아볼 수 없게 바꿔 저장해서 선생님도 볼 수 없어요)</li>
+          <li>문제 풀이 기록: 낸 답, 맞았는지, 문제마다 걸린 시간, 힌트 사용</li>
+          <li>펜으로 쓴 풀이와 필기</li>
+          <li>수업 참여 기록: 들어온 시각, 수업 중 다른 화면으로 나간 횟수</li>
+          <li>수행평가 제출물 (사진 · 파일 · 글 · 펜 그림)</li>
+        </ul>
+        <h3>3. 누가 보나요</h3>
+        <p>수학 담당 선생님(같은 학교 수학 선생님 포함)만 봐요. 다른 학생에게는 내 이름 · 점수 · 순위가 보이지 않아요. 학교 밖 다른 곳에 주지 않아요.</p>
+        <p class="muted small">기록은 인터넷 저장 서비스(Supabase, 서울 서버)에, 수행평가 제출물은 선생님 구글 드라이브에 보관해요.</p>
+        <h3>4. 언제까지 보관하나요</h3>
+        <p>이번 학년도가 끝날 때(2월 말)까지 보관하고, 그 뒤에 지워요. 선생님이 학생을 지우면 그때 바로 모두 지워져요.</p>
+        <h3>5. 동의하지 않아도 되나요</h3>
+        <p>동의하지 않을 수 있어요. 그러면 이 앱은 쓸 수 없고, 선생님께 말씀드리면 종이 학습지 등 다른 방법으로 수업에 참여할 수 있어요.</p>
+      </div>
+      <label class="consent-chk"><input id="cs-chk" type="checkbox"> 위 내용을 읽었고, 개인정보 수집 · 이용에 동의해요</label>
+      <div id="cs-error" class="error"></div>
+      <div class="solve-btns"><button id="cs-no" type="button">동의 안 함</button><button id="cs-ok" type="button" class="primary" disabled>동의하고 시작하기</button></div>
+    </div>
+  </dialog>
   <dialog id="dlg-pin" class="dlg-retry">
     <form id="form-pin" class="dlg-body">
       <h2>비밀번호 바꾸기</h2>
@@ -340,6 +370,6 @@
       <p class="muted small">틀린 문제만 풀어도 다시 풀기 1번을 써요. 다음 다시 풀기는 3일 뒤부터 할 수 있어요. 점수는 전에 맞힌 문제까지 합쳐서 계산해요.</p>
     </div>
   </dialog>
-  <script type="module" src="js/student.js?v=96"></script>
+  <script type="module" src="js/student.js?v=97"></script>
 </body>
 </html>

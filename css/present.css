@@ -313,4 +313,4 @@ body.pv-penon .pv-nav { display: block; }
 .pv-tabs { min-width: 0; }
 .pv-tabs button { flex: none; white-space: nowrap; }
 #pv-q { flex: 1 1 220px; max-width: 360px; min-width: 0; }
-@media (max-width: 760px) { #pv-q { max-width: none; } }
+@media (max-width: 760px) { #pv-q { flex: none; max-width: none; } }

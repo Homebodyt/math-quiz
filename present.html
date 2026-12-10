@@ -7,7 +7,8 @@
   <meta name="theme-color" content="#2b2520">
   <title>수학 한 걸음 · 발표 화면</title>
   <link rel="icon" href="icons/student-192.png?v=4">
-  <link rel="stylesheet" href="css/present.css?v=9">
+  <link rel="stylesheet" href="fonts/fonts.css?v=2">
+  <link rel="stylesheet" href="css/present.css?v=10">
 </head>
 <body>
   <!-- 발표 전용 화면 (030): 로그인 없이 수업 코드로 그 수업 자료만. 학생 이름 · 점수는 나오지 않음 -->
@@ -38,6 +39,7 @@
       <button type="button" id="pv-next" aria-label="다음 장">▶</button>
       <span id="pv-chip" class="pv-chip hidden"></span>
       <span class="pv-sp"></span>
+      <button type="button" id="pv-wrongs" class="hidden">많이 틀린 문제</button>
       <button type="button" id="pv-result" class="hidden">결과 보기</button>
       <button type="button" id="pv-live" class="hidden"></button>
       <button type="button" id="pv-switch">자료 바꾸기</button>
@@ -49,11 +51,34 @@
 
   <section id="pv-res" class="pv-res hidden">
     <div class="pv-res-head"><div><h2 id="pv-res-title"></h2><p id="pv-res-sub"></p></div>
+      <button type="button" id="pv-res-wrong">많이 틀린 문제</button>
       <button type="button" id="pv-res-close">슬라이드로 (Esc)</button></div>
     <div id="pv-res-body"></div>
   </section>
 
+  <!-- 044: 많이 틀린 문제 (문제를 시험지 모양으로 크게, 이름 없이 숫자만, 정답 · 해설은 눌러야) -->
+  <section id="pv-prob" class="pv-prob hidden">
+    <div class="pv-prob-head">
+      <div><h2 id="pv-prob-title"></h2><p id="pv-prob-sub"></p></div>
+      <button type="button" id="pv-prob-list">결과 목록</button>
+      <button type="button" id="pv-prob-close">슬라이드로 (Esc)</button>
+    </div>
+    <div class="pv-prob-main">
+      <div id="pv-paper" class="pv-paper q"></div>
+      <aside class="pv-side">
+        <div id="pv-stat"></div>
+        <button type="button" id="pv-reveal" class="pv-reveal">정답 · 해설 보기</button>
+        <div id="pv-exp" class="pv-exp hidden"></div>
+      </aside>
+    </div>
+    <div class="pv-prob-foot">
+      <button type="button" id="pv-pprev" aria-label="앞 문제">◀</button>
+      <span id="pv-ppg" class="pv-pg"></span>
+      <button type="button" id="pv-pnext" aria-label="다음 문제">▶</button>
+    </div>
+  </section>
+
   <div id="pv-toast" class="pv-toast hidden"></div>
-  <script type="module" src="js/present.js?v=15"></script>
+  <script type="module" src="js/present.js?v=16"></script>
 </body>
 </html>

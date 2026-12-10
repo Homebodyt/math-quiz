@@ -836,8 +836,9 @@ const demoApi = {
       const rs = db.responses.filter((r) => atts.has(r.attempt_id) && r.problem_id === pid && !r.carried);
       const wc = new Map();
       for (const r of rs) if (!r.is_correct && String(r.given || '').trim()) wc.set(r.given, (wc.get(r.given) || 0) + 1);
-      return { label: p.label || String(i + 1), kind: p.kind, choices: p.choices, n: rs.length, ok: rs.filter((r) => r.is_correct).length,
-        wrong: [...wc].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([given, n]) => ({ given, n })) };
+      return { id: p.id, label: p.label || String(i + 1), kind: p.kind, choices: p.choices, n: rs.length, ok: rs.filter((r) => r.is_correct).length,
+        wrong: [...wc].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([given, n]) => ({ given, n })),
+        body: p.body, image_url: p.image_url || null, answer: rs.length ? p.answer : null, explanation: rs.length ? p.explanation || null : null };
     });
     return delay({ title: s.title, students: atts.size, items });
   },

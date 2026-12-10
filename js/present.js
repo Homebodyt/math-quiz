@@ -5,10 +5,10 @@
 // - [열기]를 누르면 바로 전체 화면(사용자 요청: 화면 가득)
 // - 연결된 문제지가 있으면 수업 모드 시작/끝(사용자 선택: 교실 컴퓨터에서도 가능) · 상태(숫자만) · 결과(문항별 정답률, 이름 없음)
 // - 선생님이 코드를 끄거나 시간이 지나면 다음 확인(5초) 때 코드 화면으로 돌아감
-import { api } from './api.js?v=39';
-import { SUBJECTS } from './config.js?v=18';
+import { api } from './api.js?v=40';
+import { SUBJECTS, DEFAULT_THRESHOLD } from './config.js?v=18';
 import { esc, CHOICE_MARKS } from './grade.js';
-import { fracText } from './paper.js?v=9';
+import { fracText, mathText, problemHtml } from './paper.js?v=9';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'math-quiz-present-code', DKEY = 'math-quiz-present-deck';
@@ -19,7 +19,7 @@ function toast(msg) {
   const t = $('pv-toast'); t.textContent = msg; t.classList.remove('hidden');
   clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.add('hidden'), 3000);
 }
-function show(id) { for (const v of ['pv-code', 'pv-pick', 'pv-show', 'pv-res']) $(v).classList.toggle('hidden', v !== id); }
+function show(id) { for (const v of ['pv-code', 'pv-pick', 'pv-show', 'pv-res', 'pv-prob']) $(v).classList.toggle('hidden', v !== id); }
 
 // ── 코드 넣기
 function toCode(msg = '') {
@@ -160,6 +160,12 @@ $('pv-stage').addEventListener('click', () => go(1));
 $('pv-stage').addEventListener('contextmenu', (e) => { e.preventDefault(); go(-1); });
 document.addEventListener('keydown', (e) => {
   if (!$('pv-res').classList.contains('hidden')) { if (e.key === 'Escape') closeResult(); return; }
+  if (!$('pv-prob').classList.contains('hidden')) {
+    if (e.key === 'Escape') closeResult();
+    else if (['ArrowRight', 'ArrowDown', 'PageDown'].includes(e.key)) { e.preventDefault(); probGo(1); }
+    else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); probGo(-1); }
+    return;
+  }
   if ($('pv-show').classList.contains('hidden')) return;
   if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); go(1); }
   else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); go(-1); }
@@ -236,6 +242,7 @@ function setLiveUi() {
   const chip = $('pv-chip'), live = $('pv-live'), res = $('pv-result');
   live.classList.toggle('hidden', !has);
   res.classList.toggle('hidden', !has || !status.results);
+  $('pv-wrongs').classList.toggle('hidden', !has || !status.results);
   chip.classList.toggle('hidden', !has || !status.live_on);
   if (!has) return;
   if (status.live_on) {
@@ -261,13 +268,13 @@ $('pv-live').addEventListener('click', async () => {
 const ansText = (it, g) => (it.kind === 'choice' && /^\d+$/.test(g) ? `${CHOICE_MARKS[Number(g) - 1] ?? g} ${fracText(it.choices?.[Number(g) - 1] ?? '')}` : fracText(g));
 async function openResult() {
   try {
-    const r = await api.presentResult(code, deck.id);
+    const r = await api.presentResult(code, deck.id); lastRes = r;
     $('pv-res-title').textContent = `${r.title} · 문항별 정답률`;
     $('pv-res-sub').textContent = `제출 ${r.students}명 · 이름 없이 숫자만 보여요`;
     $('pv-res-body').innerHTML = r.items.map((it) => {
       const pct = it.n ? Math.round((it.ok / it.n) * 100) : null;
       const wrong = it.wrong?.length ? `<div class="pv-wrong">많이 쓴 오답: ${it.wrong.map((w) => `<span>${ansText(it, String(w.given))} <b>${w.n}명</b></span>`).join(' · ')}</div>` : '';
-      return `<div class="pv-row"><span class="pv-no">${esc(it.label)}번</span>
+      return `<div class="pv-row" data-item="${esc(it.id || '')}" role="button" tabindex="0" title="이 문제 크게 보기"><span class="pv-no">${esc(it.label)}번</span>
         <div class="pv-track"><div class="pv-fill${pct != null && pct < 60 ? ' low' : ''}" style="width:${pct ?? 0}%"></div></div>
         <b class="pv-pct">${pct == null ? '–' : pct + '%'}</b>${wrong}</div>`;
     }).join('') || '<p>아직 제출한 학생이 없어요.</p>';
@@ -277,6 +284,71 @@ async function openResult() {
 function closeResult() { show('pv-show'); }
 $('pv-result').addEventListener('click', openResult);
 $('pv-res-close').addEventListener('click', closeResult);
+
+// ── 많이 틀린 문제 (044, 2026-12 사용자와 의논: 예제는 슬라이드, 학생이 많이 푼 문제 중 많이 틀린 것만 큰 화면으로)
+// 정답률이 기준(60%) 아래인 문제를 낮은 순으로, 없으면 틀린 학생이 있는 문제 중 낮은 3개. 이름 없이 숫자만, 정답 · 해설은 눌러야 보임
+let lastRes = null, probs = [], pIdx = 0, probFrom = 'show';
+const pctOf = (it) => (it.n ? Math.round((it.ok / it.n) * 100) : null);
+function pickWrongs(items) {
+  const has = items.filter((it) => it.n > 0 && it.ok < it.n).sort((a, b) => a.ok / a.n - b.ok / b.n || (b.n - b.ok) - (a.n - a.ok));
+  const low = has.filter((it) => pctOf(it) < DEFAULT_THRESHOLD);
+  return low.length ? low : has.slice(0, 3);
+}
+async function openWrongs(from = 'show') {
+  try {
+    const r = lastRes && from === 'res' ? lastRes : await api.presentResult(code, deck.id); lastRes = r;
+    const list = pickWrongs(r.items || []);
+    if (!list.length) return toast(r.students ? '모든 문제를 다 맞혔어요!' : '아직 제출한 학생이 없어요.');
+    const low = list.some((it) => pctOf(it) < DEFAULT_THRESHOLD);
+    openProbs(list, from, low ? `정답률 ${DEFAULT_THRESHOLD}% 아래 ${list.length}문제 · 낮은 순` : `기준 아래 문제는 없어요 · 정답률 낮은 ${list.length}문제`);
+  } catch (err) { toast(err.message); }
+}
+function openProbs(list, from, note) {
+  probs = list; pIdx = 0; probFrom = from; probs.note = note;
+  drawProb(); show('pv-prob');
+}
+const expHtml = (t) => String(t).split('\n').map((l) => (l.trim() ? `<p>${mathText(l)}</p>` : '')).join('');
+function drawProb() {
+  const it = probs[pIdx]; if (!it) return;
+  const pct = pctOf(it);
+  $('pv-prob-title').textContent = `${lastRes?.title || ''} · ${it.label}번`;
+  $('pv-prob-sub').textContent = `${probs.note} · 이름 없이 숫자만 보여요`;
+  $('pv-paper').innerHTML = problemHtml({ ...it, id: it.id || 'p' }, esc(it.label), null);
+  for (const el of $('pv-paper').querySelectorAll('button, input')) { el.tabIndex = -1; if (el.tagName === 'INPUT') el.readOnly = true; }
+  const wrong = it.wrong?.length ? `<div class="pv-st-h">많이 쓴 오답</div>${it.wrong.map((w) => `<div class="pv-st-w"><span>${ansText(it, String(w.given))}</span><b>${w.n}명</b></div>`).join('')}` : '';
+  $('pv-stat').innerHTML = `<div class="pv-st-pct${pct != null && pct < DEFAULT_THRESHOLD ? ' low' : ''}">${pct == null ? '–' : pct + '%'}</div>
+    <div class="pv-st-n">${it.n}명 중 ${it.ok}명 맞힘</div>${wrong}`;
+  $('pv-exp').classList.add('hidden'); $('pv-exp').innerHTML = '';
+  $('pv-reveal').classList.toggle('hidden', it.answer == null); $('pv-reveal').textContent = '정답 · 해설 보기';
+  $('pv-ppg').textContent = `${pIdx + 1} / ${probs.length}`;
+  $('pv-pprev').disabled = pIdx === 0; $('pv-pnext').disabled = pIdx >= probs.length - 1;
+  $('pv-prob').querySelector('.pv-prob-main').scrollTop = 0;
+}
+function reveal() {
+  const it = probs[pIdx]; if (!it || it.answer == null) return;
+  const open = $('pv-exp').classList.contains('hidden');
+  const ans = String(it.answer).split('|')[0];
+  if (it.kind === 'choice') for (const b of $('pv-paper').querySelectorAll('.choice')) b.setAttribute('aria-pressed', String(open && b.dataset.val === ans));
+  else { const inp = $('pv-paper').querySelector('.short-input'); if (inp) inp.value = open ? ans : ''; }
+  $('pv-exp').innerHTML = `<div class="pv-exp-a">정답 ${ansText(it, ans)}</div>${it.explanation ? `<div class="pv-exp-b">${expHtml(it.explanation)}</div>` : ''}`;
+  $('pv-exp').classList.toggle('hidden', !open);
+  $('pv-reveal').textContent = open ? '정답 · 해설 가리기' : '정답 · 해설 보기';
+}
+function probGo(d) { const n = pIdx + d; if (n >= 0 && n < probs.length) { pIdx = n; drawProb(); } }
+$('pv-wrongs').addEventListener('click', () => openWrongs('show'));
+$('pv-res-wrong').addEventListener('click', () => openWrongs('res'));
+$('pv-reveal').addEventListener('click', reveal);
+$('pv-pprev').addEventListener('click', () => probGo(-1));
+$('pv-pnext').addEventListener('click', () => probGo(1));
+$('pv-prob-close').addEventListener('click', closeResult);
+$('pv-prob-list').addEventListener('click', openResult);
+// 결과 목록에서 줄을 누르면 그 문제만 크게
+function openItem(id) {
+  const it = lastRes?.items?.find((x) => x.id === id); if (!it) return;
+  openProbs([it], 'res', `정답률 ${pctOf(it) ?? '–'}%`);
+}
+$('pv-res-body').addEventListener('click', (e) => { const row = e.target.closest('[data-item]'); if (row) openItem(row.dataset.item); });
+$('pv-res-body').addEventListener('keydown', (e) => { const row = e.target.closest('[data-item]'); if (row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openItem(row.dataset.item); } });
 
 // 시작: 이 탭에서 연 코드가 있으면 바로
 (() => {

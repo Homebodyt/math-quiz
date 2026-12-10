@@ -150,3 +150,72 @@ body.pv-rot .pv-pg { min-width: 56px; }
   .pv-flow { columns: 1; }
   .pv-tl b { font-size: 16px; }
 }
+
+/* 결과 목록 줄을 누르면 그 문제 크게 (044) */
+.pv-row[data-item] { cursor: pointer; border-radius: 12px; padding: 4px 8px; margin-left: -8px; margin-right: -8px; }
+.pv-row[data-item]:hover, .pv-row[data-item]:focus-visible { background: #f1e9dc; outline: none; }
+#pv-wrongs, #pv-res-wrong { background: #8a5a2b; color: #fff; font-weight: 700; }
+
+/* 많이 틀린 문제 (044): 왼쪽 시험지 · 오른쪽 숫자(이름 없음) + 정답 · 해설 */
+.pv-prob { height: 100%; display: flex; flex-direction: column; background: #faf7f1; }
+.pv-prob-head { display: flex; align-items: flex-start; gap: 12px; padding: clamp(16px, 2.4vw, 30px) clamp(20px, 4vw, 60px) 10px; }
+.pv-prob-head > div { flex: 1; min-width: 0; }
+.pv-prob-head h2 { margin: 0 0 4px; font-size: clamp(24px, 2.6vw, 36px); }
+.pv-prob-head p { margin: 0; color: #7a6a58; font-size: clamp(15px, 1.3vw, 19px); }
+.pv-prob-head button { background: #3a2f25; color: #fff; white-space: nowrap; }
+#pv-prob-list { background: #f1e9dc; color: #3a2f25; }
+.pv-prob-main { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: minmax(0, 1fr) clamp(260px, 26vw, 400px); gap: clamp(16px, 2vw, 32px); align-items: start; padding: 6px clamp(20px, 4vw, 60px) 20px; }
+.pv-prob-foot { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 10px 0 calc(14px + env(safe-area-inset-bottom)); font-size: 20px; }
+.pv-prob-foot button { background: #3a2f25; color: #fff; }
+
+.pv-paper { background: #fffefb; border-radius: 18px; box-shadow: 0 6px 18px rgba(80, 60, 20, .08); padding: clamp(18px, 2.2vw, 36px) clamp(20px, 2.6vw, 44px); font-size: clamp(19px, 1.75vw, 30px); }
+.pv-paper.q { font-family: "STIX Two Text", "Noto Serif KR", "Nanum Myeongjo", "AppleMyungjo", "Batang", "Times New Roman", serif; color: #111; line-height: 1.8; word-break: keep-all; overflow-wrap: anywhere; }
+.pv-paper i { font-family: "STIX Two Text", "Times New Roman", serif; font-style: italic; padding-right: .04em; }
+.pv-paper .up { font-family: "STIX Two Text", "Times New Roman", serif; }
+.pv-paper sup, .pv-paper sub { font-size: .68em; line-height: 0; }
+.pv-paper .problem { padding: 0; }
+.pv-paper .q-main { display: grid; grid-template-columns: auto 1fr; column-gap: .45em; }
+.pv-paper .q-no { font-family: "STIX Two Text", "Times New Roman", serif; font-weight: 700; font-size: 1.08em; line-height: 1.6; }
+.pv-paper .q-body { min-width: 0; }
+.pv-paper .q-text { margin: 0 0 .25em; }
+.pv-paper .q-gap { height: .6em; }
+.pv-paper .q-pt { white-space: nowrap; }
+.pv-paper .q-box { border: 1px solid #222; padding: .55em .9em; margin: .55em 0 .7em; }
+.pv-paper .q-box.bogi { padding-top: .2em; }
+.pv-paper .bogi-title { text-align: center; margin: -1.1em auto .2em; background: #fffefb; width: fit-content; padding: 0 .6em; letter-spacing: .3em; }
+.pv-paper .box-row { display: grid; grid-template-columns: auto 1fr; column-gap: .5em; }
+.pv-paper .q-src { font-family: "Pretendard", "Malgun Gothic", sans-serif; font-size: .6em; color: #80868b; margin: 0 0 .3em; line-height: 1.4; }
+.pv-paper .prob-img { display: block; max-width: 100%; height: auto; margin: 6px auto 8px; }
+.pv-paper .q-choices { display: grid; gap: .25em .3em; margin-top: 1em; }
+.pv-paper .q-choices:not(.cols-1) .ctext { white-space: nowrap; }
+.pv-paper .q-choices.cols-5 { grid-template-columns: repeat(5, 1fr); }
+.pv-paper .q-choices.cols-3 { grid-template-columns: repeat(3, 1fr); }
+.pv-paper .q-choices.cols-1 { grid-template-columns: 1fr; }
+.pv-paper .choice { border: none; background: none; padding: 4px 2px; border-radius: 4px; font: inherit; color: inherit; display: flex; align-items: baseline; gap: .35em; text-align: left; cursor: default; pointer-events: none; }
+.pv-paper .choice .mark { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.3em; height: 1.3em; border: 1px solid #222; border-radius: 50%; font-size: .8em; line-height: 1; position: relative; top: -.08em; }
+.pv-paper .choice[aria-pressed=true] .mark { background: #8a5a2b; color: #fff; border-color: #8a5a2b; }
+.pv-paper .choice[aria-pressed=true] .ctext { font-weight: 700; color: #8a5a2b; }
+.pv-paper .q-answer { display: flex; align-items: baseline; gap: .6em; margin-top: 1em; font-weight: 700; }
+.pv-paper .short-input { font: inherit; font-weight: 700; color: #8a5a2b; width: 8em; padding: 2px 6px; border: none; border-bottom: 1.5px solid #222; border-radius: 0; background: transparent; outline: none; pointer-events: none; }
+
+.pv-side { display: flex; flex-direction: column; gap: 14px; }
+#pv-stat { background: #fff; border-radius: 18px; padding: 18px 22px; box-shadow: 0 6px 18px rgba(80, 60, 20, .06); }
+.pv-st-pct { font-size: clamp(44px, 4.4vw, 68px); font-weight: 800; line-height: 1.05; color: #b9895a; }
+.pv-st-pct.low { color: #8a5a2b; }
+.pv-st-n { color: #7a6a58; font-size: clamp(16px, 1.3vw, 20px); margin-bottom: 6px; }
+.pv-st-h { margin: 14px 0 6px; font-size: 15px; font-weight: 700; color: #8a5a2b; letter-spacing: .04em; }
+.pv-st-w { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid #efe6d8; font-size: clamp(17px, 1.4vw, 22px); }
+.pv-reveal { background: #3a2f25; color: #fff; font-size: clamp(17px, 1.4vw, 21px); padding: .7em 1em; font-weight: 700; }
+.pv-exp { background: #fff4e8; border-radius: 18px; padding: 16px 20px; font-size: clamp(16px, 1.3vw, 21px); line-height: 1.75; }
+.pv-exp-a { font-weight: 800; font-size: 1.15em; color: #8a5a2b; margin-bottom: 6px; }
+.pv-exp-b { font-family: "STIX Two Text", "Noto Serif KR", serif; color: #222; }
+.pv-exp-b p { margin: 0; }
+.pv-exp-b i { font-family: "STIX Two Text", "Times New Roman", serif; }
+@media (max-width: 760px) {
+  .pv-prob-head { flex-wrap: wrap; padding: 14px 14px 8px; }
+  .pv-prob-head > div { flex-basis: 100%; }
+  .pv-prob-head button { padding: 8px 14px; font-size: 15px; }
+  .pv-prob-main { grid-template-columns: 1fr; padding: 4px 12px 14px; }
+  .pv-paper { font-size: 17px; padding: 16px; }
+}
+.pv-res-head button, .pv-prob-head button { font-size: 17px; }

@@ -264,19 +264,19 @@
       <div class="card">
         <div class="card-head"><h1>내 기록</h1><button id="btn-record-back" class="auto">처음 화면</button></div>
         <p class="muted small rec-basis">문제지마다 <strong>가장 최근 결과</strong>로 계산해요.</p>
-        <div class="rec-level"><span>정답률에 넣을 문제</span><select id="f-rec-level" class="mini-select" aria-label="정답률 기준"><option value="4">★4개까지</option><option value="3">★3개까지</option></select></div>
+        <div class="rec-level"><span>성취도에 넣을 문제</span><select id="f-rec-level" class="mini-select" aria-label="성취도 기준"><option value="5">전체</option><option value="4">★4개까지</option><option value="3">★3개까지</option></select></div>
         <div id="rec-summary"></div>
         <div id="rec-guide" class="rec-guide hidden">
           <b>내 기록 보는 법</b>
           <ul>
-            <li><b>전체 정답률</b>: 문제지마다 가장 최근에 푼 결과로 계산해요.</li>
-            <li><b>유형별</b>: 막대는 정답률이에요. <b>×1.4</b>는 목표 등급 학생들보다 <b>1.4배 오래</b> 걸렸다는 뜻이에요. ×1.0 이하면 목표 달성!</li>
+            <li><b>성취도</b>: 어려운 문제까지 얼마나 해냈는지예요. 안 푼 심화 문제는 0점, 도전해서 맞히면 올라가요.</li>
+            <li><b>유형별</b>: 막대는 성취도예요. <b>×1.4</b>는 목표 등급 학생들보다 <b>1.4배 오래</b> 걸렸다는 뜻이에요. ×1.0 이하면 목표 달성!</li>
           </ul>
           <button type="button" id="rec-guide-ok" class="soft auto">알겠어요</button>
         </div>
       </div>
       <div class="card" id="rec-time-card">
-        <div class="card-head"><h2>유형별</h2><span class="muted small">정답률 · 풀이 속도</span></div>
+        <div class="card-head"><h2>유형별</h2><span class="muted small">성취도 · 풀이 속도</span></div>
         <div id="rec-time"></div>
       </div>
       <div class="card hidden" id="rec-class-card">
@@ -370,6 +370,6 @@
       <p class="muted small">틀린 문제만 풀어도 다시 풀기 1번을 써요. 다음 다시 풀기는 3일 뒤부터 할 수 있어요. 점수는 전에 맞힌 문제까지 합쳐서 계산해요.</p>
     </div>
   </dialog>
-  <script type="module" src="js/student.js?v=100"></script>
+  <script type="module" src="js/student.js?v=101"></script>
 </body>
 </html>

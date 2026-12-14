@@ -1,10 +1,10 @@
-import { api, isDemo, demoByUrl } from './api.js?v=51';
+import { api, isDemo, demoByUrl } from './api.js?v=52';
 import { problemHtml, bodyHtml, mathText, fracText } from './paper.js?v=9';
 import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
 import { resizeImage } from './image.js?v=2';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
-import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay, GRADE_CUTS, DEFAULT_TARGET_GRADE, TIME_MIN_TAKERS, timeRatio, classPoints, CONSENT_VER, addBin, wAcc, wAccParts, ACC_NAMES, setSort } from './config.js?v=21';
+import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay, GRADE_CUTS, DEFAULT_TARGET_GRADE, TIME_MIN_TAKERS, timeRatio, classPoints, CONSENT_VER, addBin, wAcc, wAccParts, ACC_NAMES, setSort } from './config.js?v=22';
 
 const $ = (id) => document.getElementById(id);
 // 데모(?demo)는 다른 이름으로 저장 → 실제 로그인 정보와 섞이지 않음
@@ -1312,14 +1312,15 @@ function renderHome() {
   const setsN = todo.length + retry.length;   // 지금 풀 수 있는 문제지 수 (사용자 요청: 오답노트처럼 빨간 숫자)
   $('hm-sets-n').textContent = setsN; $('hm-sets-n').classList.toggle('hidden', !setsN);
   $('hm-note').classList.toggle('main', !!q.length);
-  const items = lastRec?.items || [], hardFrom = Number($('f-rec-level').value) + 1;
+  const items = lastRec?.items || [], hardFrom = recHardFrom();
   const base = items.filter((it) => (it.difficulty || 2) < hardFrom);
   const cats = new Map();
   const tot = {};
   for (const it of base) { const c = cats.get(it.category) || { ok: 0, n: 0 }; c.n++; if (it.is_correct) c.ok++; addBin(c, it.difficulty, it.is_correct ? 1 : 0, 1); addBin(tot, it.difficulty, it.is_correct ? 1 : 0, 1); cats.set(it.category, c); }
+  for (const u of untriedOf(hardFrom)) { const c = cats.get(u.category) || { ok: 0, n: 0 }; addBin(c, u.difficulty, 0, 0, 1); addBin(tot, u.difficulty, 0, 0, 1); cats.set(u.category, c); }
   const weak = [...cats.values()].filter((c) => wAcc(c.b) < DEFAULT_THRESHOLD).length;
   $('hm-rec-sub').innerHTML = !items.length ? '아직 푼 문제지가 없어요'
-    : `전체 정답률 ${em(wAcc(tot.b) + '%')}${weak ? ` · 더 공부할 유형 ${weak}개` : ''}`;
+    : `성취도 ${em(wAcc(tot.b) + '%')}${weak ? ` · 더 공부할 유형 ${weak}개` : ''}`;
   // 유형별 연습: 연습 문제가 있을 때만
   const pr = lastPrac || [];
   $('hm-prac').classList.toggle('hidden', !pr.length);
@@ -1605,10 +1606,13 @@ async function showRecord() {
   renderClassRec();
   api.getMyClassLog(student.no, student.name, student.pin).then((r) => { lastClass = r; renderClassRec(); }).catch(() => {});
 }
-// 정답률 기준: '★3개까지'(기본, 053 사용자: ★4 · ★5 고난도는 따로) 또는 '★4개까지'(★5만 따로). 기기에 기억
-const REC_LEVEL_KEY = 'math-quiz-rec-level';
+// 성취도에 넣을 문제: '전체'(기본, 054 사용자: 안 풀면 0이라 도전해도 안 떨어짐) · '★4개까지' · '★3개까지'. 기기에 기억 (새 키: 예전 기본 ★3이 남지 않게)
+const REC_LEVEL_KEY = 'math-quiz-rec-level2';
 let lastRec = null, lastTime = null;
-$('f-rec-level').value = localStorage.getItem(REC_LEVEL_KEY) === '4' ? '4' : '3';
+$('f-rec-level').value = ['3', '4'].includes(localStorage.getItem(REC_LEVEL_KEY)) ? localStorage.getItem(REC_LEVEL_KEY) : '5';
+function recHardFrom() { return Number($('f-rec-level').value) + 1; }   // 이 별 개수부터 성취도에서 뺌 (전체면 6)
+// 낸 문제지의 심화 중 아직 안 푼 문제 (054, 성취도에서 0)
+function untriedOf(hardFrom, from = '') { return (lastRec?.untried || []).filter((u) => (u.difficulty || 2) < hardFrom && (!from || u.created_at >= from)); }
 $('f-rec-level').addEventListener('change', (ev) => {
   localStorage.setItem(REC_LEVEL_KEY, ev.target.value);
   if (lastRec) renderRecord();
@@ -1617,7 +1621,7 @@ function renderRecord() {
   const rec = lastRec;
   renderTypes();
   const th = DEFAULT_THRESHOLD;
-  const hardFrom = Number($('f-rec-level').value) + 1;   // 이 별 개수부터 고난도
+  const hardFrom = recHardFrom();   // 이 별 개수부터 고난도
   const items = rec.items || [];
   if (!items.length) {
     $('rec-summary').innerHTML = '<p>아직 푼 문제지가 없습니다. 문제지를 풀면 여기에 기록이 쌓입니다.</p>';
@@ -1633,34 +1637,38 @@ function renderRecord() {
     if (!it.is_correct) c.wrong.push(it);
     cats.set(it.category, c);
   }
+  const tot = {}, unt = untriedOf(hardFrom);
+  for (const i of base) addBin(tot, i.difficulty, i.is_correct ? 1 : 0, 1);
+  for (const u of unt) { const c = cats.get(u.category) || { name: u.category, ok: 0, n: 0, wrong: [] }; addBin(c, u.difficulty, 0, 0, 1); addBin(tot, u.difficulty, 0, 0, 1); cats.set(u.category, c); }
   const allCats = [...cats.values()].map((c) => ({ ...c, acc: c.b ? wAcc(c.b) : 0 }))
     .sort((a, b) => a.acc - b.acc || a.name.localeCompare(b.name, 'ko'));
-  const list = allCats.filter((c) => c.n > 0);
-  const ok = base.filter((i) => i.is_correct).length, tot = {};
-  for (const i of base) addBin(tot, i.difficulty, i.is_correct ? 1 : 0, 1);
+  const list = allCats.filter((c) => c.b);
+  const ok = base.filter((i) => i.is_correct).length;
   const weak = list.filter((c) => c.acc < th);
   const hardOk = hard.filter((i) => i.is_correct).length;
 
   // 한 줄에 3칸 (교사 대시보드 요약과 같은 모양)
   $('rec-summary').innerHTML = `
     <div class="kpi-strip rec-kpis">
-      <div><span>전체 정답률</span><b>${base.length ? wAcc(tot.b) + '%' : '–'}</b><small>${ok} / ${base.length} 문항</small></div>
+      <div><span>성취도</span><b>${tot.b ? wAcc(tot.b) + '%' : '–'}</b><small>${ok} / ${base.length + unt.length} 문항</small></div>
       <div><span>푼 문제지</span><b>${new Set(items.map((i) => i.set_title)).size}개</b><small>응시 ${rec.attempts.length}회</small></div>
-      <div><span>더 공부할 유형</span><b class="${weak.length ? 'bad' : ''}">${weak.length}개</b><small>정답률 ${th}% 미만</small></div>
+      <div><span>더 공부할 유형</span><b class="${weak.length ? 'bad' : ''}">${weak.length}개</b><small>성취도 ${th}% 미만</small></div>
     </div>
-    ${items.some((i) => i.stage > 1) ? '<p class="muted small rec-chal-note">심화(두 걸음 · 세 걸음)는 처음 낸 답만 정답률에 들어가요.</p>' : ''}
-    ${base.length ? accHowHtml(tot.b, hard.length && hardFrom <= 4 ? hardFrom : 0) : ''}
-    ${hard.length ? `<p class="rec-hard"><span class="diff-pill pill">★${hardFrom}${hardFrom < 5 ? '~5' : ''}</span> 고난도 <b>${hardOk} / ${hard.length}</b> 맞음 <span class="muted">(정답률에서 제외)</span></p>` : ''}`;
+    ${items.some((i) => i.stage > 1) ? '<p class="muted small rec-chal-note">심화(두 걸음 · 세 걸음)는 처음 낸 답만 성취도에 들어가요.</p>' : ''}
+    ${tot.b ? accHowHtml(tot.b, hard.length && hardFrom <= 5 ? hardFrom : 0) : ''}
+    ${hard.length ? `<p class="rec-hard"><span class="diff-pill pill">★${hardFrom}${hardFrom < 5 ? '~5' : ''}</span> 고난도 <b>${hardOk} / ${hard.length}</b> 맞음 <span class="muted">(성취도에서 제외)</span></p>` : ''}`;
 }
-// 정답률 계산 방법 (2026-12 사용자: '별 비율 3:5:2'만으로는 학생이 모름 → 내 숫자로 풀어서 보여 줌)
+// 성취도 계산 방법 (2026-12 사용자: '별 비율 3:5:2'만으로는 학생이 모름 → 내 숫자로 풀어서 보여 줌)
 function accHowHtml(b, hardFrom) {
-  const parts = wAccParts(b), all = wAcc(b);
-  return `<details class="acc-how"><summary>내 정답률 ${all}%는 어떻게 계산해요?</summary>
-    <p>쉬운 문제만 많이 맞혀도 정답률이 높게 나오지 않도록, <b>난이도마다 정답률을 따로</b> 구한 뒤 정해진 비율로 섞어요. 유형별 정답률도 같은 방법이에요.</p>
-    <table class="acc-how-t"><tr><th>문제</th><th>맞힘</th><th>정답률</th><th>반영</th></tr>
-      ${parts.map((x) => `<tr><td>${ACC_NAMES[x.k]}</td><td>${x.ok} / ${x.n}</td><td>${x.acc}%</td><td><b>${x.w}%</b></td></tr>`).join('')}</table>
+  const parts = wAccParts(b), all = wAcc(b), miss = parts.some((x) => x.miss);
+  return `<details class="acc-how"><summary>내 성취도 ${all}%는 어떻게 계산해요?</summary>
+    <p>성취도는 <b>어려운 문제까지 얼마나 해냈는지</b>예요. 난이도마다 따로 계산한 뒤 정해진 비율로 섞어요. 유형별 성취도도 같은 방법이에요.</p>
+    <table class="acc-how-t"><tr><th>문제</th><th>맞힘</th><th>성취</th><th>반영</th></tr>
+      ${parts.map((x) => `<tr><td>${ACC_NAMES[x.k]}</td><td>${x.ok} / ${x.d}${x.miss ? `<small class="muted"> (안 푼 ${x.miss})</small>` : ''}</td><td>${x.acc}%</td><td><b>${x.w}%</b></td></tr>`).join('')}</table>
     <p class="acc-how-f">${parts.map((x) => `${x.acc}% × ${x.w}%`).join(' + ')} → <b>${all}%</b></p>
-    <p class="muted small">반영 비율은 원래 <b>쉬운 문제 30 · 보통 문제 50 · 어려운 문제 20</b>이에요. 아직 안 푼 난이도는 빼고, 3문제보다 적게 푼 난이도는 조금만 반영해서 다시 나눠요(위 '반영'이 실제 비율).${hardFrom ? ` 지금은 '정답률에 넣을 문제' 상자에서 ★${hardFrom}${hardFrom < 5 ? '~5' : ''}를 빼 두었어요.` : ''}</p>
+    <p class="muted small">반영 비율은 <b>쉬운 문제 30 · 보통 문제 50 · 어려운 문제 20</b>이에요.
+      ${miss ? '<b>아직 안 푼 심화 문제는 0점</b>으로 들어가요. 도전해서 맞히면 성취도가 오르고, 틀려도 내려가지 않아요. ' : '낸 문제지의 심화 문제를 안 풀면 0점으로 들어가요. 도전해서 맞히면 오르고, 틀려도 내려가지 않아요. '}
+      내 문제지에 그 난이도 문제가 아예 없으면 그 칸은 빼고 나머지 비율로 나눠요(위 '반영'이 실제 비율).${hardFrom ? ` 지금은 위 상자에서 ★${hardFrom}${hardFrom < 5 ? '~5' : ''}를 빼 두었어요.` : ''}</p>
   </details>`;
 }
 // ---------------- 오답노트 (028, 사용자와 의논) ----------------
@@ -2140,13 +2148,14 @@ const trendHtml = (prev, now, label) => {
 function typeData() {
   const rows = lastTime ? lastTime.filter((r) => r.src !== 'practice') : lastTime, items = lastRec?.items || [];
   const th = DEFAULT_THRESHOLD, g = targetGrade, P = timePeriod, plabel = PERIODS[P][0];
-  const hardFrom = Number($('f-rec-level').value) + 1;
+  const hardFrom = recHardFrom();
   const days = PERIODS[P][1], from = days ? new Date(Date.now() - days * 864e5).toISOString() : '';
   const accMap = new Map();
   for (const it of items) {
     if ((it.difficulty || 2) >= hardFrom || (from && it.created_at < from)) continue;
     const c = accMap.get(it.category) || { ok: 0, n: 0 }; c.n++; if (it.is_correct) c.ok++; addBin(c, it.difficulty, it.is_correct ? 1 : 0, 1); accMap.set(it.category, c);
   }
+  for (const u of untriedOf(hardFrom, from)) { const c = accMap.get(u.category) || { ok: 0, n: 0 }; addBin(c, u.difficulty, 0, 0, 1); accMap.set(u.category, c); }
   const m = rows?.length ? timeModel(rows, g, P) : null;
   const tMap = new Map((m?.types || []).map((t) => [t.c, t]));
   // 유형 목록: 정답률이 있는 유형 + 시간만 있는 유형(★ 고난도만 푼 경우 등)
@@ -2176,14 +2185,14 @@ function renderTypes() {
     ${list.map((x) => `<div class="tg-row" data-type="${esc(x.c)}">
       <div class="tg-top"><b class="tg-name">${esc(x.c)}</b>${chip(x.q)}</div>
       <div class="tg-mid">
-        ${x.acc == null ? '<span class="muted small tg-none">정답률: ★ 고난도 문제만 풀었어요</span>'
-          : `<span class="tg-bar acc"><i style="width:${x.acc}%" class="${x.acc < th ? 'low' : ''}"></i><em class="th" style="left:${th}%"></em></span><span class="tg-acc${x.acc < th ? ' bad' : ''}"><b>${x.acc}%</b> <small class="muted">${x.a.ok}/${x.a.n}</small></span>`}
+        ${x.acc == null ? '<span class="muted small tg-none">성취도: ★ 고난도 문제만 풀었어요</span>'
+          : `<span class="tg-bar acc"><i style="width:${x.acc}%" class="${x.acc < th ? 'low' : ''}"></i><em class="th" style="left:${th}%"></em></span><span class="tg-acc${x.acc < th ? ' bad' : ''}"><b>${x.acc}%</b> <small class="muted">${x.a.ok}/${x.a.n + x.a.b.reduce((t, e) => t + e[2], 0)}</small></span>`}
         ${!rows ? '' : x.idx == null ? `<span class="tg-x none" title="시간을 비교할 문항이 부족해요">시간 –</span>` : `<b class="tg-x ${isSlow(x.idx) ? 'slow' : 'fast'}" title="${g}등급 학생보다 ${x.idx.toFixed(1)}배 걸림">${fmtX(x.idx)}<small>${speedWord(x.idx)}</small></b>`}
       </div>
       ${x.t?.prev != null ? trendHtml(x.t.prev, x.t.now, tlabel) : ''}
     </div>`).join('')}
   </div>` : `<p class="muted small">${P === 'all' ? '아직 푼 문제지가 없어요.' : `${plabel} 동안 푼 문제지가 없어요.`}</p>`;
-  const legend = `<details class="time-foot-d"><summary class="muted small">ⓘ 보는 법</summary><p class="muted small time-foot">막대: 정답률(점선 ${th}%) · <b>×1.4</b>: ${g}등급 학생보다 1.4배 걸림(맞힌 문제, ×1.0 = 목표).<br>
+  const legend = `<details class="time-foot-d"><summary class="muted small">ⓘ 보는 법</summary><p class="muted small time-foot">막대: 성취도(점선 ${th}%) · <b>×1.4</b>: ${g}등급 학생보다 1.4배 걸림(맞힌 문제, ×1.0 = 목표).<br>
     연습 필요 → 시간 재며 다시 풀기 · 실수 주의 → 검토 습관 · 개념 부족 → 개념부터 · 변화: ${P === 'all' ? '가장 최근 문제지 vs 그 전' : `${plabel} vs 그 전`}</p></details>`;
   // 문제지별 풀이 시간 (접어 둠)
   let detail = '';

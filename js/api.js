@@ -1,5 +1,5 @@
 // 데이터 저장소: Supabase(실제 운영) 또는 데모(브라우저 localStorage)
-import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, RETRY_DAYS, kstDay, kindOf, GRADE_CUTS, TIME_MIN_TAKERS, TIME_EST_WEIGHT, timeEst, blendTargets, timeRatio } from './config.js?v=21';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, RETRY_DAYS, kstDay, kindOf, GRADE_CUTS, TIME_MIN_TAKERS, TIME_EST_WEIGHT, timeEst, blendTargets, timeRatio } from './config.js?v=22';
 import { answersMatch, easyPinReason } from './grade.js';
 import { makeDemoData, seedPractice, DEMO_HINTS } from './demo-data.js?v=8';
 import { blobToDataUrl } from './image.js';
@@ -608,7 +608,13 @@ const demoApi = {
       items.push(c.is_correct ? base : { ...base, problem_id: p.id, has_twin: db.problems.some((t) => t.twin_of === p.id), twin_ok: null, body: p.body, choices: p.choices, image_url: p.image_url || null, given: c.given, answer: p.answer, explanation: p.explanation });
     }
     items.sort((x, y) => y.created_at.localeCompare(x.created_at) || x.stage - y.stage);
-    return delay({ attempts: mine.map((a) => ({ set_id: a.set_id, set_title: setTitle.get(a.set_id), created_at: a.created_at, score: a.score, total: a.total })), items });
+    // 054: 낸 문제지의 심화 중 아직 안 푼 문제 (성취도에서 0)
+    const tried = new Set(demoChalFirsts(db, no).map((c) => c.problem_id + '|' + c.set_id)), untried = [];
+    for (const a of latest.values()) {
+      const st = db.sets.find((x) => x.id === a.set_id);
+      for (const pid of st?.challenge_ids || []) { const p = prob.get(pid); if (p && !tried.has(pid + '|' + a.set_id)) untried.push({ set_title: st.title, created_at: a.created_at, stage: demoStage(db, st, pid), category: p.category, difficulty: p.difficulty || 2 }); }
+    }
+    return delay({ attempts: mine.map((a) => ({ set_id: a.set_id, set_title: setTitle.get(a.set_id), created_at: a.created_at, score: a.score, total: a.total })), items, untried });
   },
   async getTwin(no, name, pin, problemId) {
     if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('아직 등록되지 않은 학생입니다.');

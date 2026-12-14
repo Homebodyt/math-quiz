@@ -12,35 +12,37 @@ export const SUBJECTS = ['대수', '미적분Ⅰ', '미적분Ⅱ', '확률과 �
 // 난이도: 별 개수 1~5 (★5 = 고난도: 학생 '내 기록' 정답률에서 빼고 따로 보여 줌). 대시보드에서 '★ N개까지'만 거르기
 export const HARD_LEVEL = 5;
 export const stars = (d) => '★'.repeat(d || 2);
-// 별 비율 정답률 (2026-12 사용자: 별 묶음마다 정답률 × 비율 → 합침). ★1 : ★2~3 : ★4~5 = 3 : 5 : 2
-// 푼 문제가 없는 묶음은 빼고 나머지 비율로 다시 나눔, 3문제 미만인 묶음은 비율을 그만큼 줄임(1문제로 크게 흔들리지 않게)
-export const ACC_W = [0.3, 0.5, 0.2], ACC_MIN_N = 3, ACC_NOTE = '별 비율 3:5:2';
+// 성취도 (2026-12 사용자: 정답률 대신. 별 묶음마다 성취 × 비율 → 합침). ★1 : ★2~3 : ★4~5 = 3 : 5 : 2
+// 묶음 성취 = 맞힌 수 ÷ (푼 수 + 낸 문제지의 심화 중 아직 안 푼 수) — 안 풀면 0, 도전해서 맞히면 오르기만 함
+// 그 난이도 문제가 아예 없으면(푼 것도 · 남은 것도 없음) 그 묶음은 빼고 나머지 비율로 다시 나눔 (쉬운 유형은 높게 나와도 됨)
+export const ACC_W = [0.3, 0.5, 0.2], ACC_NOTE = '별 비율 3:5:2';
 export const ACC_NAMES = ['쉬운 문제 (★1)', '보통 문제 (★2~3)', '어려운 문제 (★4~5)'];
 export const accBin = (d) => ((d || 2) <= 1 ? 0 : (d || 2) <= 3 ? 1 : 2);
-export const newBins = () => [[0, 0], [0, 0], [0, 0]];
-export function addBin(x, d, ok, n) { x.b ||= newBins(); const k = accBin(d); x.b[k][0] += ok; x.b[k][1] += n; }
+export const newBins = () => [[0, 0, 0], [0, 0, 0], [0, 0, 0]];   // [맞힘, 푼 수, 안 푼 수]
+export function addBin(x, d, ok, n, miss = 0) { x.b ||= newBins(); const e = x.b[accBin(d)]; e[0] += ok; e[1] += n; e[2] += miss; }
 export function wAcc(b) {
+  if (!b) return 0;
   let sw = 0, s = 0;
-  b.forEach(([ok, n], k) => { if (n > 0) { const w = ACC_W[k] * Math.min(1, n / ACC_MIN_N); sw += w; s += (w * ok) / n; } });
+  b.forEach(([ok, n, miss = 0], k) => { const d = n + miss; if (d > 0) { sw += ACC_W[k]; s += (ACC_W[k] * ok) / d; } });
   return sw ? Math.round((100 * s) / sw) : 0;
 }
-// 학생에게 보여 줄 계산 내용: 묶음마다 맞힌 수 · 정답률 · 실제로 들어간 비율(%)
+// 학생에게 보여 줄 계산 내용: 묶음마다 맞힘 · 안 푼 수 · 성취 · 실제로 들어간 비율(%, 합 100)
 export function wAccParts(b) {
-  const ws = b.map(([, n], k) => (n > 0 ? ACC_W[k] * Math.min(1, n / ACC_MIN_N) : 0)), sw = ws.reduce((x, y) => x + y, 0);
-  const out = b.map(([ok, n], k) => ({ k, ok, n, acc: n ? Math.round((100 * ok) / n) : null, raw: sw ? (100 * ws[k]) / sw : 0 })).filter((x) => x.n > 0);
-  out.forEach((x) => { x.w = Math.floor(x.raw); });   // 합이 100이 되게 (나머지가 큰 것부터 1씩)
+  const out = (b || newBins()).map(([ok, n, miss = 0], k) => ({ k, ok, n, miss, d: n + miss, acc: n + miss ? Math.round((100 * ok) / (n + miss)) : null })).filter((x) => x.d > 0);
+  const sw = out.reduce((t, x) => t + ACC_W[x.k], 0);
+  out.forEach((x) => { x.raw = (100 * ACC_W[x.k]) / sw; x.w = Math.floor(x.raw); });   // 합이 100이 되게 (나머지가 큰 것부터 1씩)
   let left = 100 - out.reduce((t, x) => t + x.w, 0);
   [...out].sort((x, y) => (y.raw - y.w) - (x.raw - x.w)).forEach((x) => { if (left > 0) { x.w++; left--; } });
   return out;
 }
 export const KINDS = ['학습지', '실전 점검', '보충'];
-// 종류가 비어 있는 옛 문제지: 제목으로 짐작
 // 문제지 순서 (2026-12 사용자: 차시가 섞여 보임): 종류(KINDS 순서, 새 종류는 뒤) → 과목 → 제목(숫자는 크기대로: 2차시 → 10차시)
 export const setSort = (a, b) => {
   const ki = (s) => { const i = KINDS.indexOf(kindOf(s)); return i < 0 ? 99 : i; };
   const si = (s) => { const i = SUBJECTS.indexOf(s.subject || '확률과 통계'); return i < 0 ? 99 : i; };
   return ki(a) - ki(b) || kindOf(a).localeCompare(kindOf(b), 'ko') || si(a) - si(b) || a.title.localeCompare(b.title, 'ko', { numeric: true });
 };
+// 종류가 비어 있는 옛 문제지: 제목으로 짐작
 export const kindOf = (s) => s.kind || (/차시/.test(s.title) ? '학습지' : /보충/.test(s.title) ? '보충' : '실전 점검');
 
 // 문제지 하나를 풀 수 있는 횟수 (처음 1번 + 다시 풀기 2번). SQL submit_attempt 와 같게

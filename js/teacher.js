@@ -1,10 +1,10 @@
-import { api, isDemo, demoByUrl } from './api.js?v=50';
+import { api, isDemo, demoByUrl } from './api.js?v=51';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
 import { fracText } from './paper.js?v=9';
-import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars, DEFAULT_TARGET_GRADE, SUPABASE_URL, SUPABASE_ANON_KEY, classPoints, addBin, wAcc, ACC_NOTE } from './config.js?v=20';
+import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars, DEFAULT_TARGET_GRADE, SUPABASE_URL, SUPABASE_ANON_KEY, classPoints, addBin, wAcc, ACC_NOTE, setSort } from './config.js?v=21';
 
 const $ = (id) => document.getElementById(id);
 const state = { problems: [], sets: [], summary: [], tab: 'dash', last: null };
@@ -183,7 +183,7 @@ function setDashView(v) {
 }
 function fillPick(all) {
   let opts;
-  if (dashView === 'set') opts = [['all', '전체 차시'], ...state.sets.map((x) => [x.id, x.title])];
+  if (dashView === 'set') opts = [['all', '전체 차시'], ...[...state.sets].sort(setSort).map((x) => [x.id, x.title])];
   else if (dashView === 'cat') opts = [['all', '전체 유형'], ...[...all.catList].sort((x, y) => x.name.localeCompare(y.name, 'ko')).map((c) => [c.name, c.name])];
   else opts = [['all', '전체 학생'], ...all.stuList.map((st) => [st.no, `${st.no} ${st.name}`])];
   if (!opts.some(([v]) => v === picks[dashView])) picks[dashView] = 'all';
@@ -307,7 +307,7 @@ function setSummaryHtml(all, th) {
     m.n += r.n; m.ok += r.ok; m.sec += r.sec; m.secN += r.secN; addBin(m, r.difficulty, r.ok, r.n);
     const sc = m.stu.get(r.student_no) || { ok: 0, n: 0 }; sc.n += r.n; sc.ok += r.ok; addBin(sc, r.difficulty, r.ok, r.n); m.stu.set(r.student_no, sc);
   }
-  const rows = state.sets.filter((x) => per.has(x.id)).map((x) => {
+  const rows = state.sets.filter((x) => per.has(x.id)).sort(setSort).map((x) => {
     const m = per.get(x.id), acc = accOf(m);
     const low = [...m.stu.values()].filter((sc) => accOf(sc) < th).length;
     return `<button class="acc-row" data-pick-set="${esc(x.id)}">
@@ -951,8 +951,9 @@ function renderSets() {
   const subjects = [...new Set([...SUBJECTS, ...state.sets.map(subj)])];
   const selS = $('ts-subject').value || 'all', selO = $('ts-open').value || 'all';
   $('ts-subject').innerHTML = ['all', ...subjects].map((x) => `<option value="${esc(x)}"${x === selS ? ' selected' : ''}>${x === 'all' ? '전체' : esc(x)} (${state.sets.filter((s) => x === 'all' || subj(s) === x).length})</option>`).join('');
-  const list = state.sets.filter((s) => (selS === 'all' || subj(s) === selS) && (selO === 'all' || (selO === 'open') === !!s.is_open));
-  $('set-list').innerHTML = list.map((s) => `
+  const list = state.sets.filter((s) => (selS === 'all' || subj(s) === selS) && (selO === 'all' || (selO === 'open') === !!s.is_open)).sort(setSort);
+  const grouped = new Set(list.map(kindOf)).size > 1;   // 종류가 섞이면 종류마다 작은 제목 (학생 목록과 같은 순서)
+  $('set-list').innerHTML = list.map((s, i) => `${grouped && (i === 0 || kindOf(list[i - 1]) !== kindOf(s)) ? `<li class="set-group">${esc(kindOf(s))}<span>${list.filter((x) => kindOf(x) === kindOf(s)).length}</span></li>` : ''}
     <li class="tset">
       <div class="tset-1"><strong class="tset-title">${s.live_on ? '<span class="live-tag"><span class="live-dot"></span>수업 중</span> ' : ''}${esc(s.title)}</strong>
         <button class="sw ${s.is_open ? 'on' : ''}" data-toggle="${esc(s.id)}" aria-pressed="${!!s.is_open}" title="눌러서 공개/비공개 바꾸기"><span class="sw-knob"></span>${s.is_open ? '공개' : '비공개'}</button></div>

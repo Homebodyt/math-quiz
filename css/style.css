@@ -1987,3 +1987,19 @@ body.no-pen #view-focus .cl-problem { max-height: none; flex: 1; border-bottom: 
 .kpi-strip small, #kpis small { font-size: .72em; opacity: .8; }
 .sec-title .sec-sub { font-weight: 400; }
 .chal-row .acc-2 { flex-wrap: wrap; }
+
+/* 문제지 목록: 종류마다 작은 제목 (2026-12 차시 정렬) */
+.list > li.set-group { display: flex; align-items: center; gap: 6px; border: none !important; box-shadow: none !important; background: none !important; padding: 12px 4px 6px; margin: 0; font-size: .8rem; font-weight: 700; color: var(--muted); letter-spacing: -.01em; }
+.list > li.set-group:first-child { padding-top: 2px; }
+.list > li.set-group span { font-weight: 400; font-size: .74rem; }
+.list > li.set-group + li { border-top: none; }
+/* 내 기록: 정답률 계산 방법 */
+.acc-how { margin-top: 10px; font-size: .86rem; }
+.acc-how summary { cursor: pointer; color: var(--muted); font-size: .82rem; }
+.acc-how p { margin: 8px 0; line-height: 1.55; word-break: keep-all; }
+.acc-how-t { width: 100%; border-collapse: collapse; font-size: .82rem; margin: 6px 0; }
+.acc-how-t th { text-align: left; font-weight: 400; color: var(--muted); font-size: .74rem; padding: 3px 4px; border-bottom: 1px solid var(--border); }
+.acc-how-t td { padding: 5px 4px; border-bottom: 1px dotted var(--border); white-space: nowrap; }
+.acc-how-t td:first-child { white-space: normal; }
+.acc-how-f { font-size: .82rem; color: var(--muted); }
+.acc-how-f b { color: var(--ink, #3a2f25); }

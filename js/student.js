@@ -1,10 +1,10 @@
-import { api, isDemo, demoByUrl } from './api.js?v=50';
+import { api, isDemo, demoByUrl } from './api.js?v=51';
 import { problemHtml, bodyHtml, mathText, fracText } from './paper.js?v=9';
 import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
 import { resizeImage } from './image.js?v=2';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
-import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay, GRADE_CUTS, DEFAULT_TARGET_GRADE, TIME_MIN_TAKERS, timeRatio, classPoints, CONSENT_VER, addBin, wAcc, ACC_NOTE } from './config.js?v=20';
+import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay, GRADE_CUTS, DEFAULT_TARGET_GRADE, TIME_MIN_TAKERS, timeRatio, classPoints, CONSENT_VER, addBin, wAcc, wAccParts, ACC_NAMES, setSort } from './config.js?v=21';
 
 const $ = (id) => document.getElementById(id);
 // 데모(?demo)는 다른 이름으로 저장 → 실제 로그인 정보와 섞이지 않음
@@ -324,12 +324,14 @@ function renderSetList() {
     const n = byKind.filter((s) => v === 'all' || stateOf(s) === v).length;
     return (v === 'all' || n || v === doneFilter) ? `<option value="${v}"${v === doneFilter ? ' selected' : ''}>${t} (${n})</option>` : '';
   }).join('');
-  const list = byKind.filter((s) => doneFilter === 'all' || stateOf(s) === doneFilter);
+  const list = byKind.filter((s) => doneFilter === 'all' || stateOf(s) === doneFilter).sort(setSort);
+  const grouped = kindFilter === 'all' && new Set(list.map(kindOf)).size > 1;   // 종류가 섞이면 종류마다 작은 제목
   $('set-empty').textContent = sets.length === 0 ? '지금 풀 수 있는 문제지가 없습니다.'
     : bySubject.length === 0 ? `‘${sel}’ 과목에 공개된 문제지가 아직 없어요. 과목을 ‘전체’로 바꾸면 다른 과목도 볼 수 있어요.`
     : ({ todo: '안 푼 문제지가 없어요. 모두 풀었어요!', retry: '다시 풀 문제지가 없어요.', perfect: '아직 다 맞은 문제지가 없어요.', over: '기회를 다 쓴 문제지가 없어요.' })[doneFilter] || '문제지가 없어요.';
   $('set-empty').classList.toggle('hidden', list.length > 0);
-  $('set-list').innerHTML = list.map((s) => {
+  $('set-list').innerHTML = list.map((s, i) => {
+    const head = grouped && (i === 0 || kindOf(list[i - 1]) !== kindOf(s)) ? `<li class="set-group">${esc(kindOf(s))}<span>${list.filter((x) => kindOf(x) === kindOf(s)).length}</span></li>` : '';
     const tries = done.get(s.id) || [];
     const left = MAX_TRIES - tries.length;
     // 다시 풀기는 마지막으로 푼 날부터 RETRY_DAYS일 뒤부터 → 그전엔 'M/D부터' (눌리지 않음)
@@ -343,7 +345,7 @@ function renderSetList() {
           && !wait ? `<button class="primary" data-set="${esc(s.id)}" data-title="${esc(s.title)}">풀기</button>` : ''}
           <button class="soft" data-review="${esc(s.id)}" data-title="${esc(s.title)}">해설</button>${s.challenge_count ? `<button class="soft chal-btn" data-chal="${esc(s.id)}" data-title="${esc(s.title)}" title="심화 ${s.challenge_count}문제">다음 걸음 ›</button>` : ''}</div>`;
     const scores = tries.map((a, k) => `<span class="try-n">${k + 1}회</span> ${a.score}/${a.total}`);
-    return `
+    return `${head}
       <li class="set-row${tries.length ? ' set-done' : ' set-todo'}${stateOf(s) === 'perfect' ? ' set-perfect' : ''}"><strong class="set-title">${esc(s.title)}</strong>
         <div class="muted small set-meta">${sel === 'all' ? `<span class="subject-tag">${esc(subjOf(s))}</span> · ` : ''}${s.problem_count}문항</div>
         ${tries.length ? '' : btn}
@@ -1647,8 +1649,19 @@ function renderRecord() {
       <div><span>더 공부할 유형</span><b class="${weak.length ? 'bad' : ''}">${weak.length}개</b><small>정답률 ${th}% 미만</small></div>
     </div>
     ${items.some((i) => i.stage > 1) ? '<p class="muted small rec-chal-note">심화(두 걸음 · 세 걸음)는 처음 낸 답만 정답률에 들어가요.</p>' : ''}
-    <p class="muted small rec-chal-note">정답률은 별 비율로 계산해요: ★1 · ★2~3 · ★4~5 정답률을 3 : 5 : 2로 합침</p>
+    ${base.length ? accHowHtml(tot.b, hard.length && hardFrom <= 4 ? hardFrom : 0) : ''}
     ${hard.length ? `<p class="rec-hard"><span class="diff-pill pill">★${hardFrom}${hardFrom < 5 ? '~5' : ''}</span> 고난도 <b>${hardOk} / ${hard.length}</b> 맞음 <span class="muted">(정답률에서 제외)</span></p>` : ''}`;
+}
+// 정답률 계산 방법 (2026-12 사용자: '별 비율 3:5:2'만으로는 학생이 모름 → 내 숫자로 풀어서 보여 줌)
+function accHowHtml(b, hardFrom) {
+  const parts = wAccParts(b), all = wAcc(b);
+  return `<details class="acc-how"><summary>내 정답률 ${all}%는 어떻게 계산해요?</summary>
+    <p>쉬운 문제만 많이 맞혀도 정답률이 높게 나오지 않도록, <b>난이도마다 정답률을 따로</b> 구한 뒤 정해진 비율로 섞어요. 유형별 정답률도 같은 방법이에요.</p>
+    <table class="acc-how-t"><tr><th>문제</th><th>맞힘</th><th>정답률</th><th>반영</th></tr>
+      ${parts.map((x) => `<tr><td>${ACC_NAMES[x.k]}</td><td>${x.ok} / ${x.n}</td><td>${x.acc}%</td><td><b>${x.w}%</b></td></tr>`).join('')}</table>
+    <p class="acc-how-f">${parts.map((x) => `${x.acc}% × ${x.w}%`).join(' + ')} → <b>${all}%</b></p>
+    <p class="muted small">반영 비율은 원래 <b>쉬운 문제 30 · 보통 문제 50 · 어려운 문제 20</b>이에요. 아직 안 푼 난이도는 빼고, 3문제보다 적게 푼 난이도는 조금만 반영해서 다시 나눠요(위 '반영'이 실제 비율).${hardFrom ? ` 지금은 '정답률에 넣을 문제' 상자에서 ★${hardFrom}${hardFrom < 5 ? '~5' : ''}를 빼 두었어요.` : ''}</p>
+  </details>`;
 }
 // ---------------- 오답노트 (028, 사용자와 의논) ----------------
 // 한 번이라도 틀린 문제를 누적(문제마다 한 줄). 버튼 두 개: [비슷한 문제 풀기](한 문제씩, 기회 1번) · [틀린 문제 모아 보기](유형 탭 + 카드 넘기기)

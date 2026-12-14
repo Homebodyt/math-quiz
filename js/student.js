@@ -1,10 +1,10 @@
-import { api, isDemo, demoByUrl } from './api.js?v=49';
+import { api, isDemo, demoByUrl } from './api.js?v=50';
 import { problemHtml, bodyHtml, mathText, fracText } from './paper.js?v=9';
 import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
 import { resizeImage } from './image.js?v=2';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
-import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay, GRADE_CUTS, DEFAULT_TARGET_GRADE, TIME_MIN_TAKERS, timeRatio, classPoints, CONSENT_VER } from './config.js?v=19';
+import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay, GRADE_CUTS, DEFAULT_TARGET_GRADE, TIME_MIN_TAKERS, timeRatio, classPoints, CONSENT_VER, addBin, wAcc, ACC_NOTE } from './config.js?v=20';
 
 const $ = (id) => document.getElementById(id);
 // 데모(?demo)는 다른 이름으로 저장 → 실제 로그인 정보와 섞이지 않음
@@ -1313,10 +1313,11 @@ function renderHome() {
   const items = lastRec?.items || [], hardFrom = Number($('f-rec-level').value) + 1;
   const base = items.filter((it) => (it.difficulty || 2) < hardFrom);
   const cats = new Map();
-  for (const it of base) { const c = cats.get(it.category) || { ok: 0, n: 0 }; c.n++; if (it.is_correct) c.ok++; cats.set(it.category, c); }
-  const weak = [...cats.values()].filter((c) => pct(c.ok, c.n) < DEFAULT_THRESHOLD).length;
+  const tot = {};
+  for (const it of base) { const c = cats.get(it.category) || { ok: 0, n: 0 }; c.n++; if (it.is_correct) c.ok++; addBin(c, it.difficulty, it.is_correct ? 1 : 0, 1); addBin(tot, it.difficulty, it.is_correct ? 1 : 0, 1); cats.set(it.category, c); }
+  const weak = [...cats.values()].filter((c) => wAcc(c.b) < DEFAULT_THRESHOLD).length;
   $('hm-rec-sub').innerHTML = !items.length ? '아직 푼 문제지가 없어요'
-    : `전체 정답률 ${em(pct(base.filter((i) => i.is_correct).length, base.length) + '%')}${weak ? ` · 더 공부할 유형 ${weak}개` : ''}`;
+    : `전체 정답률 ${em(wAcc(tot.b) + '%')}${weak ? ` · 더 공부할 유형 ${weak}개` : ''}`;
   // 유형별 연습: 연습 문제가 있을 때만
   const pr = lastPrac || [];
   $('hm-prac').classList.toggle('hidden', !pr.length);
@@ -1626,25 +1627,27 @@ function renderRecord() {
   const cats = new Map();
   for (const it of items) {
     const c = cats.get(it.category) || { name: it.category, ok: 0, n: 0, wrong: [] };
-    if (!isHard(it)) { c.n++; if (it.is_correct) c.ok++; }
+    if (!isHard(it)) { c.n++; if (it.is_correct) c.ok++; addBin(c, it.difficulty, it.is_correct ? 1 : 0, 1); }
     if (!it.is_correct) c.wrong.push(it);
     cats.set(it.category, c);
   }
-  const allCats = [...cats.values()].map((c) => ({ ...c, acc: pct(c.ok, c.n) }))
+  const allCats = [...cats.values()].map((c) => ({ ...c, acc: c.b ? wAcc(c.b) : 0 }))
     .sort((a, b) => a.acc - b.acc || a.name.localeCompare(b.name, 'ko'));
   const list = allCats.filter((c) => c.n > 0);
-  const ok = base.filter((i) => i.is_correct).length;
+  const ok = base.filter((i) => i.is_correct).length, tot = {};
+  for (const i of base) addBin(tot, i.difficulty, i.is_correct ? 1 : 0, 1);
   const weak = list.filter((c) => c.acc < th);
   const hardOk = hard.filter((i) => i.is_correct).length;
 
   // 한 줄에 3칸 (교사 대시보드 요약과 같은 모양)
   $('rec-summary').innerHTML = `
     <div class="kpi-strip rec-kpis">
-      <div><span>전체 정답률</span><b>${base.length ? pct(ok, base.length) + '%' : '–'}</b><small>${ok} / ${base.length} 문항</small></div>
+      <div><span>전체 정답률</span><b>${base.length ? wAcc(tot.b) + '%' : '–'}</b><small>${ok} / ${base.length} 문항</small></div>
       <div><span>푼 문제지</span><b>${new Set(items.map((i) => i.set_title)).size}개</b><small>응시 ${rec.attempts.length}회</small></div>
       <div><span>더 공부할 유형</span><b class="${weak.length ? 'bad' : ''}">${weak.length}개</b><small>정답률 ${th}% 미만</small></div>
     </div>
     ${items.some((i) => i.stage > 1) ? '<p class="muted small rec-chal-note">심화(두 걸음 · 세 걸음)는 처음 낸 답만 정답률에 들어가요.</p>' : ''}
+    <p class="muted small rec-chal-note">정답률은 별 비율로 계산해요: ★1 · ★2~3 · ★4~5 정답률을 3 : 5 : 2로 합침</p>
     ${hard.length ? `<p class="rec-hard"><span class="diff-pill pill">★${hardFrom}${hardFrom < 5 ? '~5' : ''}</span> 고난도 <b>${hardOk} / ${hard.length}</b> 맞음 <span class="muted">(정답률에서 제외)</span></p>` : ''}`;
 }
 // ---------------- 오답노트 (028, 사용자와 의논) ----------------
@@ -2129,14 +2132,14 @@ function typeData() {
   const accMap = new Map();
   for (const it of items) {
     if ((it.difficulty || 2) >= hardFrom || (from && it.created_at < from)) continue;
-    const c = accMap.get(it.category) || { ok: 0, n: 0 }; c.n++; if (it.is_correct) c.ok++; accMap.set(it.category, c);
+    const c = accMap.get(it.category) || { ok: 0, n: 0 }; c.n++; if (it.is_correct) c.ok++; addBin(c, it.difficulty, it.is_correct ? 1 : 0, 1); accMap.set(it.category, c);
   }
   const m = rows?.length ? timeModel(rows, g, P) : null;
   const tMap = new Map((m?.types || []).map((t) => [t.c, t]));
   // 유형 목록: 정답률이 있는 유형 + 시간만 있는 유형(★ 고난도만 푼 경우 등)
   const names = [...new Set([...accMap.keys(), ...tMap.keys()])];
   const list = names.map((c) => {
-    const a = accMap.get(c), t = tMap.get(c), acc = a ? pct(a.ok, a.n) : null, idx = t?.idx ?? null;
+    const a = accMap.get(c), t = tMap.get(c), acc = a ? wAcc(a.b) : null, idx = t?.idx ?? null;
     const q = acc == null ? null : idx == null ? (acc < th ? '보충' : null) : acc >= th ? (isSlow(idx) ? '연습' : '완성') : (isSlow(idx) ? '개념' : '실수');
     return { c, a, acc, t, idx, q };
   }).sort((x, y) => ((x.q === '보충' ? 0.5 : x.q ? QUAD_ORDER.indexOf(x.q) : 9) - (y.q === '보충' ? 0.5 : y.q ? QUAD_ORDER.indexOf(y.q) : 9)) || (x.acc ?? 101) - (y.acc ?? 101) || x.c.localeCompare(y.c, 'ko'));

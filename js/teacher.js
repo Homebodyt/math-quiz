@@ -1,10 +1,10 @@
-import { api, isDemo, demoByUrl } from './api.js?v=49';
+import { api, isDemo, demoByUrl } from './api.js?v=50';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
 import { fracText } from './paper.js?v=9';
-import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars, DEFAULT_TARGET_GRADE, SUPABASE_URL, SUPABASE_ANON_KEY, classPoints } from './config.js?v=19';
+import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars, DEFAULT_TARGET_GRADE, SUPABASE_URL, SUPABASE_ANON_KEY, classPoints, addBin, wAcc, ACC_NOTE } from './config.js?v=20';
 
 const $ = (id) => document.getElementById(id);
 const state = { problems: [], sets: [], summary: [], tab: 'dash', last: null };
@@ -20,6 +20,8 @@ function toast(msg) {
 }
 function fail(e) { $('global-error').textContent = e?.message || String(e); console.error(e); }
 const pct = (ok, n) => (n ? Math.round((ok / n) * 100) : 0);
+// 묶음 정답률(유형 · 학생 · 차시): 별 비율 3:5:2 (config wAcc). 문항 하나는 그대로 pct
+const accOf = (x) => (x.b ? wAcc(x.b) : pct(x.ok, x.n));
 function fmtSec(sec) {
   if (sec == null || !Number.isFinite(sec)) return '';
   sec = Math.round(sec);
@@ -118,15 +120,15 @@ function analyze(src, setId = 'all', baseOnly = false) {
   for (const r of rows) {
     if (r.attempt_id) attempts.add(r.attempt_id);
     const c = cats.get(r.category) || { name: r.category, ok: 0, n: 0, sec: 0, secN: 0 };
-    c.n += r.n; c.ok += r.ok; c.sec += r.sec; c.secN += r.secN;
+    c.n += r.n; c.ok += r.ok; c.sec += r.sec; c.secN += r.secN; addBin(c, r.difficulty, r.ok, r.n);
     cats.set(r.category, c);
 
     let s = students.get(r.student_no);
     if (!s) { s = { no: r.student_no, name: r.student_name, at: r.created_at, ok: 0, n: 0, sec: 0, secN: 0, cats: new Map() }; students.set(r.student_no, s); }
     if (r.created_at >= s.at) { s.name = r.student_name; s.at = r.created_at; }
-    s.n += r.n; s.ok += r.ok; s.sec += r.sec; s.secN += r.secN;
+    s.n += r.n; s.ok += r.ok; s.sec += r.sec; s.secN += r.secN; addBin(s, r.difficulty, r.ok, r.n);
     const sc = s.cats.get(r.category) || { ok: 0, n: 0 };
-    sc.n += r.n; sc.ok += r.ok;
+    sc.n += r.n; sc.ok += r.ok; addBin(sc, r.difficulty, r.ok, r.n);
     s.cats.set(r.category, sc);
 
     if (!r.problem_id) continue;   // 문항별은 자세한 기록에만
@@ -137,7 +139,7 @@ function analyze(src, setId = 'all', baseOnly = false) {
     if (r.is_correct) it.ok++; else { it.wrong.set(r.given ?? '', (it.wrong.get(r.given ?? '') || 0) + 1); it.who.push({ no: r.student_no, name: r.student_name, given: r.given }); }
     items.set(r.problem_id, it);
   }
-  const catList = [...cats.values()].map((c) => ({ ...c, acc: pct(c.ok, c.n) })).sort((a, b) => a.acc - b.acc || a.name.localeCompare(b.name, 'ko'));
+  const catList = [...cats.values()].map((c) => ({ ...c, acc: accOf(c) })).sort((a, b) => a.acc - b.acc || a.name.localeCompare(b.name, 'ko'));
   const stuList = [...students.values()].sort((a, b) => a.no.localeCompare(b.no, 'ko', { numeric: true }));
   return { rows, catList, stuList, items, attempts: attempts.size };
 }
@@ -216,7 +218,7 @@ async function renderDash() {
     a = analyze(detail.get(key), picks.set);
   }
   state.last = all;
-  for (const x of [all, a]) for (const st of x.stuList) st.weak = [...st.cats.values()].filter((c) => pct(c.ok, c.n) < th).length;
+  for (const x of [all, a]) for (const st of x.stuList) st.weak = [...st.cats.values()].filter((c) => accOf(c) < th).length;
   const empty = state.summary.length === 0;
   $('dash-empty').classList.toggle('hidden', !empty);
   $('dash-body').classList.toggle('hidden', empty);
@@ -227,12 +229,14 @@ async function renderDash() {
     return;
   }
 
-  const total = a.rows.reduce((t, r) => t + r.n, 0), ok = a.rows.reduce((t, r) => t + r.ok, 0);
+  const total = a.rows.reduce((t, r) => t + r.n, 0), tot = {};
+  for (const r of a.rows) addBin(tot, r.difficulty, r.ok, r.n);
+  const accAll = total ? accOf(tot) : 0;
   $('kpis').innerHTML = `
     <div><b>${a.stuList.length}</b><span>응시 학생</span></div>
-    <div class="${total && pct(ok, total) < th ? 'k-bad' : ''}"><b>${total ? pct(ok, total) + '%' : '-'}</b><span>정답률</span></div>
+    <div class="${total && accAll < th ? 'k-bad' : ''}"><b>${total ? accAll + '%' : '-'}</b><span>정답률 <small>${ACC_NOTE}</small></span></div>
     <div class="${a.catList.some((c) => c.acc < th) ? 'k-bad' : ''}"><b>${a.catList.filter((c) => c.acc < th).length}</b><span>기준 미만 유형</span></div>
-    <div class="k-bad-if"><b>${a.stuList.filter((x) => pct(x.ok, x.n) < th).length}</b><span>미도달 학생${Number($('f-diff').value) ? ` <small>★${$('f-diff').value}까지</small>` : ''}</span></div>`;
+    <div class="k-bad-if"><b>${a.stuList.filter((x) => accOf(x) < th).length}</b><span>미도달 학생${Number($('f-diff').value) ? ` <small>★${$('f-diff').value}까지</small>` : ''}</span></div>`;
 
   const lastK = $('kpis').querySelector('.k-bad-if');
   lastK.classList.toggle('k-bad', lastK.querySelector('b').textContent !== '0');
@@ -300,12 +304,12 @@ function setSummaryHtml(all, th) {
   const per = new Map();
   for (const r of all.rows) {
     let m = per.get(r.set_id); if (!m) { m = { ok: 0, n: 0, sec: 0, secN: 0, stu: new Map() }; per.set(r.set_id, m); }
-    m.n += r.n; m.ok += r.ok; m.sec += r.sec; m.secN += r.secN;
-    const sc = m.stu.get(r.student_no) || { ok: 0, n: 0 }; sc.n += r.n; sc.ok += r.ok; m.stu.set(r.student_no, sc);
+    m.n += r.n; m.ok += r.ok; m.sec += r.sec; m.secN += r.secN; addBin(m, r.difficulty, r.ok, r.n);
+    const sc = m.stu.get(r.student_no) || { ok: 0, n: 0 }; sc.n += r.n; sc.ok += r.ok; addBin(sc, r.difficulty, r.ok, r.n); m.stu.set(r.student_no, sc);
   }
   const rows = state.sets.filter((x) => per.has(x.id)).map((x) => {
-    const m = per.get(x.id), acc = pct(m.ok, m.n);
-    const low = [...m.stu.values()].filter((sc) => pct(sc.ok, sc.n) < th).length;
+    const m = per.get(x.id), acc = accOf(m);
+    const low = [...m.stu.values()].filter((sc) => accOf(sc) < th).length;
     return `<button class="acc-row" data-pick-set="${esc(x.id)}">
       <div class="acc-1"><span class="acc-name">${esc(x.title)}</span>${timeTag(m)}<span class="acc-val${acc < th ? ' bad' : ''}">${acc}%</span></div>
       <div class="acc-2">${mbar(acc, th)}<span class="acc-meta">${low ? `<b class="bad">미도달 ${low}명</b>` : '<span class="good">모두 도달</span>'} / ${m.stu.size}명</span></div></button>`;
@@ -318,7 +322,7 @@ function setSummaryHtml(all, th) {
 function setDetailHtml(a, th) {
   const set = state.sets.find((x) => x.id === picks.set);
   if (!a.rows.length) return '<p class="muted view-hint">이 학습지는 아직 푼 학생이 없어요.</p>';
-  const stus = a.stuList.map((st) => ({ st, v: pct(st.ok, st.n), extra: `<span class="who-v">${st.ok}/${st.n}</span>` }));
+  const stus = a.stuList.map((st) => ({ st, v: accOf(st), extra: `<span class="who-v">${st.ok}/${st.n}</span>` }));
   const low = stus.filter((x) => x.v < th).sort((x, y) => x.v - y.v || byNo(x.st, y.st));
   const pass = stus.filter((x) => x.v >= th).sort((x, y) => byNo(x.st, y.st));
   const pmap = new Map(state.problems.map((p) => [p.id, p]));
@@ -425,7 +429,7 @@ function catHtml(a, th) {
   const one = picks.cat !== 'all';
   return `${one ? '' : '<p class="muted small view-hint">유형을 누르면 <strong>미도달 학생</strong>(그 유형 정답률이 기준 미만)이 보여요.</p>'}
   <div class="acc-list">${list.map((c) => {
-    const allS = a.stuList.map((st) => ({ st, sc: st.cats.get(c.name) })).filter((x) => x.sc).map((x) => ({ ...x, v: pct(x.sc.ok, x.sc.n) }));
+    const allS = a.stuList.map((st) => ({ st, sc: st.cats.get(c.name) })).filter((x) => x.sc).map((x) => ({ ...x, v: accOf(x.sc) }));
     const low = allS.filter((x) => x.v < th).sort((x, y) => x.v - y.v || byNo(x.st, y.st));
     const pass = allS.filter((x) => x.v >= th).sort((x, y) => byNo(x.st, y.st));
     return `
@@ -464,14 +468,14 @@ let stuSort = 'low', stuQuery = '';   // 기본: 정답률 낮은 학생부터 (
 function stuHtml(a, th) {
   const one = picks.stu !== 'all';
   let list = one ? a.stuList.filter((st) => st.no === picks.stu) : a.stuList;
-  if (stuSort === 'low') list = [...list].sort((x, y) => pct(x.ok, x.n) - pct(y.ok, y.n));
-  if (stuSort === 'weak') list = [...list].sort((x, y) => y.weak - x.weak || pct(x.ok, x.n) - pct(y.ok, y.n));
+  if (stuSort === 'low') list = [...list].sort((x, y) => accOf(x) - accOf(y));
+  if (stuSort === 'weak') list = [...list].sort((x, y) => y.weak - x.weak || accOf(x) - accOf(y));
   const order = new Map(a.catList.map((c, i) => [c.name, i]));
   return `${one ? '' : speedBoardHtml()}${one ? '' : `<div class="view-hint stu-head"><input id="stu-q" type="search" class="stu-q" placeholder="이름 · 학번 찾기" value="${esc(stuQuery)}" autocomplete="off">
       <select id="stu-sort" class="mini-select"><option value="no"${stuSort === 'no' ? ' selected' : ''}>학번순</option><option value="low"${stuSort === 'low' ? ' selected' : ''}>정답률 낮은순</option><option value="weak"${stuSort === 'weak' ? ' selected' : ''}>미도달 많은순</option></select></div>`}
   <div class="acc-list">${list.map((st) => {
-    const v = pct(st.ok, st.n);
-    const cats = [...st.cats].map(([name, c]) => ({ name, ...c, v: pct(c.ok, c.n) })).sort((x, y) => x.v - y.v || order.get(x.name) - order.get(y.name));
+    const v = accOf(st);
+    const cats = [...st.cats].map(([name, c]) => ({ name, ...c, v: accOf(c) })).sort((x, y) => x.v - y.v || order.get(x.name) - order.get(y.name));
     return `
     <details class="acc" data-stu="${esc(st.no)}" data-q="${esc(st.no + ' ' + st.name)}"${one ? ' open' : ''}${!one && !stuMatch(st.no + ' ' + st.name) ? ' hidden' : ''}>
       <summary>
@@ -504,7 +508,7 @@ const stuMatch = (t) => !stuQuery || t.replace(/\s/g, '').includes(stuQuery.repl
 // 학생 펼치면: 정답률은 기준 이상인데 목표 등급보다 느린 유형 = 연습 필요
 function practiceHtml(st, th) {
   if (!state.tix || !st.tix?.size) return '';
-  const list = [...st.tix].map(([name, t]) => ({ name, t, sc: st.cats.get(name) })).filter((x) => x.sc && pct(x.sc.ok, x.sc.n) >= th && isSlow(x.t.v)).sort((x, y) => y.t.v - x.t.v);
+  const list = [...st.tix].map(([name, t]) => ({ name, t, sc: st.cats.get(name) })).filter((x) => x.sc && accOf(x.sc) >= th && isSlow(x.t.v)).sort((x, y) => y.t.v - x.t.v);
   return `<p class="small tix-line">연습 필요 <span class="muted">(맞히지만 ${tixGrade}등급보다 느림)</span>: ${list.length ? list.map((x) => `${esc(x.name)} <b class="slow">${fmtX(x.t.v)}</b>`).join(' · ') : '<span class="muted">없음</span>'}</p>`;
 }
 $('f-diff').addEventListener('change', renderDash);
@@ -598,11 +602,11 @@ async function openStudent(no) {
       <div class="wr-body"><p class="item-body">${fracText(p.body)}</p></div></details>`; };
   const attList = [...atts.values()].sort((x, y) => y.at.localeCompare(x.at));
   const attLine = (t) => `<li><span class="grow">${esc(t.set)}</span><span class="muted small">${fmtDate(t.at)}</span><strong>${t.ok}/${t.n}</strong></li>`;
-  const cats = [...s.cats].map(([name, c]) => ({ name, acc: pct(c.ok, c.n), ...c })).sort((x, y) => x.acc - y.acc);
+  const cats = [...s.cats].map(([name, c]) => ({ name, ...c, acc: accOf(c) })).sort((x, y) => x.acc - y.acc);
   $('student-detail').innerHTML = `
     <h2>${esc(s.name)} <span class="muted small">${esc(s.no)}</span></h2>
     <div class="card-head" style="margin:0 0 8px">
-      <p style="margin:0">전체 정답률 <strong>${pct(s.ok, s.n)}%</strong> (${s.ok} / ${s.n})</p>
+      <p style="margin:0">전체 정답률 <strong>${accOf(s)}%</strong> <span class="muted small">(${s.ok} / ${s.n} · ${ACC_NOTE})</span></p>
       <button class="auto" data-reset-pin="${esc(s.no)}" data-name="${esc(s.name)}">비밀번호 초기화</button>
     </div>
     <h3>유형별</h3>

@@ -1,10 +1,11 @@
-import { api, isDemo, demoByUrl } from './api.js?v=53';
+import { api, isDemo, demoByUrl } from './api.js?v=54';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
 import { fracText } from './paper.js?v=9';
-import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars, DEFAULT_TARGET_GRADE, SUPABASE_URL, SUPABASE_ANON_KEY, classPoints, addBin, accBin, wAcc, ACC_NOTE, setSort } from './config.js?v=22';
+import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars, DEFAULT_TARGET_GRADE, SUPABASE_URL, SUPABASE_ANON_KEY, classPoints, addBin, accBin, wAcc, ACC_NOTE, setSort, practiceStep } from './config.js?v=23';
+const STEP_NAMES = ['', '한 걸음', '두 걸음', '세 걸음'];
 
 const $ = (id) => document.getElementById(id);
 const state = { problems: [], sets: [], summary: [], tab: 'dash', last: null };
@@ -592,7 +593,7 @@ function pracLine(prac) {
   const cats = new Map();
   for (const t of prac) { const c = state.problems.find((p) => p.id === t.problem_id)?.category; if (c) cats.set(c, (cats.get(c) || 0) + 1); }
   const top = [...cats].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c, n]) => `${esc(c)} ${n}`).join(' · ');
-  return `<p class="small prac-sum">유형별 연습 <b>${prac.length}번</b> (${pids.size}문제) · 맞힘 ${pct(ok, prac.length)}%${wk ? ` · 최근 7일 ${wk}번` : ''} <span class="muted">(정답률엔 안 들어감${top ? ` · ${top}` : ''})</span></p>`;
+  return `<p class="small prac-sum">유형별 연습 <b>${prac.length}번</b> (${pids.size}문제) · 맞힘 ${pct(ok, prac.length)}%${wk ? ` · 최근 7일 ${wk}번` : ''} <span class="muted">(처음 답은 성취도에 들어감${top ? ` · ${top}` : ''})</span></p>`;
 }
 async function openStudent(no) {
   const th = threshold();
@@ -815,7 +816,7 @@ function renderBank() {
   const shown = list.slice(0, bankShown);
   $('bank-list').innerHTML = shown.map((p) => `
     <li class="problem-li"><div class="grow">
-      <div class="meta"><span class="pill blue">${esc(p.category)}</span><span class="pill">${p.kind === 'choice' ? '객관식' : '단답형'}</span>${p.label ? `<span class="pill">학습지 ${esc(p.label)}번</span>` : ''}<span class="pill diff-pill" title="난이도">${stars(p.difficulty)}</span>${p.practice ? `<span class="pill prac-pill" title="학생 유형별 연습에 보임">연습 · ${esc(p.subject || '확률과 통계')}</span>` : ''}</div>
+      <div class="meta"><span class="pill blue">${esc(p.category)}</span><span class="pill">${p.kind === 'choice' ? '객관식' : '단답형'}</span>${p.label ? `<span class="pill">학습지 ${esc(p.label)}번</span>` : ''}<span class="pill diff-pill" title="난이도">${stars(p.difficulty)}</span>${p.practice ? `<span class="pill prac-pill" title="학생 유형별 연습에 보임">연습 · ${esc(p.subject || '확률과 통계')} · ${STEP_NAMES[practiceStep(p.difficulty, p.step)]}</span>` : ''}</div>
       <div class="body">${fracText(p.body)}</div>
       ${p.image_url ? imgHtml(p.image_url, 'thumb') : bankImgs.has(p.id) ? imgHtml(bankImgs.get(p.id), 'thumb') : p.has_img ? `<div class="thumb-wait muted small" data-img-for="${esc(p.id)}">그림 불러오는 중…</div>` : ''}
       ${p.kind === 'choice' ? `<div class="small muted">${(p.choices || []).map((c, i) => `${CHOICE_MARKS[i]} ${fracText(c)}`).join('&nbsp;&nbsp; ')}</div>` : ''}
@@ -889,6 +890,7 @@ async function openProblemDialog(p, orig = null) {
   $('p-prac').checked = !orig && !!p?.practice;
   $('p-subj').value = p?.subject || localStorage.getItem('math-quiz-teacher-prac-subj') || '확률과 통계';
   $('p-subj-wrap').classList.toggle('hidden', !$('p-prac').checked);
+  $('p-step').value = p?.step ? String(p.step) : ''; $('p-step-wrap').classList.toggle('hidden', !$('p-prac').checked);
   if (orig) $('p-twin-note').innerHTML = `오답노트용 비슷한 문제예요. 원래 문제: <b>${esc(short(orig.body, 60))}</b><br>문제지에는 들어가지 않고, 이 문제를 틀린 학생이 해설을 본 뒤 1번 풀어요.`;
   $('p-body').value = p?.body || '';
   document.querySelectorAll('#p-choices input').forEach((inp, i) => { inp.value = p?.choices?.[i] ?? ''; });
@@ -904,7 +906,7 @@ async function openProblemDialog(p, orig = null) {
   $('dlg-problem').showModal();
 }
 $('btn-new-problem').addEventListener('click', () => openProblemDialog(null));
-$('p-prac').addEventListener('change', () => $('p-subj-wrap').classList.toggle('hidden', !$('p-prac').checked));
+$('p-prac').addEventListener('change', () => { $('p-subj-wrap').classList.toggle('hidden', !$('p-prac').checked); $('p-step-wrap').classList.toggle('hidden', !$('p-prac').checked); });
 $('form-problem').addEventListener('submit', async (e) => {
   e.preventDefault();
   const kind = $('p-kind').value;
@@ -917,7 +919,7 @@ $('form-problem').addEventListener('submit', async (e) => {
     hints: [$('p-hint1').value.trim(), $('p-hint2').value.trim()].filter(Boolean),
     label: $('p-label').value.trim() || null,
     difficulty: Number($('p-diff').value) || 2,
-    practice: !twinOrig && $('p-prac').checked, subject: $('p-subj').value,
+    practice: !twinOrig && $('p-prac').checked, subject: $('p-subj').value, step: Number($('p-step').value) || null,
   };
   if (p.practice) localStorage.setItem('math-quiz-teacher-prac-subj', p.subject);
   if (twinOrig) { p.twin_of = twinOrig.id; p.category = twinOrig.category; } else localStorage.setItem('math-quiz-teacher-diff', String(p.difficulty));

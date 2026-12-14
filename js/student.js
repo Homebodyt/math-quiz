@@ -1,10 +1,10 @@
-import { api, isDemo, demoByUrl } from './api.js?v=53';
+import { api, isDemo, demoByUrl } from './api.js?v=54';
 import { problemHtml, bodyHtml, mathText, fracText } from './paper.js?v=9';
 import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
 import { resizeImage } from './image.js?v=2';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
-import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay, GRADE_CUTS, DEFAULT_TARGET_GRADE, TIME_MIN_TAKERS, timeRatio, classPoints, CONSENT_VER, addBin, wAcc, wAccParts, ACC_NAMES, setSort } from './config.js?v=22';
+import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay, GRADE_CUTS, DEFAULT_TARGET_GRADE, TIME_MIN_TAKERS, timeRatio, classPoints, CONSENT_VER, addBin, wAcc, wAccParts, ACC_NAMES, setSort, timeEst, STEP_MIN_N, STEP_ACC } from './config.js?v=23';
 
 const $ = (id) => document.getElementById(id);
 // 데모(?demo)는 다른 이름으로 저장 → 실제 로그인 정보와 섞이지 않음
@@ -1651,10 +1651,10 @@ function renderRecord() {
   $('rec-summary').innerHTML = `
     <div class="kpi-strip rec-kpis">
       <div><span>성취도</span><b>${tot.b ? wAcc(tot.b) + '%' : '–'}</b><small>${ok} / ${base.length + unt.length} 문항</small></div>
-      <div><span>푼 문제지</span><b>${new Set(items.map((i) => i.set_title)).size}개</b><small>응시 ${rec.attempts.length}회</small></div>
+      <div><span>푼 문제지</span><b>${new Set(items.filter((i) => i.stage !== 4).map((i) => i.set_title)).size}개</b><small>응시 ${rec.attempts.length}회</small></div>
       <div><span>더 공부할 유형</span><b class="${weak.length ? 'bad' : ''}">${weak.length}개</b><small>성취도 ${th}% 미만</small></div>
     </div>
-    ${items.some((i) => i.stage > 1) ? '<p class="muted small rec-chal-note">심화(두 걸음 · 세 걸음)는 처음 낸 답만 성취도에 들어가요.</p>' : ''}
+    ${items.some((i) => i.stage > 1) ? '<p class="muted small rec-chal-note">심화 · 유형별 연습은 처음 낸 답만 성취도에 들어가요.</p>' : ''}
     ${tot.b ? accHowHtml(tot.b, hard.length && hardFrom <= 5 ? hardFrom : 0) : ''}
     ${hard.length ? `<p class="rec-hard"><span class="diff-pill pill">★${hardFrom}${hardFrom < 5 ? '~5' : ''}</span> 고난도 <b>${hardOk} / ${hard.length}</b> 맞음 <span class="muted">(성취도에서 제외)</span></p>` : ''}`;
 }
@@ -1871,15 +1871,35 @@ $('nt-main').addEventListener('touchend', (e) => {
 // 문제 은행의 '연습 문제'를 유형을 골라 한 문제씩. 횟수 제한 · 3일 기다림 없음, 낼 때마다 정답 · 해설.
 // 안 푼 것(쉬운 것부터) → 마지막에 틀린 것 → 오래전에 푼 것 순. 걸음 · 속도 등급에는 들어가고 정답률 · 교사 문제지 계산에는 안 들어감.
 let lastPrac = null, ps = null;
-const PR = { id: 0, subj: 1, cat: 2, diff: 3, n: 4, lastOk: 5, everOk: 6, at: 7 };
+const PR = { id: 0, subj: 1, cat: 2, diff: 3, n: 4, lastOk: 5, everOk: 6, at: 7, step: 8, fOk: 9, fSec: 10, tf: 11 };
+// ---- 유형별 문제 3단계 (056, 사용자 계획 1): 한 걸음(★1~2) · 두 걸음(★3) · 세 걸음(★4~5), 문제마다 바꿀 수 있음(problems.step)
+// 잠그지 않고 권고: 그 걸음을 5문제 이상(적으면 전부) 풀고 · 처음 답 70% 이상 · 맞힌 문제 시간이 목표 등급 안이면 '통과' → 다음 걸음 추천
+// 처음 낸 답만 셈(다시 풀어 맞힌 건 연습). 그 걸음 문제를 다 풀었는데 통과 못 하면 '다 풀어 봄' → 다음 걸음으로 (문제가 더 들어오면 다시 추천)
+function stepStat(cat, k) {
+  const xs = (lastPrac || []).filter((x) => x[PR.cat] === cat && (x[PR.step] || 1) === k);
+  const n = xs.length, tried = xs.filter((x) => x[PR.fOk] != null), ok = tried.filter((x) => x[PR.fOk]).length;
+  const need = Math.min(STEP_MIN_N, n), acc = tried.length ? Math.round((100 * ok) / tried.length) : null;
+  const rs = tried.filter((x) => x[PR.fOk] && x[PR.fSec] > 5).map((x) => timeRatio(x[PR.fSec], timeEst(x[PR.diff], x[PR.tf])[targetGrade - 1]));
+  const idx = rs.length >= 2 ? rs.reduce((a, b) => a + b, 0) / rs.length : null;
+  const cnt = tried.length >= need, accOk = acc != null && acc >= STEP_ACC, spOk = idx == null || idx < 1.05;
+  const diffs = xs.map((x) => x[PR.diff]);
+  return { k, xs, n, tried: tried.length, ok, need, acc, idx, cnt, accOk, spOk, pass: n > 0 && cnt && accOk && spOk,
+    done: n > 0 && tried.length >= n, lo: Math.min(...diffs), hi: Math.max(...diffs), wrong: xs.filter((x) => x[PR.lastOk] === false).length };
+}
+const stepStats = (cat) => [1, 2, 3].map((k) => stepStat(cat, k));
+// 추천 걸음: 통과 못 했고 아직 안 푼 문제가 있는 가장 앞 걸음 (모두 통과/다 풀어 봄이면 문제가 있는 마지막 걸음)
+function stepRec(st) {
+  const has = st.filter((x) => x.n);
+  return (has.find((x) => !x.pass && !x.done) || has[has.length - 1] || st[0]).k;
+}
 const pracHas = (c) => (lastPrac || []).some((x) => x[PR.cat] === c);
 const stars = (n) => '★'.repeat(n);
 async function showPractice(cat = null) {
   $('global-error').textContent = '';
-  ps = null; cs = null;
+  ps = null; cs = null; ptCat = null;
   show('view-practice');
   $('pr-title').textContent = '유형별 연습';
-  $('pr-sub').textContent = '유형을 고르면 한 문제씩 나와요 · 횟수 제한 없음 · 정답률엔 안 들어가요';
+  $('pr-sub').textContent = '유형마다 한 걸음 → 두 걸음 → 세 걸음 · 처음 낸 답이 성취도에 들어가요';
   if (lastPrac) renderPracList(cat); else $('pr-main').innerHTML = '<div class="card"><p class="muted">불러오는 중…</p></div>';
   try { lastPrac = await api.getPracticeList(student.no, student.name, student.pin); renderPracList(cat); }
   catch (e) { if (isAuthError(e.message)) { authFailed(e.message); return; } $('pr-main').innerHTML = `<div class="card"><p class="error">${esc(e.message)}</p></div>`; }
@@ -1907,24 +1927,55 @@ function renderPracList(focus = null) {
         <span class="pr-name"><b>${esc(c.c)}</b>${weak.has(c.c) ? '<span class="pr-tag">추천</span>' : ''}<span class="muted small">${stars(c.lo)}${c.hi > c.lo ? ` ~ ${stars(c.hi)}` : ''} · ${c.n}문제</span></span>
         <span class="pr-bar"><i style="width:${Math.round(100 * c.tried / c.n)}%"></i></span>
         <span class="pr-stat small">${c.tried < c.n ? `푼 문제 <b>${c.tried}</b> / ${c.n}` : '<span class="good">다 풀어 봤어요 ✓</span>'}${c.wrong ? ` · <span class="pr-wrong">다시 풀 것 ${c.wrong}</span>` : ''}</span>
-        <span class="pr-go">${c.tried < c.n || c.wrong ? '풀기' : '또 풀기'} ›</span>
+        <span class="pr-steps">${stepStats(c.c).map((x) => `<i class="${!x.n ? 'none' : x.pass ? 'pass' : x.k === stepRec(stepStats(c.c)) ? 'cur' : x.done ? 'done' : ''}" title="${STEP_NAMES[x.k]}"></i>`).join('')}<small>${STEP_NAMES[stepRec(stepStats(c.c))]}</small></span>
+        <span class="pr-go">풀기 ›</span>
       </button>`).join('')}</div>`;
   if (focus) $('pr-main').querySelector('.pr-row.flash')?.scrollIntoView({ block: 'center' });
 }
 // 다음 문제: 안 푼 것(쉬운 것부터) → 마지막에 틀린 것(오래된 것부터) → 맞힌 것 중 가장 오래전에 푼 것
-function pracNext(cat, skip = null) {
-  const xs = (lastPrac || []).filter((x) => x[PR.cat] === cat && x[PR.id] !== skip);
+function pracNext(cat, skip = null, step = null) {
+  const xs = (lastPrac || []).filter((x) => x[PR.cat] === cat && x[PR.id] !== skip && (!step || (x[PR.step] || 1) === step));
   const rank = (x) => (!x[PR.n] ? 0 : x[PR.lastOk] === false ? 1 : 2);
   xs.sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? a[PR.diff] - b[PR.diff] : String(a[PR.at]).localeCompare(String(b[PR.at]))));
   return xs[0] || (lastPrac || []).find((x) => x[PR.id] === skip) || null;
 }
-function startPractice(cat) {
+// 유형 화면: 걸음 카드 3개 (통과 기준 · 추천)
+let ptCat = null;
+function showType(cat) {
   if (!pracHas(cat)) { showPractice(); return; }
-  ps = { cat, done: 0, ok: 0, last: null }; cs = null;
+  ps = null; cs = null; ptCat = cat;
   show('view-practice');
   $('pr-title').textContent = cat;
+  const st = stepStats(cat), rec = stepRec(st);
+  $('pr-sub').innerHTML = `${stairsHtml(rec, 3)} 한 걸음 → 두 걸음 → 세 걸음 · 통과하면 다음 걸음을 추천해요`;
+  const chk = (okv, txt) => `<li class="${okv ? 'ok' : 'no'}"><span class="ps-ic">${okv ? '✓' : '·'}</span>${txt}</li>`;
+  $('pr-main').innerHTML = `<div class="ps-list">${st.map((x) => {
+    const chip = !x.n ? '<span class="ps-chip none">준비 중</span>' : x.pass ? '<span class="ps-chip pass">통과 ✓</span>' : x.k === rec ? '<span class="ps-chip rec">추천</span>' : x.done ? '<span class="ps-chip done">다 풀어 봄</span>' : '';
+    return `<div class="card ps-card${x.k === rec && x.n ? ' rec' : ''}${!x.n ? ' empty' : ''}">
+      <div class="ps-head"><b>${STEP_NAMES[x.k]}</b><span class="muted small">${x.n ? `${stars(x.lo)}${x.hi > x.lo ? ` ~ ${stars(x.hi)}` : ''} · ${x.n}문제` : '문제가 아직 없어요'}</span>${chip}</div>
+      ${x.n ? `<ul class="ps-checks">
+        ${chk(x.cnt, `${x.need}문제 이상 풀기 <b>${Math.min(x.tried, x.need)} / ${x.need}</b>`)}
+        ${chk(x.accOk, `처음 답 ${STEP_ACC}% 이상 <b>${x.acc == null ? '–' : x.acc + '%'}</b>`)}
+        ${chk(x.spOk && x.idx != null, `${targetGrade}등급 시간 안 <b>${x.idx == null ? '–' : fmtX(x.idx)}</b>`)}
+      </ul>
+      ${x.k > rec && !st[x.k - 2].pass && st[x.k - 2].n ? `<p class="muted small ps-note">${STEP_NAMES[x.k - 1]}을 먼저 통과하면 좋아요. 그래도 풀어 볼 수 있어요.</p>` : ''}
+      <div class="ps-act"><span class="muted small">푼 문제 ${x.tried} / ${x.n}${x.wrong ? ` · 다시 풀 것 ${x.wrong}` : ''}</span><button type="button" class="${x.k === rec ? 'primary' : 'soft'}" data-pr-step="${x.k}">${x.done && !x.wrong ? '또 풀기' : '풀기'} ›</button></div>` : ''}
+    </div>`;
+  }).join('')}</div>
+  <p class="muted small ps-foot">처음 낸 답이 성취도에 들어가요. 다시 풀어 맞힌 건 연습으로만 남아요. 시간 목표는 내 기록의 '목표 등급'을 따라요.</p>`;
+  window.scrollTo(0, 0);
+}
+function startPractice(cat, step = null) {
+  if (!pracHas(cat)) { showPractice(); return; }
+  const st = stepStats(cat);
+  step ||= stepRec(st);
+  ps = { cat, step, done: 0, ok: 0, last: null, wasPass: st[step - 1].pass }; cs = null; ptCat = cat;
+  show('view-practice');
+  $('pr-title').textContent = `${cat} · ${STEP_NAMES[step]}`;
   prShow();
 }
+const prSubHtml = () => { const x = stepStat(ps.cat, ps.step);
+  return `${STEP_NAMES[ps.step]} · 푼 문제 <b>${x.tried}</b> / ${x.n}${x.acc != null ? ` · 처음 답 ${x.acc}%` : ''}${ps.done ? ` · 이번에 ${ps.done}문제 중 <b>${ps.ok}개</b> 맞힘` : ''}`; };
 // 그 문제를 보고 있는 동안만 시간을 셈 (화면을 내리면 멈춤)
 const prTime = () => (ps?.t0 != null ? ps.acc + (Date.now() - ps.t0) : ps?.acc || 0);
 document.addEventListener('visibilitychange', () => {
@@ -1932,9 +1983,9 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { ps.acc = prTime(); ps.t0 = null; } else if (ps.t0 == null) ps.t0 = Date.now();
 });
 async function prShow() {
-  const x = pracNext(ps.cat, ps.last);
-  const xs = (lastPrac || []).filter((y) => y[PR.cat] === ps.cat), tried = xs.filter((y) => y[PR.n]).length;
-  $('pr-sub').innerHTML = `푼 문제 <b>${tried}</b> / ${xs.length}${ps.done ? ` · 이번에 ${ps.done}문제 중 <b>${ps.ok}개</b> 맞힘` : ''}`;
+  const x = pracNext(ps.cat, ps.last, ps.step);
+  if (!x) { showType(ps.cat); return; }
+  $('pr-sub').innerHTML = prSubHtml();
   $('pr-main').innerHTML = '<div class="card"><p class="muted">불러오는 중…</p></div>';
   window.scrollTo(0, 0);
   let q;
@@ -1944,7 +1995,7 @@ async function prShow() {
   $('pr-main').innerHTML = `<div class="card paper nt-paper">
     <div class="nt-tag"><span class="tw-chip ${!x[PR.n] ? 'new' : x[PR.lastOk] === false ? 'due' : 'ok'}">${!x[PR.n] ? '새 문제' : x[PR.lastOk] === false ? '다시 풀기' : `${x[PR.n] + 1}번째 풀기`}</span> <span class="muted small">${esc(ps.cat)} · ${stars(x[PR.diff])}</span></div>
     <div class="nt-q">${problemHtml(q, '', null)}</div>
-    <div class="nt-act"><button type="button" class="soft pr-list-btn">유형 목록</button><button type="button" class="primary pr-submit">답 내기</button></div></div>`;
+    <div class="nt-act"><button type="button" class="soft pr-list-btn">걸음 목록</button><button type="button" class="primary pr-submit">답 내기</button></div></div>`;
 }
 async function prSubmit(btn) {
   const q = ps.q, box = $('pr-main');
@@ -1957,24 +2008,32 @@ async function prSubmit(btn) {
   catch (e) { alert(e.message); btn.disabled = false; return; }
   ps.res = res; ps.t0 = null; ps.done++; if (res.is_correct) ps.ok++; ps.last = q.id;
   const x = ps.x; x[PR.n]++; x[PR.lastOk] = !!res.is_correct; if (res.is_correct) x[PR.everOk] = true; x[PR.at] = new Date().toISOString();
-  const xs = (lastPrac || []).filter((y) => y[PR.cat] === ps.cat);
-  $('pr-sub').innerHTML = `푼 문제 <b>${xs.filter((y) => y[PR.n]).length}</b> / ${xs.length} · 이번에 ${ps.done}문제 중 <b>${ps.ok}개</b> 맞힘`;
+  if (x[PR.fOk] == null) { x[PR.fOk] = !!res.is_correct; x[PR.fSec] = secs; }   // 처음 답 (성취도 · 걸음 통과)
+  $('pr-sub').innerHTML = prSubHtml();
+  // 걸음 안내: 방금 통과 → 다음 걸음 / 기준을 채울 만큼 풀었는데 미달 → 무엇이 모자란지
+  const sx = stepStat(ps.cat, ps.step), nx = ps.step < 3 ? stepStat(ps.cat, ps.step + 1) : null;
+  let stepMsg = '';
+  if (sx.pass && !ps.wasPass) { ps.wasPass = true; stepMsg = `<div class="ps-msg pass"><b>${STEP_NAMES[ps.step]} 통과!</b> ${nx?.n ? `이제 ${STEP_NAMES[ps.step + 1]}을 추천해요.` : '이 유형의 마지막 걸음이에요. 멋져요!'}</div>`; }
+  else if (!sx.pass && sx.cnt) stepMsg = `<div class="ps-msg">${!sx.accOk ? `처음 답이 ${sx.acc}%예요. ${STEP_ACC}%가 되도록` : `맞히는 건 충분해요. 시간이 목표(${targetGrade}등급)보다 ${fmtX(sx.idx)} 걸려서`} ${sx.done ? `<b>틀린 문제를 다시 풀어 보고</b> 다음 걸음으로 가도 좋아요.` : `<b>${STEP_NAMES[ps.step]}을 조금 더</b> 풀어 봐요.`}</div>`;
+  const goNext = (sx.pass || sx.done) && nx?.n;
   box.querySelectorAll('.nt-q button, .nt-q input').forEach((el) => { el.disabled = true; });
   box.querySelector('.nt-act').outerHTML = `<div class="tw-res ${res.is_correct ? 'ok' : 'no'}">${res.is_correct ? '맞혔어요!' : '아쉬워요. 해설을 읽고 다음에 다시 나오면 풀어 봐요.'}
       <div class="small">내 답 ${fmtAnswer(q, given)} / 정답 <b>${fmtAnswer(q, res.answer)}</b> · ${secs < 60 ? `${secs}초` : `${Math.floor(secs / 60)}분 ${secs % 60}초`}</div></div>
     ${res.explanation ? `<div class="exp"><div class="exp-h">해설</div><div class="paper-text exp-body">${expHtml(res.explanation)}</div></div>` : ''}
-    <div class="nt-act"><button type="button" class="soft pr-list-btn">유형 목록</button><button type="button" class="primary pr-next">다음 문제 ▶</button></div>`;
+    ${stepMsg}
+    <div class="nt-act"><button type="button" class="soft pr-list-btn">걸음 목록</button>${goNext ? `<button type="button" class="soft" data-pr-step="${ps.step + 1}">${STEP_NAMES[ps.step + 1]} ›</button>` : ''}<button type="button" class="primary pr-next">다음 문제 ▶</button></div>`;
 }
-$('pr-back').addEventListener('click', () => { if (cs) chalBack(); else if (ps) showPractice(ps.cat); else { showHome(); } });
+$('pr-back').addEventListener('click', () => { if (cs) chalBack(); else if (ps) showType(ps.cat); else if (ptCat) { const c = ptCat; ptCat = null; showPractice(c); } else { showHome(); } });
 $('pr-main').addEventListener('click', (ev) => {
   const t = ev.target;
   const ch = t.closest('.choice');
   if (ch && !ch.disabled) { ch.closest('.q-choices').querySelectorAll('.choice').forEach((y) => y.setAttribute('aria-pressed', String(y === ch))); return; }
   const sj = t.closest('[data-pr-subj]'); if (sj) { pracSubj = sj.dataset.prSubj; renderPracList(); return; }
-  const r = t.closest('[data-pr-cat]'); if (r) { startPractice(r.dataset.prCat); return; }
+  const r = t.closest('[data-pr-cat]'); if (r) { showType(r.dataset.prCat); return; }
+  const sp = t.closest('[data-pr-step]'); if (sp && ptCat) { startPractice(ptCat, Number(sp.dataset.prStep)); return; }
   if (t.closest('.pr-submit')) { prSubmit(t.closest('.pr-submit')); return; }
   if (t.closest('.pr-next')) { prShow(); return; }
-  if (t.closest('.pr-list-btn')) showPractice(ps?.cat);
+  if (t.closest('.pr-list-btn')) { if (ps) showType(ps.cat); else showPractice(); }
   if (t.closest('.ch-submit')) { chSubmit(t.closest('.ch-submit')); return; }
   if (t.closest('.ch-next')) { chShow(); return; }
   const sg = t.closest('[data-ch-stage]'); if (sg && cs) { chGoStage(Number(sg.dataset.chStage)); return; }
@@ -1992,7 +2051,7 @@ document.addEventListener('visibilitychange', () => {
 });
 async function startChallenge(setId, title, from = 'sets') {
   ps = null;
-  cs = { setId, title, from, list: [], done: 0, ok: 0, last: null, stage: 0 };
+  ptCat = null; cs = { setId, title, from, list: [], done: 0, ok: 0, last: null, stage: 0 };
   show('view-practice');
   $('pr-title').textContent = title;
   $('pr-sub').textContent = '';
@@ -2294,7 +2353,8 @@ setupBack(() => {
   if (cur === 'view-task') { $('tk-back').click(); return true; }
   if (cur === 'view-note') { showNotes(); return true; }
   if (cur === 'view-practice' && cs) { chalBack(); return true; }
-  if (cur === 'view-practice' && ps) { showPractice(ps.cat); return true; }
+  if (cur === 'view-practice' && ps) { showType(ps.cat); return true; }
+  if (cur === 'view-practice' && ptCat) { const c = ptCat; ptCat = null; showPractice(c); return true; }
   if (cur === 'view-result') { showSets(); return true; }
   showHome();
   return true;

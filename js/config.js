@@ -35,6 +35,10 @@ export function wAccParts(b) {
   [...out].sort((x, y) => (y.raw - y.w) - (x.raw - x.w)).forEach((x) => { if (left > 0) { x.w++; left--; } });
   return out;
 }
+// 유형별 문제 단계 (056): problems.step(1 · 2 · 3), 비우면 ★로 — ★1~2 한 걸음 · ★3 두 걸음 · ★4~5 세 걸음. SQL practice_step과 같게
+export const practiceStep = (d, s) => s || ((d || 2) <= 2 ? 1 : d === 3 ? 2 : 3);
+// 다음 단계 권고 기준 (사용자 계획 1, 추천값): 그 단계 5문제 이상(문제가 더 적으면 전부) · 처음 답 70% 이상 · 목표 등급 시간 안(맞힌 문제 평균 ×1.1 미만)
+export const STEP_MIN_N = 5, STEP_ACC = 70;
 export const KINDS = ['학습지', '실전 점검', '보충'];
 // 문제지 순서 (2026-12 사용자: 차시가 섞여 보임): 종류(KINDS 순서, 새 종류는 뒤) → 과목 → 제목(숫자는 크기대로: 2차시 → 10차시)
 export const setSort = (a, b) => {

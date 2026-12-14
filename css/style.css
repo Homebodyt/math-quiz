@@ -2006,3 +2006,32 @@ body.no-pen #view-focus .cl-problem { max-height: none; flex: 1; border-bottom: 
 /* 055 문제 은행 더 보기 · 그림 기다림 */
 .list > li.bank-more { justify-content: center; border-top: none; }
 .thumb-wait { padding: 6px 0; }
+/* 056 유형별 문제 3단계 */
+.pr-row { grid-template-areas: "name go" "bar go" "stat go" "steps go"; }
+.pr-steps { grid-area: steps; display: flex; align-items: center; gap: 4px; }
+.pr-steps i { width: 22px; height: 6px; border-radius: 3px; background: #e6dccb; }
+.pr-steps i.pass { background: #8fb59a; }
+.pr-steps i.cur { background: #8a5a2b; }
+.pr-steps i.done { background: #c9b79c; }
+.pr-steps i.none { background: none; border: 1px dashed #d8ccb8; height: 4px; }
+.pr-steps small { margin-left: 4px; color: #8a5a2b; font-size: .74rem; font-weight: 600; }
+.ps-list { display: flex; flex-direction: column; gap: 12px; }
+.ps-card.rec { box-shadow: inset 5px 0 0 #8a5a2b, var(--shadow); }
+.ps-card.empty { opacity: .6; }
+.ps-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ps-head b { font-size: 1.02rem; }
+.ps-chip { margin-left: auto; font-size: .74rem; padding: 2px 9px; border-radius: 999px; background: #f1e9dc; color: #6b5440; white-space: nowrap; }
+.ps-chip.pass { background: #e3efe6; color: #2f6b45; }
+.ps-chip.rec { background: #8a5a2b; color: #fff; }
+.ps-chip.done { background: #efe7da; color: #7a6a58; }
+.ps-checks { list-style: none; margin: 10px 0 6px; padding: 0; display: grid; gap: 4px; font-size: .86rem; }
+.ps-checks li { display: flex; align-items: center; gap: 6px; color: var(--text-2); }
+.ps-checks li b { margin-left: auto; color: var(--text); }
+.ps-checks li.ok .ps-ic { color: #2f6b45; font-weight: 700; }
+.ps-ic { width: 16px; text-align: center; color: #b3a48f; }
+.ps-note { margin: 4px 0; }
+.ps-act { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
+.ps-foot { margin: 12px 4px; }
+.ps-msg { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: #f6efe4; font-size: .9rem; line-height: 1.5; }
+.ps-msg.pass { background: #e3efe6; color: #234f33; }
+#pr-sub .stairs { vertical-align: middle; margin-right: 4px; }

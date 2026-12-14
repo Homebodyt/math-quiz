@@ -344,3 +344,5 @@ body.pv-rot .pv-bar button { padding: 6px 10px; }
 @media (max-width: 760px) { .pv-cd { font-size: 15px; gap: 6px; padding: 6px 8px 6px 14px; } .pv-cd b { font-size: 28px; } .pv-cd button { padding: 6px 10px; font-size: 14px; } }
 .pv-prog { width: 64px; }
 .pv-bar { overflow-x: auto; scrollbar-width: none; }
+/* 053 심화 단계 인원 */
+.pv-steps { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: rgba(185,137,90,.22); font-size: .9em; white-space: nowrap; }

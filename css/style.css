@@ -1965,3 +1965,25 @@ body.no-pen #view-focus .cl-problem { max-height: none; flex: 1; border-bottom: 
 .consent-text ul { margin: 0 0 6px; padding-left: 1.2em; }
 .consent-chk { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; margin: 6px 0 4px; cursor: pointer; word-break: keep-all; }
 .consent-chk input { width: 20px; height: 20px; flex: none; margin-top: 2px; }
+
+/* 053 심화 단계: 한 걸음 · 두 걸음 · 세 걸음 */
+.stairs { display: inline-flex; align-items: flex-end; gap: 2px; height: 18px; vertical-align: -3px; margin-right: 6px; }
+.stairs i { display: block; width: 7px; border-radius: 2px 2px 0 0; background: #e6dccb; }
+.stairs i:nth-child(1) { height: 6px; } .stairs i:nth-child(2) { height: 12px; } .stairs i:nth-child(3) { height: 18px; }
+.stairs i.done { background: #b9895a; } .stairs i.cur { background: #8a5a2b; } .stairs i.open { background: #d8c3a5; }
+.ch-steps { display: flex; align-items: center; gap: 8px; margin: 6px 0 4px; flex-wrap: wrap; }
+.ch-steps .stairs { height: 26px; } .ch-steps .stairs i { width: 9px; }
+.ch-steps .stairs i:nth-child(1) { height: 9px; } .ch-steps .stairs i:nth-child(2) { height: 17px; } .ch-steps .stairs i:nth-child(3) { height: 26px; }
+.ch-step { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 14px; border-radius: 14px; border: 1px solid #e6dccb;
+  background: #fff; color: var(--text); font: inherit; text-align: left; min-height: 0; }
+.ch-step b { font-size: 15px; } .ch-step small { font-size: 12px; color: var(--muted); font-weight: 400; }
+.ch-step.on { background: #3a2f25; border-color: #3a2f25; color: #fff; } .ch-step.on small { color: #e9dfd0; }
+.ch-step:disabled { opacity: .55; }
+.ch-done { margin-top: 8px; border-radius: 12px; padding: 10px 12px; background: #f6efe2; border: 1px solid #e6d3b3; }
+.ch-done b { color: #8a5a2b; } .ch-done .small { margin: 2px 0 8px; } .ch-done button { margin-top: 2px; }
+.rec-chal-note { margin: 6px 0 0; }
+.picker .pk-stage { flex: none; font-size: .78rem; padding: 4px 10px; border-radius: 999px; margin-top: 2px; min-height: 0; white-space: nowrap;
+  background: #fff; color: #8a5a2b; border: 1px dashed #b9895a; }
+.kpi-strip small, #kpis small { font-size: .72em; opacity: .8; }
+.sec-title .sec-sub { font-weight: 400; }
+.chal-row .acc-2 { flex-wrap: wrap; }

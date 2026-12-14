@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=48';
+import { api, isDemo, demoByUrl } from './api.js?v=49';
 import { problemHtml, bodyHtml, mathText, fracText } from './paper.js?v=9';
 import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
@@ -341,7 +341,7 @@ function renderSetList() {
       ? `<button class="primary" data-set="${esc(s.id)}" data-title="${esc(s.title)}">풀기</button>`
       : `<div class="set-btns">${left > 0
           && !wait ? `<button class="primary" data-set="${esc(s.id)}" data-title="${esc(s.title)}">풀기</button>` : ''}
-          <button class="soft" data-review="${esc(s.id)}" data-title="${esc(s.title)}">해설</button>${s.challenge_count ? `<button class="soft chal-btn" data-chal="${esc(s.id)}" data-title="${esc(s.title)}">심화 ${s.challenge_count}</button>` : ''}</div>`;
+          <button class="soft" data-review="${esc(s.id)}" data-title="${esc(s.title)}">해설</button>${s.challenge_count ? `<button class="soft chal-btn" data-chal="${esc(s.id)}" data-title="${esc(s.title)}" title="심화 ${s.challenge_count}문제">다음 걸음 ›</button>` : ''}</div>`;
     const scores = tries.map((a, k) => `<span class="try-n">${k + 1}회</span> ${a.score}/${a.total}`);
     return `
       <li class="set-row${tries.length ? ' set-done' : ' set-todo'}${stateOf(s) === 'perfect' ? ' set-perfect' : ''}"><strong class="set-title">${esc(s.title)}</strong>
@@ -678,7 +678,7 @@ function renderClassNav() {
   }).join('');
   const allAns = answeredCount() === current.problems.length && current.problems.length > 0;
   const cn = setCache.sets.find((x) => x.id === current.set.id)?.challenge_count || 0;
-  $('cl-count').textContent = `답 ${answeredCount()} / ${current.problems.length}${allAns && cn && !current.onlyWrong ? ' · 내면 심화 도전!' : ''}`;
+  $('cl-count').textContent = `답 ${answeredCount()} / ${current.problems.length}${allAns && cn && !current.onlyWrong ? ' · 내면 두 걸음 도전!' : ''}`;
 }
 function idleCheck() {
   if (current.mode !== 'class') return;
@@ -1197,8 +1197,11 @@ function renderResult(res, review = false) {
   // 심화 문제 (046): 이 문제지에 있으면 결과 위에 도전 카드
   const cn = setCache.sets.find((x) => x.id === current.set.id)?.challenge_count || 0;
   $('result-chal').classList.toggle('hidden', !cn);
-  if (cn) $('result-chal').innerHTML = `<div class="chal-in"><div><b>심화 문제 ${cn}개</b><div class="muted small">${review ? '언제든 풀 수 있어요' : '다 풀었어요! 더 어려운 문제에 도전해 볼까요?'} · 점수엔 안 들어가요</div></div>
-    <button type="button" class="primary" data-chal-go="${esc(current.set.id)}">심화 도전 ›</button></div>`;
+  // 053: 한 걸음(학습지) → 두 걸음 → 세 걸음. 절반도 못 맞혔으면 해설부터 권함(막지는 않음)
+  const low = !review && res.total && res.score * 2 < res.total;
+  if (cn) $('result-chal').innerHTML = `<div class="chal-in"><div><b>${stairsHtml(1)} 한 걸음 끝!</b><div class="muted small">${review ? '두 걸음 · 세 걸음(심화 ' + cn + '문제)은 언제든 풀 수 있어요'
+      : low ? '먼저 아래에서 틀린 문제 해설을 읽고 두 걸음으로 가요' : '다 풀었어요! 두 걸음 · 세 걸음(심화 ' + cn + '문제)에 도전해 볼까요?'}</div></div>
+    <button type="button" class="${low ? 'soft' : 'primary'}" data-chal-go="${esc(current.set.id)}">두 걸음 ›</button></div>`;
   const cats = new Map();
   for (const r of res.results) {
     const c = cats.get(r.category) || { ok: 0, n: 0 };
@@ -1599,10 +1602,10 @@ async function showRecord() {
   renderClassRec();
   api.getMyClassLog(student.no, student.name, student.pin).then((r) => { lastClass = r; renderClassRec(); }).catch(() => {});
 }
-// 정답률 기준: '★4개까지'(기본, ★5 고난도는 따로) 또는 '★3개까지'(★4·★5를 따로). 기기에 기억
+// 정답률 기준: '★3개까지'(기본, 053 사용자: ★4 · ★5 고난도는 따로) 또는 '★4개까지'(★5만 따로). 기기에 기억
 const REC_LEVEL_KEY = 'math-quiz-rec-level';
 let lastRec = null, lastTime = null;
-$('f-rec-level').value = localStorage.getItem(REC_LEVEL_KEY) === '3' ? '3' : '4';
+$('f-rec-level').value = localStorage.getItem(REC_LEVEL_KEY) === '4' ? '4' : '3';
 $('f-rec-level').addEventListener('change', (ev) => {
   localStorage.setItem(REC_LEVEL_KEY, ev.target.value);
   if (lastRec) renderRecord();
@@ -1641,6 +1644,7 @@ function renderRecord() {
       <div><span>푼 문제지</span><b>${new Set(items.map((i) => i.set_title)).size}개</b><small>응시 ${rec.attempts.length}회</small></div>
       <div><span>더 공부할 유형</span><b class="${weak.length ? 'bad' : ''}">${weak.length}개</b><small>정답률 ${th}% 미만</small></div>
     </div>
+    ${items.some((i) => i.stage > 1) ? '<p class="muted small rec-chal-note">심화(두 걸음 · 세 걸음)는 처음 낸 답만 정답률에 들어가요.</p>' : ''}
     ${hard.length ? `<p class="rec-hard"><span class="diff-pill pill">★${hardFrom}${hardFrom < 5 ? '~5' : ''}</span> 고난도 <b>${hardOk} / ${hard.length}</b> 맞음 <span class="muted">(정답률에서 제외)</span></p>` : ''}`;
 }
 // ---------------- 오답노트 (028, 사용자와 의논) ----------------
@@ -1949,6 +1953,7 @@ $('pr-main').addEventListener('click', (ev) => {
   if (t.closest('.pr-list-btn')) showPractice(ps?.cat);
   if (t.closest('.ch-submit')) { chSubmit(t.closest('.ch-submit')); return; }
   if (t.closest('.ch-next')) { chShow(); return; }
+  const sg = t.closest('[data-ch-stage]'); if (sg && cs) { chGoStage(Number(sg.dataset.chStage)); return; }
   const hb = t.closest('[data-ch-hint]');
   if (hb && cs?.q) { cs.hint = Number(hb.dataset.chHint); chHint(); return; }
   if (t.closest('.ch-back')) chalBack();
@@ -1963,9 +1968,9 @@ document.addEventListener('visibilitychange', () => {
 });
 async function startChallenge(setId, title, from = 'sets') {
   ps = null;
-  cs = { setId, title, from, list: [], done: 0, ok: 0, last: null };
+  cs = { setId, title, from, list: [], done: 0, ok: 0, last: null, stage: 0 };
   show('view-practice');
-  $('pr-title').textContent = `심화 · ${title}`;
+  $('pr-title').textContent = title;
   $('pr-sub').textContent = '';
   $('pr-main').innerHTML = '<div class="card"><p class="muted">불러오는 중…</p></div>';
   try { cs.list = await api.getChallenges(setId, student.no, student.name, student.pin); }
@@ -1974,17 +1979,41 @@ async function startChallenge(setId, title, from = 'sets') {
   chShow();
 }
 function chalBack() { const from = cs?.from; cs = null; if (from === 'result') show('view-result'); else showSets(); }
-// 다음 문제: 아직 못 맞힌 것(안 푼 것 → 틀린 것) → 맞힌 것 중 오래 안 푼 것. 방금 푼 것은 하나뿐일 때만 다시
+// 053 단계: 한 걸음(학습지, 낸 뒤라 늘 끝) → 두 걸음(stage 2) → 세 걸음(stage 3). 다음 단계는 앞 단계 문제에 모두 답을 내면 열림(맞고 틀림 상관없이)
+const STEP_NAMES = ['', '한 걸음', '두 걸음', '세 걸음'];
+function stairsHtml(at, open = at) {
+  return `<span class="stairs" aria-label="${STEP_NAMES[at]}">${[1, 2, 3].map((k) => `<i class="${k < at ? 'done' : k === at ? 'cur' : k <= open ? 'open' : ''}"></i>`).join('')}</span>`;
+}
+const chOf = (st) => cs.list.filter((x) => (x.stage || 2) === st);
+const chStages = () => [2, 3].filter((st) => chOf(st).length);
+const chAllTried = (st) => chOf(st).every((x) => x.n > 0);
+const chOpen = (st) => st <= 2 || !chOf(2).length || chAllTried(2);
+// 처음 단계: 열린 단계 중 아직 안 푼 문제가 있는 가장 앞 단계 → 없으면 못 맞힌 문제가 있는 단계 → 마지막 열린 단계
+function chStartStage() {
+  const open = chStages().filter(chOpen);
+  return open.find((st) => chOf(st).some((x) => !x.n)) || open.find((st) => chOf(st).some((x) => !x.ever_ok)) || open[open.length - 1] || 2;
+}
+// 다음 문제: 그 단계에서 아직 못 맞힌 것(안 푼 것 → 틀린 것) → 맞힌 것 중 오래 안 푼 것. 방금 푼 것은 하나뿐일 때만 다시
 function chPick() {
   const rank = (x) => (!x.n ? 0 : !x.ever_ok ? 1 : 2);
-  const xs = cs.list.filter((x) => x.id !== cs.last);
-  return [...xs].sort((a, b) => rank(a) - rank(b) || (a.difficulty || 2) - (b.difficulty || 2))[0] || cs.list[0];
+  const pool = chOf(cs.stage), xs = pool.filter((x) => x.id !== cs.last);
+  return [...xs].sort((a, b) => rank(a) - rank(b) || (a.difficulty || 2) - (b.difficulty || 2))[0] || pool[0] || cs.list[0];
 }
 function chSub() {
-  const ok = cs.list.filter((x) => x.ever_ok).length;
-  $('pr-sub').innerHTML = `심화 ${cs.list.length}문제 중 <b>${ok}개</b> 맞힘${cs.done ? ` · 이번에 ${cs.done}문제 풀어 봄` : ''} · 점수엔 안 들어가요`;
+  const sts = chStages(), open = Math.max(...sts.filter(chOpen));
+  const tabs = sts.map((st) => {
+    const xs = chOf(st), tried = xs.filter((x) => x.n).length, ok = xs.filter((x) => x.ever_ok).length;
+    const on = chOpen(st);
+    return `<button type="button" class="ch-step${st === cs.stage ? ' on' : ''}" data-ch-stage="${st}"${on ? '' : ' disabled'}>
+      <b>${STEP_NAMES[st]}</b><small>${on ? `${tried}/${xs.length} 풀어 봄${ok ? ` · ${ok} 맞힘` : ''}` : `${STEP_NAMES[st - 1]}을 다 풀면 열려요`}</small></button>`;
+  }).join('');
+  $('pr-sub').innerHTML = `<div class="ch-steps">${stairsHtml(cs.stage, open)}${tabs}</div>
+    <div class="muted small">처음 낸 답이 정답률 · 풀이 시간에 들어가요${cs.done ? ` · 이번에 ${cs.done}문제 풀어 봄` : ''}</div>`;
 }
+function chGoStage(st) { if (!chOpen(st) || !chOf(st).length) return; cs.stage = st; cs.last = null; chShow(); }
+$('pr-sub').addEventListener('click', (ev) => { const b = ev.target.closest('[data-ch-stage]'); if (b && cs && !b.disabled) chGoStage(Number(b.dataset.chStage)); });
 function chShow() {
+  if (!cs.stage || !chOpen(cs.stage)) cs.stage = chStartStage();
   const q = chPick();
   Object.assign(cs, { q, res: null, acc: 0, hint: 0, t0: document.hidden ? null : Date.now() });
   chSub();
@@ -2016,9 +2045,17 @@ async function chSubmit(btn) {
   q.n++; q.last_ok = !!res.is_correct; if (res.is_correct) q.ever_ok = true;
   chSub(); chHint();
   box.querySelectorAll('.nt-q button, .nt-q input').forEach((el) => { el.disabled = true; });
-  const more = cs.list.length > 1;
+  const pool = chOf(cs.stage), more = pool.length > 1;
+  // 이번 답으로 이 단계를 다 풀었으면: 다음 단계 열림 안내(처음 답이 절반도 안 맞으면 해설 다시 보기를 먼저 권함)
+  if (q.n === 1) q.first_ok = !!res.is_correct;
+  const justDone = q.n === 1 && chAllTried(cs.stage);
+  const next = justDone && cs.stage === 2 && chOf(3).length ? 3 : 0;
+  const firstOk = pool.filter((x) => x.first_ok).length;
+  const stepMsg = !justDone ? '' : `<div class="ch-done"><b>${STEP_NAMES[cs.stage]} 끝! 걸음 +5</b>${next
+    ? `<div class="small">${firstOk * 2 < pool.length ? `처음에 맞힌 문제가 ${firstOk}/${pool.length}개예요. 틀린 문제를 한 번 더 풀어 보고 가도 좋아요. ` : ''}세 걸음이 열렸어요.</div>
+       <button type="button" class="primary" data-ch-stage="3">세 걸음 ›</button>` : cs.stage === 3 ? '<div class="small">마지막 계단까지 올라왔어요!</div>' : ''}</div>`;
   box.querySelector('.nt-act').outerHTML = `<div class="tw-res ${res.is_correct ? 'ok' : 'no'}">${res.is_correct ? '맞혔어요! 심화 문제도 해냈어요.' : '아쉬워요. 해설을 읽고 나중에 다시 도전해 봐요.'}
-      <div class="small">내 답 ${fmtAnswer(q, given)} / 정답 <b>${fmtAnswer(q, res.answer)}</b> · ${secs < 60 ? `${secs}초` : `${Math.floor(secs / 60)}분 ${secs % 60}초`}</div></div>
+      <div class="small">내 답 ${fmtAnswer(q, given)} / 정답 <b>${fmtAnswer(q, res.answer)}</b> · ${secs < 60 ? `${secs}초` : `${Math.floor(secs / 60)}분 ${secs % 60}초`}</div></div>${stepMsg}
     ${res.explanation ? `<div class="exp"><div class="exp-h">해설</div><div class="paper-text exp-body">${expHtml(res.explanation)}</div></div>` : ''}
     <div class="nt-act"><button type="button" class="soft ch-back">그만하기</button>${more ? '<button type="button" class="primary ch-next">다음 문제 ▶</button>' : ''}</div>`;
 }

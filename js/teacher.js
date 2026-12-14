@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=48';
+import { api, isDemo, demoByUrl } from './api.js?v=49';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
@@ -84,8 +84,9 @@ async function loadSummary() {
   const latest = $('f-latest').value === 'latest';
   const raw = await api.dashSummary(latest);
   state.items = new Map(raw.items.map(([id, ok, n]) => [id, { ok: +ok, n: +n }]));
-  state.summary = raw.rows.map(([set_id, student_no, student_name, category, ok, n, sec, secN, created_at, difficulty]) =>
-    ({ set_id, student_no, student_name, category, ok: +ok, n: +n, sec: +sec, secN: +secN, created_at, difficulty: +difficulty || 2 }));
+  // 11번째 값 = 단계(053: 1 학습지 · 2 · 3 심화 처음 답). 차시 점수 · 미도달은 1단계만, 유형별 · 학생별은 모두
+  state.summary = raw.rows.map(([set_id, student_no, student_name, category, ok, n, sec, secN, created_at, difficulty, stage]) =>
+    ({ set_id, student_no, student_name, category, ok: +ok, n: +n, sec: +sec, secN: +secN, created_at, difficulty: +difficulty || 2, stage: +stage || 1 }));
 }
 // 자세한 기록(한 학습지 또는 한 학생): 한 줄 = 한 문항
 // 시간은 믿을 수 있는 것만(time_ok: 찍은 답 · 답만 빨리 입력한 응시는 뺌, 024)
@@ -99,10 +100,10 @@ async function getDetail(key, filter) {
 // ---------------- 분석 ----------------
 // src: 요약(state.summary) 또는 자세한 기록. 둘 다 한 줄에 ok(맞은 수) · n(푼 수)가 있음
 // 난이도 상자: '★ N개까지'면 별이 N개 이하인 문제만으로 계산 (요약 · 자세한 기록 모두 줄마다 difficulty)
-function analyze(src, setId = 'all') {
+function analyze(src, setId = 'all', baseOnly = false) {
   const cls = $('f-class').value, latestOnly = $('f-latest').value === 'latest';
   const dmax = Number($('f-diff').value) || 99;
-  let rows = src.filter((r) => (setId === 'all' || r.set_id === setId) && (cls === 'all' || classOf(r.student_no) === cls) && r.difficulty <= dmax);
+  let rows = src.filter((r) => (setId === 'all' || r.set_id === setId) && (cls === 'all' || classOf(r.student_no) === cls) && r.difficulty <= dmax && (!baseOnly || (r.stage || 1) === 1));
   if (latestOnly && rows.length && rows[0].attempt_id) {   // 요약은 서버에서 이미 거름
     const latest = new Map();
     for (const r of rows) {
@@ -197,7 +198,8 @@ async function renderDash() {
   const all = analyze(state.summary);
   timeIndex(all);
   fillPick(all);
-  let a = all;
+  // 차시별은 학습지(한 걸음) 문제만: 차시 점수 · 미도달은 모두가 푼 문제로 (심화는 아래 '두 걸음 · 세 걸음' 칸에 따로)
+  let a = dashView === 'set' ? analyze(state.summary, 'all', true) : all;
   if (dashView === 'set' && picks.set !== 'all') {
     const key = 'set:' + picks.set;
     if (!detail.has(key)) {
@@ -230,12 +232,12 @@ async function renderDash() {
     <div><b>${a.stuList.length}</b><span>응시 학생</span></div>
     <div class="${total && pct(ok, total) < th ? 'k-bad' : ''}"><b>${total ? pct(ok, total) + '%' : '-'}</b><span>정답률</span></div>
     <div class="${a.catList.some((c) => c.acc < th) ? 'k-bad' : ''}"><b>${a.catList.filter((c) => c.acc < th).length}</b><span>기준 미만 유형</span></div>
-    <div class="k-bad-if"><b>${a.stuList.filter((x) => pct(x.ok, x.n) < th).length}</b><span>미도달 학생</span></div>`;
+    <div class="k-bad-if"><b>${a.stuList.filter((x) => pct(x.ok, x.n) < th).length}</b><span>미도달 학생${Number($('f-diff').value) ? ` <small>★${$('f-diff').value}까지</small>` : ''}</span></div>`;
 
   const lastK = $('kpis').querySelector('.k-bad-if');
   lastK.classList.toggle('k-bad', lastK.querySelector('b').textContent !== '0');
   let html;
-  if (dashView === 'set') html = picks.set === 'all' ? setSummaryHtml(all, th) : setDetailHtml(a, th);
+  if (dashView === 'set') html = picks.set === 'all' ? setSummaryHtml(a, th) : setDetailHtml(a, th);
   else if (dashView === 'cat') html = catHtml(all, th);
   else html = stuHtml(all, th);
   $('dash-content').innerHTML = html;
@@ -354,14 +356,27 @@ function chalHtml(set) {
   if (!ids.length) return '';
   const cls = $('f-class').value, pmap = new Map(state.problems.map((p) => [p.id, p]));
   const tries = (detail.get('ch:' + set.id) || []).filter((t) => cls === 'all' || classOf(t.student_no) === cls);
-  const rows = ids.map((id) => {
+  const th = threshold(), sorted = [...tries].sort((x, y) => String(x.created_at).localeCompare(String(y.created_at)));
+  const stOf = (id) => set.challenge_stages?.[id] || ((pmap.get(id)?.difficulty || 2) >= 4 ? 3 : 2);
+  const row = (id) => {
     const p = pmap.get(id); if (!p) return '';
-    const by = new Map(); for (const t of tries) if (t.problem_id === id) by.set(t.student_no, (by.get(t.student_no) || false) || t.is_correct);
-    const ok = [...by.values()].filter(Boolean).length;
-    return `<div class="acc-row chal-row"><div class="acc-1"><span class="acc-name item-name">${esc(short(p.body, 40))}</span><span class="acc-meta">${stars(p.difficulty || 2)}</span></div>
-      <div class="acc-2"><span class="acc-meta">${by.size ? `도전 <b>${by.size}명</b> · 맞힌 학생 <b class="good">${ok}명</b>` : '아직 도전한 학생이 없어요'}</span></div></div>`;
+    // 학생마다 처음 낸 답(정답률) + 나중에라도 맞힘
+    const first = new Map(), ever = new Map();
+    for (const t of sorted) if (t.problem_id === id) { if (!first.has(t.student_no)) first.set(t.student_no, t.is_correct); ever.set(t.student_no, ever.get(t.student_no) || t.is_correct); }
+    const ok1 = [...first.values()].filter(Boolean).length, okE = [...ever.values()].filter(Boolean).length, acc = pct(ok1, first.size);
+    return `<div class="acc-row chal-row"><div class="acc-1"><span class="acc-name item-name">${esc(p.label ? p.label + ' · ' : '')}${esc(short(p.body, 40))}</span><span class="acc-meta">${stars(p.difficulty || 2)}</span></div>
+      <div class="acc-2">${first.size ? mbar(acc, th) : ''}<span class="acc-meta">${first.size ? `처음 답 <b>${acc}%</b> (${first.size}명) · 나중에 맞힘 <b class="good">${okE}명</b>` : '아직 푼 학생이 없어요'}</span></div></div>`;
+  };
+  // 단계마다: 끝까지 간 학생(그 단계 모든 문제에 답) 수
+  const reached = (st) => { const need = ids.filter((id) => stOf(id) === st); const by = new Map();
+    for (const t of tries) if (need.includes(t.problem_id)) { const s = by.get(t.student_no) || new Set(); s.add(t.problem_id); by.set(t.student_no, s); }
+    return { tried: by.size, done: [...by.values()].filter((s) => s.size === need.length).length }; };
+  return [2, 3].map((st) => {
+    const xs = ids.filter((id) => stOf(id) === st); if (!xs.length) return '';
+    const r = reached(st);
+    return `<div class="sec-title">${st === 2 ? '두 걸음' : '세 걸음'} <span class="muted small sec-sub">심화 ${xs.length}문제 · 들어간 학생 ${r.tried}명 · 끝까지 ${r.done}명</span></div>
+      <div class="acc-list">${xs.map(row).join('')}</div>`;
   }).join('');
-  return `<div class="sec-title">심화 문제 <span class="muted small">점수엔 안 들어가요 · 문제지를 낸 학생은 언제든 풀 수 있어요</span></div><div class="acc-list">${rows}</div>`;
 }
 // 틀린 학생을 쓴 답별로 묶음 (사용자와 의논: 학생이 많아도 줄 수 = 오답 종류 수, 오개념 설명에 바로 씀). 많은 답부터
 function ansGroups(it) {
@@ -1044,6 +1059,13 @@ async function pollLive() {
     for (const w of r.work) { live.work.set(w.student_no + '|' + w.problem_id, w); if (!live.since || w.updated_at > live.since) live.since = w.updated_at; }
     live.atts = new Map();
     for (const a of r.attempts.sort((x, y) => x.created_at.localeCompare(y.created_at))) live.atts.set(a.student_no, a);
+    // 053: 제출한 학생이 이번 수업에서 들어간 심화 단계(두 걸음 · 세 걸음)
+    live.stage = new Map();
+    if (live.set.challenge_ids?.length && live.atts.size) {
+      const ts = await api.listChallengeTries(live.set.id).catch(() => []);
+      const stOf = (id) => live.set.challenge_stages?.[id] || 2;
+      for (const t of ts) if (t.created_at >= live.liveAt) live.stage.set(t.student_no, Math.max(live.stage.get(t.student_no) || 1, stOf(t.problem_id)));
+    }
     $('lv-error').textContent = '';
   } catch (e) { $('lv-error').textContent = '불러오기 실패 (5초 뒤 다시): ' + e.message; }
   renderLive();
@@ -1059,7 +1081,7 @@ function fmtDur(sec) {
 }
 function liveStatus(no) {
   const now = Date.now(), a = live.atts.get(no), x = live.seen.get(no);
-  if (a) return { k: 'done', t: `제출 ${a.score}/${a.total}` };
+  if (a) { const sg = live.stage?.get(no); return { k: 'done', t: `제출 ${a.score}/${a.total}${sg ? ` · ${sg === 3 ? '세 걸음' : '두 걸음'}` : ''}` }; }
   if (!x) return { k: 'out', t: live.set.live_on ? '안 들어옴' : '참여 안 함' };
   if (live.set.live_on && x.away_since) return { k: 'away', t: `자리 비움 · ${fmtDur((now - Date.parse(x.away_since)) / 1e3)}째` };
   if (!x.answered && !x.wrote) {
@@ -1191,7 +1213,7 @@ async function showItemWorks(btn) {
 }
 
 
-let editingSet = null, picked = [], pickedC = [], pickedE = [];   // pickedC: 심화 문제(046), pickedE: 예제(049, 교사가 칠판에서 풂)
+let editingSet = null, picked = [], pickedC = [], pickedE = [], pickedS = {};   // pickedS: 심화 단계(053) {문제 id: 2 두 걸음 | 3 세 걸음}   // pickedC: 심화 문제(046), pickedE: 예제(049, 교사가 칠판에서 풂)
 function renderPicker() {
   const f = $('s-filter').value;
   const items = state.items;   // 문항마다 기존 정답률 (요약에서)
@@ -1202,11 +1224,23 @@ function renderPicker() {
     return `<div class="pk-row${pickedC.includes(p.id) ? ' pk-c' : pickedE.includes(p.id) ? ' pk-e' : ''}"><label><input type="checkbox" value="${esc(p.id)}" ${picked.includes(p.id) ? 'checked' : ''}>
       <span>${esc(short(p.body, 70))} <span class="muted small">${stars(p.difficulty || 2)} · ${p.kind === 'choice' ? '객관식' : '단답형'}${it ? ` · 기존 정답률 ${pct(it.ok, it.n)}%` : ' · 아직 출제 안 됨'}</span></span></label>
       <label class="pk-chal pk-ex" title="선생님이 칠판에서 풀어 주는 예제 (발표 화면에 크게, 학생 점수엔 안 들어감)"><input type="checkbox" data-ex="${esc(p.id)}" ${pickedE.includes(p.id) ? 'checked' : ''}>예제</label>
-      <label class="pk-chal" title="다 푼 학생이 더 풀 심화 문제"><input type="checkbox" data-chal="${esc(p.id)}" ${pickedC.includes(p.id) ? 'checked' : ''}>심화</label></div>`;
+      <label class="pk-chal" title="학습지를 낸 학생이 이어서 풀 심화 문제"><input type="checkbox" data-chal="${esc(p.id)}" ${pickedC.includes(p.id) ? 'checked' : ''}>심화</label>${pickedC.includes(p.id)
+        ? `<button type="button" class="pk-stage" data-stage-of="${esc(p.id)}" title="누르면 두 걸음 ↔ 세 걸음">${stageOf(p) === 3 ? '세 걸음' : '두 걸음'}</button>` : ''}</div>`;
   }).join('')}`).join('') || '<p class="muted">문제 은행에 문제가 없습니다.</p>';
   pickCount();
 }
-const pickCount = () => { $('s-count').textContent = picked.length; $('s-ccount').textContent = (pickedE.length ? ` + 예제 ${pickedE.length}` : '') + (pickedC.length ? ` + 심화 ${pickedC.length}` : ''); };
+// 심화 단계: 고른 적 없으면 ★4 이상은 세 걸음, 나머지는 두 걸음
+const stageOf = (p) => pickedS[p.id] || ((p.difficulty || 2) >= 4 ? 3 : 2);
+const pickCount = () => {
+  const n3 = pickedC.filter((id) => stageOf(state.problems.find((p) => p.id === id) || { id }) === 3).length;
+  $('s-count').textContent = picked.length;
+  $('s-ccount').textContent = (pickedE.length ? ` + 예제 ${pickedE.length}` : '') + (pickedC.length ? ` + 두 걸음 ${pickedC.length - n3} · 세 걸음 ${n3}` : '');
+};
+$('s-picker').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-stage-of]'); if (!b) return;
+  const p = state.problems.find((x) => x.id === b.dataset.stageOf) || { id: b.dataset.stageOf };
+  pickedS[p.id] = stageOf(p) === 3 ? 2 : 3; renderPicker();
+});
 // 예제 순서: 번호(label '예제 2' 의 2)대로, 번호가 없으면 고른 순서
 const exNum = (p) => { const m = /(\d+)/.exec(p?.label || ''); return m ? Number(m[1]) : 999; };
 const exOrder = (ids) => [...ids].sort((a, b) => exNum(state.problems.find((p) => p.id === a)) - exNum(state.problems.find((p) => p.id === b)));
@@ -1223,6 +1257,7 @@ function openSetDialog(set, suppCategory) {
   $('kind-list').innerHTML = [...new Set([...KINDS, ...state.sets.map(kindOf)])].map((x) => `<option value="${esc(x)}"></option>`).join('');
   $('s-kind').value = set ? kindOf(set) : suppCategory ? '보충' : (localStorage.getItem('math-quiz-teacher-kind') || '학습지');
   pickedC = set ? [...(set.challenge_ids || [])] : [];
+  pickedS = set ? { ...(set.challenge_stages || {}) } : {};
   pickedE = set ? [...(set.example_ids || [])] : [];
   picked = set ? [...set.problem_ids] : suppCategory ? state.problems.filter((p) => p.category === suppCategory).map((p) => p.id) : [];
   $('s-filter').innerHTML = '<option value="all">전체 유형 보기</option>' + categories().map((c) => `<option>${esc(c)}</option>`).join('');
@@ -1264,7 +1299,7 @@ $('form-set').addEventListener('submit', async (e) => {
     localStorage.setItem('math-quiz-teacher-subject', $('s-subject').value);
     const kind = $('s-kind').value.trim() || '실전 점검';
     if (!editingSet) localStorage.setItem('math-quiz-teacher-kind', kind);
-    await api.saveSet({ id: editingSet?.id, title: $('s-title').value.trim(), is_open: $('s-open').checked, mode: 'timed', subject: $('s-subject').value, kind, problem_ids: ids, challenge_ids: [...pickedC], example_ids: exOrder(pickedE) });
+    await api.saveSet({ id: editingSet?.id, title: $('s-title').value.trim(), is_open: $('s-open').checked, mode: 'timed', subject: $('s-subject').value, kind, problem_ids: ids, challenge_ids: [...pickedC], challenge_stages: Object.fromEntries(pickedC.map((id) => [id, stageOf(state.problems.find((p) => p.id === id) || { id })])), example_ids: exOrder(pickedE) });
     await loadAll(); fillFilters();
     $('dlg-set').close();
     setTab('sets');

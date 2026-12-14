@@ -5,7 +5,7 @@
 // - [열기]를 누르면 바로 전체 화면(사용자 요청: 화면 가득)
 // - 연결된 문제지가 있으면 수업 모드 시작/끝(사용자 선택: 교실 컴퓨터에서도 가능) · 상태(숫자만) · 결과(문항별 정답률, 이름 없음)
 // - 선생님이 코드를 끄거나 시간이 지나면 다음 확인(5초) 때 코드 화면으로 돌아감
-import { api } from './api.js?v=48';
+import { api } from './api.js?v=49';
 import { SUBJECTS, DEFAULT_THRESHOLD } from './config.js?v=19';
 import { esc, CHOICE_MARKS } from './grade.js';
 import { fracText, mathText, problemHtml } from './paper.js?v=9';
@@ -283,7 +283,8 @@ function setLiveUi() {
     const pct = status.joined && status.total ? Math.min(100, Math.round(100 * (status.answered || 0) / (status.joined * status.total))) : 0;
     const bar = ph2 === 'solve' || ph2 === 'closing' ? `<span class="pv-prog" title="답한 문항 ${pct}%"><i style="width:${pct}%"></i></span>` : '';
     chip.innerHTML = `<span class="pv-dot"></span>${{ wait: '풀이 시작 전', solve: '풀이 중', closing: '마감 중', closed: '풀이 끝', explain: '설명 중' }[ph2]} · 들어옴 ${status.joined}`
-      + (ph2 === 'wait' ? '명' : ` · 다 푼 학생 ${status.done}`) + bar;
+      + (ph2 === 'wait' ? '명' : ` · 다 푼 학생 ${status.done}`) + bar
+      + (status.stage2 || status.stage3 ? `<span class="pv-steps" title="심화에 들어간 학생 수">두 걸음 ${status.stage2 || 0}${status.stage3 ? ` · 세 걸음 ${status.stage3}` : ''}</span>` : '');
     live.textContent = '수업 끝내기'; live.className = 'pv-end';
   } else {
     live.textContent = '수업 시작'; live.className = 'pv-start';

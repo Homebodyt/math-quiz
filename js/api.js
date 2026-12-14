@@ -27,6 +27,15 @@ function ok({ data, error }) {
   if (error) throw new Error(error.message);
   return data;
 }
+// Supabase는 한 번에 1000줄까지만 줌 → 1000줄씩 나눠 받기 (make: 매번 새 질의, 순서가 정해져 있어야 함)
+async function pageAll(make) {
+  const all = [];
+  for (let from = 0; ; from += 1000) {
+    const page = ok(await make().range(from, from + 999));
+    all.push(...page);
+    if (page.length < 1000) return all;
+  }
+}
 // 파일 → base64 글자 (data: 앞부분 뺌)
 async function blobToBase64(blob) { const u = await blobToDataUrl(blob); return u.slice(u.indexOf(',') + 1); }
 // 학생용 함수는 실패를 {"error": "..."} 로 돌려준다
@@ -215,8 +224,16 @@ const supabaseApi = {
   async removeColleague(email) { ok(await (await client()).rpc('remove_colleague', { p_email: email })); },
   async changeMyPassword(pw) { ok(await (await client()).auth.updateUser({ password: pw })); },
   // 문제 은행
+  // 055: 목록은 가벼운 뷰(해설 · 힌트 · 그림 빼고, has_img)로, 1000개씩 나눠 받음 (Supabase는 한 번에 1000줄까지)
   async listProblems() {
-    return ok(await (await client()).from('problems').select('*').order('category').order('created_at'));
+    const c = await client();
+    return pageAll(() => c.from('problem_list').select('*').order('category').order('created_at').order('id'));
+  },
+  // 문제 전체(해설 · 힌트 · 그림): 고치기 창 · 은행 그림
+  async getProblems(ids) {
+    const c = await client(), out = [];
+    for (let i = 0; i < ids.length; i += 80) out.push(...ok(await c.from('problems').select('*').in('id', ids.slice(i, i + 80))));
+    return out;
   },
   async saveProblem(p) {
     const c = await client();
@@ -265,10 +282,12 @@ const supabaseApi = {
   // 풀이 기록 하나하나: 한 학습지({set_id}) 또는 한 학생({student_no})만 (1000행씩 나눠 받기)
   // 오답노트 쌍둥이 문제 푼 기록 (교사): {student_no} 또는 {problem_ids: [...]}
   async listTwinTries(filter = {}) {
-    let q = (await client()).from('twin_tries').select('student_no, problem_id, twin_id, given, is_correct, seconds, created_at, review_ok, review_at');
+    const c = await client();
+    const mk = () => { let q = c.from('twin_tries').select('student_no, problem_id, twin_id, given, is_correct, seconds, created_at, review_ok, review_at');
     if (filter.student_no) q = q.eq('student_no', filter.student_no);
     if (filter.problem_ids) q = q.in('problem_id', filter.problem_ids);
-    return ok(await q.order('created_at'));
+    return q.order('created_at').order('id'); };
+    return pageAll(mk);
   },
   // 수업 참여 기록 (교사, 042): 한 학생의 live_seen 줄들
   async listClassLog(no) {
@@ -284,9 +303,10 @@ const supabaseApi = {
   async deleteNote(id) { ok(await (await client()).from('teacher_notes').delete().eq('id', id)); },
   // 연습 문제 푼 기록 (교사): {student_no}
   async listPracticeTries(filter = {}) {
-    let q = (await client()).from('practice_tries').select('student_no, problem_id, given, is_correct, seconds, created_at');
-    if (filter.student_no) q = q.eq('student_no', filter.student_no);
-    return ok(await q.order('created_at'));
+    const c = await client();
+    return pageAll(() => { let q = c.from('practice_tries').select('student_no, problem_id, given, is_correct, seconds, created_at');
+      if (filter.student_no) q = q.eq('student_no', filter.student_no);
+      return q.order('created_at').order('id'); });
   },
   async listResponses(filter = {}) {
     const c = await client();
@@ -1088,9 +1108,15 @@ const demoApi = {
   },
   async removeColleague(email) { const db = load(); db.colleagues = (db.colleagues || []).filter((c) => c.email !== email); save(db); return delay(); },
   async changeMyPassword() { return delay(); },
+  async getProblems(ids) {
+    const db = load(); const want = new Set(ids);
+    return delay(db.problems.filter((p) => want.has(p.id)));
+  },
   async listProblems() {
     const db = load();
-    return delay([...db.problems].sort((a, b) => a.category.localeCompare(b.category, 'ko') || a.created_at.localeCompare(b.created_at)));
+    // 실제(055 problem_list)처럼 해설 · 힌트 · 그림은 빼고 has_img만
+    return delay([...db.problems].sort((a, b) => a.category.localeCompare(b.category, 'ko') || a.created_at.localeCompare(b.created_at))
+      .map(({ explanation, hints, image_url, ...p }) => ({ ...p, has_img: !!image_url })));
   },
   async saveProblem(p) {
     const db = load();

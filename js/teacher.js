@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=52';
+import { api, isDemo, demoByUrl } from './api.js?v=53';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
@@ -801,6 +801,10 @@ $('form-stu').addEventListener('submit', async (e) => {
 // ---------------- 문제 은행 ----------------
 function categories() { return [...new Set(state.problems.map((p) => p.category))].sort((a, b) => a.localeCompare(b, 'ko')); }
 
+// 055: 문제가 많아도 가볍게 — 50개씩 [더 보기], 그림은 보이는 문제만 따로 받음(목록엔 has_img만)
+const BANK_PAGE = 50;
+let bankShown = BANK_PAGE;
+const bankImgs = new Map();   // 문제 id → 그림 주소
 function renderBank() {
   const keep = $('bank-filter').value;
   $('bank-filter').innerHTML = '<option value="all">전체 유형</option>' + categories().map((c) => `<option>${esc(c)}</option>`).join('');
@@ -808,16 +812,26 @@ function renderBank() {
   const f = $('bank-filter').value;
   const list = state.problems.filter((p) => f === 'all' || p.category === f);
   $('bank-count').textContent = `${list.length}문항`;
-  $('bank-list').innerHTML = list.map((p) => `
+  const shown = list.slice(0, bankShown);
+  $('bank-list').innerHTML = shown.map((p) => `
     <li class="problem-li"><div class="grow">
       <div class="meta"><span class="pill blue">${esc(p.category)}</span><span class="pill">${p.kind === 'choice' ? '객관식' : '단답형'}</span>${p.label ? `<span class="pill">학습지 ${esc(p.label)}번</span>` : ''}<span class="pill diff-pill" title="난이도">${stars(p.difficulty)}</span>${p.practice ? `<span class="pill prac-pill" title="학생 유형별 연습에 보임">연습 · ${esc(p.subject || '확률과 통계')}</span>` : ''}</div>
       <div class="body">${fracText(p.body)}</div>
-      ${imgHtml(p.image_url, 'thumb')}
+      ${p.image_url ? imgHtml(p.image_url, 'thumb') : bankImgs.has(p.id) ? imgHtml(bankImgs.get(p.id), 'thumb') : p.has_img ? `<div class="thumb-wait muted small" data-img-for="${esc(p.id)}">그림 불러오는 중…</div>` : ''}
       ${p.kind === 'choice' ? `<div class="small muted">${(p.choices || []).map((c, i) => `${CHOICE_MARKS[i]} ${fracText(c)}`).join('&nbsp;&nbsp; ')}</div>` : ''}
       <div class="small">정답: <strong>${esc(answerText(p, p.answer))}</strong></div>
       ${twinLine(p)}</div>
       <div class="li-actions"><button data-edit="${esc(p.id)}">수정</button><button class="danger" data-del="${esc(p.id)}">삭제</button></div></li>`).join('')
     || '<li class="muted">문제가 없습니다. ‘문제 추가’로 시작하세요.</li>';
+  if (list.length > shown.length) $('bank-list').insertAdjacentHTML('beforeend', `<li class="bank-more"><button type="button" class="soft" data-bank-more>더 보기 (${shown.length} / ${list.length})</button></li>`);
+  const need = [...$('bank-list').querySelectorAll('[data-img-for]')].map((x) => x.dataset.imgFor);
+  if (need.length) api.getProblems(need).then((rows) => {
+    for (const r of rows) {
+      bankImgs.set(r.id, r.image_url);
+      const el = $('bank-list').querySelector(`[data-img-for="${r.id}"]`);
+      if (el) el.outerHTML = imgHtml(r.image_url, 'thumb') || '';
+    }
+  }).catch(() => {});
 }
 // 오답노트 '비슷한 문제'(쌍둥이): 원래 문제 아래 한 줄 + 수정 · 삭제 / 없으면 [+ 비슷한 문제]
 function twinLine(p) {
@@ -826,8 +840,9 @@ function twinLine(p) {
   return `<div class="twin-line"><span class="pill tw-pill">비슷한 문제</span> <span class="small">${esc(short(t.body, 50))} · 정답 <b>${esc(answerText(t, t.answer))}</b></span>
     <span class="twin-acts"><button type="button" class="link small" data-twin-edit="${esc(p.id)}">수정</button><button type="button" class="link small danger-link" data-twin-del="${esc(t.id)}">삭제</button></span></div>`;
 }
-$('bank-filter').addEventListener('change', renderBank);
+$('bank-filter').addEventListener('change', () => { bankShown = BANK_PAGE; renderBank(); });
 $('bank-list').addEventListener('click', async (e) => {
+  if (e.target.closest('[data-bank-more]')) { bankShown += BANK_PAGE * 2; renderBank(); return; }
   const tn = e.target.closest('[data-twin-new]');
   if (tn) { const o = state.problems.find((p) => p.id === tn.dataset.twinNew); openProblemDialog(null, o); return; }
   const te = e.target.closest('[data-twin-edit]');
@@ -855,7 +870,11 @@ function syncKind() {
   $('p-short-box').classList.toggle('hidden', choice);
 }
 $('p-kind').addEventListener('change', syncKind);
-function openProblemDialog(p, orig = null) {
+async function openProblemDialog(p, orig = null) {
+  // 055: 목록엔 해설 · 힌트 · 그림이 없음 → 고치기 전에 그 문제 전체를 받음
+  if (p && !('explanation' in p)) {
+    try { const [full] = await api.getProblems([p.id]); if (full) p = full; } catch (e) { fail(e); return; }
+  }
   editingProblem = p || null; twinOrig = orig;
   $('dlg-problem-title').textContent = orig ? (p ? '비슷한 문제 수정' : '비슷한 문제 만들기') : p ? '문제 수정' : '문제 추가';
   $('cat-options').innerHTML = categories().map((c) => `<option value="${esc(c)}">`).join('');
@@ -909,7 +928,7 @@ $('form-problem').addEventListener('submit', async (e) => {
   try {
     if (imgState.blob) { $('p-error').textContent = '그림 올리는 중…'; p.image_url = await api.uploadImage(imgState.blob); } else p.image_url = imgState.url;
     $('p-error').textContent = '';
-    await api.saveProblem(p); await loadAll(); $('dlg-problem').close(); renderBank(); toast('저장했습니다'); } catch (err) { $('p-error').textContent = err.message; } finally { btn.disabled = false; }
+    await api.saveProblem(p); bankImgs.clear(); await loadAll(); $('dlg-problem').close(); renderBank(); toast('저장했습니다'); } catch (err) { $('p-error').textContent = err.message; } finally { btn.disabled = false; }
 });
 
 // 문제 그림 선택 / 미리보기 / 빼기

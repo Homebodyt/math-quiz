@@ -2003,3 +2003,6 @@ body.no-pen #view-focus .cl-problem { max-height: none; flex: 1; border-bottom: 
 .acc-how-t td:first-child { white-space: normal; }
 .acc-how-f { font-size: .82rem; color: var(--muted); }
 .acc-how-f b { color: var(--ink, #3a2f25); }
+/* 055 문제 은행 더 보기 · 그림 기다림 */
+.list > li.bank-more { justify-content: center; border-top: none; }
+.thumb-wait { padding: 6px 0; }

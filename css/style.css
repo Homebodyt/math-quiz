@@ -2128,3 +2128,5 @@ div.ser-head { cursor: default; }
 .tsubj-list .tstep-list { margin-left: 14px; }
 .tstep-head:hover, .tstep-head:focus, .tstep-head:active { background: none; box-shadow: none; }
 .tsubj-list .tstep-list { margin-left: 8px; }
+.tles-list > li.tset { padding: 8px 0 8px 10px; }
+.tles-list > li.tset + li.tset { border-top: 1px solid #f3ece0; }

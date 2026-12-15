@@ -2054,3 +2054,8 @@ div.ser-head { cursor: default; }
 .su-v.rec { color: #fff; background: #8a5a2b; padding: 0 8px; border-radius: 999px; }
 .su-row.done .su-cell { background: #e9f2ec; }
 .su-row.has-rec .su-name b { color: #8a5a2b; }
+.su-row.sj { grid-template-columns: 1fr auto; }
+.su-row.sj .ser-ar { grid-row: 1; }
+.su-row.sj b { font-size: 1.02rem; }
+.su-row.off { opacity: .5; cursor: default; }
+.su-rec { color: #8a5a2b; font-weight: 600; }

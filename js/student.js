@@ -1390,19 +1390,32 @@ async function showSeries() {
 let serUnit = null;   // 보고 있는 단원 (null = 단원 목록)
 function renderSeries() {
   const all = serSets();
-  const subjects = SUBJECTS.filter((x) => all.some((s) => subjOf(s) === x)).concat([...new Set(all.map(subjOf))].filter((x) => !SUBJECTS.includes(x)));
-  if (!subjects.includes(serSubj)) { const sv = localStorage.getItem(SUBJECT_KEY); serSubj = subjects.includes(sv) ? sv : subjects[0]; }
-  const units = all.length ? serUnits() : [];
+  // 과목은 늘 4개(SUBJECTS) 보여 줌, 문제집이 없는 과목은 '준비 중' (2026-12 사용자: 확통부터 만들고 대수 · 미적분Ⅰ도 만들 것)
+  const subjects = [...SUBJECTS, ...new Set(all.map(subjOf).filter((x) => !SUBJECTS.includes(x)))];
+  if (serSubj && !all.some((x) => subjOf(x) === serSubj)) serSubj = null;
+  const units = serSubj ? serUnits() : [];
   const u = units.find((x) => x.unit === serUnit) || null;
   if (!u) serUnit = null;
-  $('ser-title').textContent = u ? u.unit : '단원 문제집';
-  $('ser-back').textContent = u ? '‹ 단원 목록' : '처음 화면';
-  $('ser-sub').classList.toggle('hidden', !!u);
+  $('ser-title').textContent = u ? u.unit : serSubj || '단원 문제집';
+  $('ser-back').textContent = u ? '‹ 단원 목록' : serSubj ? '‹ 과목' : '처음 화면';
+  $('ser-sub').classList.toggle('hidden', !!serSubj);
   if (!all.length) { $('ser-main').innerHTML = '<div class="card"><p class="muted">아직 단원 문제집이 없어요. 선생님이 열면 여기에 보여요.</p></div>'; return; }
+  if (!serSubj) {   // 과목 고르기
+    const keep = serSubj;
+    const rows = subjects.map((sj) => {
+      const has = all.some((x) => subjOf(x) === sj);
+      if (!has) return `<div class="su-row sj off"><span class="su-name"><b>${esc(sj)}</b><span class="small muted">준비 중</span></span></div>`;
+      serSubj = sj; const us = serUnits(); serSubj = keep;
+      const done = us.filter((x) => [1, 2, 3].every((k) => !x.st[k] || !x.st[k].left)).length, rec = us.find((x) => x.next);
+      return `<button type="button" class="su-row sj${done === us.length ? ' done' : ''}" data-ser-pick="${esc(sj)}">
+        <span class="su-name"><b>${esc(sj)}</b><span class="small muted">단원 ${us.length}개${done ? ` · <span class="good">다 푼 단원 ${done}개</span>` : ''}</span>${rec ? `<span class="small su-rec">추천 ${esc(rec.unit)} · ${SERIES[rec.rec].name}</span>` : ''}</span><span class="ser-ar">›</span></button>`;
+    }).join('');
+    $('ser-main').innerHTML = `<div class="card su-list">${rows}</div>`;
+    return;
+  }
   const note = `<p class="muted small ser-note">처음 낸 점수로 추천해요(다시 푼 점수는 안 셈). 최근 3회 평균 ${SERIES_PASS}% 이상 + 맞힌 문제를 목표 등급(내 기록에서 고름) 시간 안에 풀면 다음 STEP을 추천해요. 추천만 하고 막지는 않아요.</p>`;
   if (!u) {   // 단원 목록
     $('ser-main').innerHTML = `
-      ${subjects.length > 1 ? `<div class="pr-subj">${subjects.map((sj) => `<button type="button" class="${sj === serSubj ? 'on' : ''}" data-ser-subj="${esc(sj)}">${esc(sj)}</button>`).join('')}</div>` : ''}
       <div class="card su-list">${units.map((x) => {
         const sts = [1, 2, 3].map((k) => x.st[k]).filter(Boolean);
         const allDone = sts.every((st) => !st.left), top = x.st[3]?.pass;
@@ -1437,15 +1450,15 @@ function renderSeries() {
     </div>${note}`;
 }
 $('ser-main').addEventListener('click', (ev) => {
-  const sj = ev.target.closest('[data-ser-subj]');
-  if (sj) { serSubj = sj.dataset.serSubj; renderSeries(); return; }
+  const sj = ev.target.closest('[data-ser-pick]');
+  if (sj) { serSubj = sj.dataset.serPick; renderSeries(); window.scrollTo(0, 0); return; }
   const su = ev.target.closest('[data-ser-unit]');
   if (su) { serUnit = su.dataset.serUnit; renderSeries(); window.scrollTo(0, 0); return; }
   const h = ev.target.closest('[data-ser-key]');
   if (h) { const k = h.dataset.serKey; if (serOpen.has(k)) serOpen.delete(k); else serOpen.add(k); renderSeries(); return; }
   onSetClick(ev);
 });
-const serUp = () => { if (serUnit) { serUnit = null; renderSeries(); window.scrollTo(0, 0); return true; } return false; };
+const serUp = () => { if (!serUnit && !serSubj) return false; if (serUnit) serUnit = null; else serSubj = null; renderSeries(); window.scrollTo(0, 0); return true; };
 $('ser-back').addEventListener('click', () => { if (!serUp()) showHome(); });
 // 처음 화면 메뉴 · 오늘 할 일에 쓸 추천 (과목마다 · 단원마다 하나)
 function serRecs() {
@@ -1682,7 +1695,7 @@ $('today-body').addEventListener('click', (ev) => {
 });
 $('hm-sets').addEventListener('click', () => { doneFilter = 'all'; showSets(); });
 $('hm-note').addEventListener('click', () => showNotes());
-$('hm-ser').addEventListener('click', () => { serUnit = null; showSeries(); });
+$('hm-ser').addEventListener('click', () => { serUnit = null; serSubj = null; showSeries(); });
 $('hm-rec').addEventListener('click', () => showRecord());
 $('hm-prac').addEventListener('click', () => showPractice());
 

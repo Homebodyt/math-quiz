@@ -1,10 +1,10 @@
-import { api, isDemo, demoByUrl } from './api.js?v=55';
+import { api, isDemo, demoByUrl } from './api.js?v=56';
 import { problemHtml, bodyHtml, mathText, fracText } from './paper.js?v=9';
 import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
 import { resizeImage } from './image.js?v=2';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
-import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay, GRADE_CUTS, DEFAULT_TARGET_GRADE, TIME_MIN_TAKERS, timeRatio, classPoints, CONSENT_VER, addBin, wAcc, wAccParts, ACC_NAMES, setSort, SERIES, SERIES_PASS } from './config.js?v=25';
+import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay, GRADE_CUTS, DEFAULT_TARGET_GRADE, TIME_MIN_TAKERS, timeRatio, classPoints, CONSENT_VER, addBin, wAcc, wAccParts, ACC_NAMES, setSort, SERIES, SERIES_PASS } from './config.js?v=26';
 
 const $ = (id) => document.getElementById(id);
 // 데모(?demo)는 다른 이름으로 저장 → 실제 로그인 정보와 섞이지 않음
@@ -204,7 +204,7 @@ async function loadAll() {
   $('class-note').innerHTML = notes.map((n) => `<p>${esc(n)}</p>`).join('');
   $('class-note').classList.toggle('hidden', !notes.length);
 }
-let listView = 'sets';   // 풀기 · 결과에서 돌아갈 목록 (문제지 목록 | 걸음 시리즈)
+let listView = 'sets';   // 풀기 · 결과에서 돌아갈 목록 (문제지 목록 | 단원 문제집)
 const backToList = () => (listView === 'series' ? showSeries() : showSets());
 async function showSets() {
   listView = 'sets';
@@ -300,7 +300,7 @@ let kindFilter = 'all';
 function renderSetList() {
   const { done } = setCache;
   const live = setCache.sets.filter((s) => s.live_on);
-  const sets = setCache.sets.filter((s) => !s.live_on && !s.series_step);   // 걸음 시리즈는 따로 메뉴
+  const sets = setCache.sets.filter((s) => !s.live_on && !s.series_step);   // 단원 문제집은 따로 메뉴
   // 수업 중인 문제지는 맨 위에 크게 (과목 · 종류 · 상태 상자와 상관없이)
   renderLive();
   const saved = localStorage.getItem(SUBJECT_KEY);
@@ -338,7 +338,7 @@ function renderSetList() {
     return head + setRowHtml(s, sel);
   }).join('');
 }
-// 문제지 한 줄 (문제지 목록 · 걸음 시리즈가 같이 씀). title · meta를 주면 그것으로
+// 문제지 한 줄 (문제지 목록 · 단원 문제집이 같이 씀). title · meta를 주면 그것으로
 function setRowHtml(s, sel, title = null, meta = null) {
   const { done } = setCache, stateOf = setState;
     const tries = done.get(s.id) || [];
@@ -1296,7 +1296,7 @@ function renderHome() {
     if (miss.length) lines.push(['miss', '실수 줄이기', fewNames(miss), '보기', `go=type&c=${encodeURIComponent(miss[0].c)}`]);
   }
   const sr = serRecs()[0];
-  if (sr) lines.push(['ser', '걸음 시리즈', `${esc(sr.u.unit)} · ${SERIES[sr.u.rec].name}${sr.u.next.series_no ? ` ${sr.u.next.series_no}회` : ''}`, '풀기', 'go=series']);
+  if (sr) lines.push(['ser', '단원 문제집', `${esc(sr.u.unit)} · ${SERIES[sr.u.rec].name}${sr.u.next.series_no ? ` ${sr.u.next.series_no}회` : ''}`, '풀기', 'go=series']);
   const ups = speedUps();
   if (ups.length) lines.push(['up', `${ICON_SPARK}빨라졌어요`, `${esc(ups[0].c)} ${fmtX(ups[0].prev)} → ${fmtX(ups[0].now)}${ups.length > 1 ? ` 외 ${ups.length - 1}개` : ''}`, '보기', `go=type&c=${encodeURIComponent(ups[0].c)}`]);
   $('today').classList.toggle('hidden', !homeLoaded);
@@ -1334,7 +1334,7 @@ function renderHome() {
   // 유형별 연습: 연습 문제가 있을 때만
   const pr = lastPrac || [];
   $('hm-prac').classList.toggle('hidden', !pr.length);
-  // 057 걸음 시리즈: 시리즈 문제지가 있을 때만
+  // 057 단원 문제집: 있을 때만
   const ser = serSets(), recs = serRecs();
   $('hm-ser').classList.toggle('hidden', !ser.length);
   $('hm-ser-sub').innerHTML = !ser.length ? '' : recs.length ? `추천 ${em(`${esc(recs[0].u.unit)} · ${SERIES[recs[0].u.rec].name}`)}${recs.length > 1 ? ` 외 ${recs.length - 1}` : ''}` : '모두 풀어 봤어요';
@@ -1344,7 +1344,7 @@ function renderHome() {
   const pDone = pr.filter((x) => x[4] > 0).length;
   $('hm-prac-sub').innerHTML = pDone ? `푼 문제 ${em(pDone + '개')} / ${pr.length}개` : `문제 ${em(pr.length + '개')} · 횟수 제한 없음`;
 }
-// ---------------- 걸음 시리즈 (057, 2026-12 사용자와 정함) ----------------
+// ---------------- 단원 문제집 (057, 058 이름 STEP 1~3, 2026-12 사용자와 정함) ----------------
 // 단원마다 고정 문제지: 한 걸음(★1~3) → 두 걸음(★2~4) → 세 걸음(★3~5), 각 1회 · 2회 …(단원 안 유형 섞음).
 // 잠그지 않고 추천만: 최근 3회(적으면 다) 처음 점수 평균 SERIES_PASS% 이상 + 맞힌 문제 시간이 목표 등급 안(×1.05 미만, 시간 자료 2개 미만이면 통과로 봄) → 다음 걸음
 let serSubj = null, serOpen = new Set();   // 펼친 '단원|걸음'
@@ -1390,7 +1390,7 @@ function renderSeries() {
   const all = serSets();
   const subjects = SUBJECTS.filter((x) => all.some((s) => subjOf(s) === x)).concat([...new Set(all.map(subjOf))].filter((x) => !SUBJECTS.includes(x)));
   if (!subjects.includes(serSubj)) { const sv = localStorage.getItem(SUBJECT_KEY); serSubj = subjects.includes(sv) ? sv : subjects[0]; }
-  if (!all.length) { $('ser-main').innerHTML = '<div class="card"><p class="muted">아직 걸음 시리즈 문제지가 없어요. 선생님이 열면 여기에 보여요.</p></div>'; return; }
+  if (!all.length) { $('ser-main').innerHTML = '<div class="card"><p class="muted">아직 단원 문제집이 없어요. 선생님이 열면 여기에 보여요.</p></div>'; return; }
   const units = serUnits();
   for (const u of units) if (u.rec && ![1, 2, 3].some((k) => serOpen.has(`${u.unit}|${k}`))) serOpen.add(`${u.unit}|${u.rec}`);
   $('ser-main').innerHTML = `
@@ -1405,7 +1405,7 @@ function renderSeries() {
           : `${st.tried.length} / ${st.list.length}회 · 최근 ${Math.min(3, st.tried.length)}회 처음 점수 <b>${st.avg}%</b>${st.tix != null ? ` · 시간 ${fmtX(st.tix)}` : ''}`;
         const tag = st.pass ? '<span class="ser-tag pass">통과 ✓</span>' : u.rec === k ? '<span class="ser-tag rec">추천</span>' : '';
         const why = st.pass || !st.tried.length || st.tried.length < st.need ? ''
-          : st.avg < SERIES_PASS ? `처음 점수 평균 ${SERIES_PASS}%가 되면 다음 걸음을 추천해요` : `맞힌 문제를 ${targetGrade}등급 목표 시간 안에 풀면 다음 걸음을 추천해요`;
+          : st.avg < SERIES_PASS ? `처음 점수 평균 ${SERIES_PASS}%가 되면 다음 STEP을 추천해요` : `맞힌 문제를 ${targetGrade}등급 목표 시간 안에 풀면 다음 STEP을 추천해요`;
         return `<div class="ser-step${open ? ' open' : ''}${u.rec === k ? ' is-rec' : ''}">
           <button type="button" class="ser-head" data-ser-key="${esc(key)}" aria-expanded="${!!open}">
             <span class="ser-name"><b>${SERIES[k].name}</b><span class="muted small">${SERIES[k].stars}</span>${tag}</span>
@@ -1415,9 +1415,9 @@ function renderSeries() {
           ${open ? `${why ? `<p class="ser-why small">${why}</p>` : ''}<ul class="list ser-sets">${st.list.map((s) => setRowHtml(s, null, s.series_no ? `${s.series_no}회` : s.title, `${s.problem_count}문항`)).join('')}</ul>` : ''}
         </div>`;
       }).join('')}
-      <p class="ser-foot muted small">${u.st[3]?.pass ? '세 걸음까지 통과했어요! 이 단원은 탄탄해요.' : u.rec ? `지금 추천: <b>${SERIES[u.rec].name}</b>${u.next ? ` ${u.next.series_no ? u.next.series_no + '회' : ''}` : ''} · 다른 걸음도 언제든 풀 수 있어요` : '모든 회를 풀어 봤어요'}</p>
+      <p class="ser-foot muted small">${u.st[3]?.pass ? 'STEP 3까지 통과했어요! 이 단원은 탄탄해요.' : u.rec ? `지금 추천: <b>${SERIES[u.rec].name}</b>${u.next ? ` ${u.next.series_no ? u.next.series_no + '회' : ''}` : ''} · 다른 STEP도 언제든 풀 수 있어요` : '모든 회를 풀어 봤어요'}</p>
     </div>`).join('')}
-    <p class="muted small ser-note">처음 낸 점수로 추천해요(다시 푼 점수는 안 셈). 최근 3회 평균 ${SERIES_PASS}% 이상 + 맞힌 문제를 목표 등급(내 기록에서 고름) 시간 안에 풀면 다음 걸음을 추천해요.</p>`;
+    <p class="muted small ser-note">처음 낸 점수로 추천해요(다시 푼 점수는 안 셈). 최근 3회 평균 ${SERIES_PASS}% 이상 + 맞힌 문제를 목표 등급(내 기록에서 고름) 시간 안에 풀면 다음 STEP을 추천해요.</p>`;
 }
 $('ser-main').addEventListener('click', (ev) => {
   const sj = ev.target.closest('[data-ser-subj]');

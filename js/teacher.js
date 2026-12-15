@@ -1,10 +1,10 @@
-import { api, isDemo, demoByUrl } from './api.js?v=55';
+import { api, isDemo, demoByUrl } from './api.js?v=56';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
 import { fracText } from './paper.js?v=9';
-import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars, DEFAULT_TARGET_GRADE, SUPABASE_URL, SUPABASE_ANON_KEY, classPoints, addBin, accBin, wAcc, ACC_NOTE, setSort, seriesLabel } from './config.js?v=25';
+import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars, DEFAULT_TARGET_GRADE, SUPABASE_URL, SUPABASE_ANON_KEY, classPoints, addBin, accBin, wAcc, ACC_NOTE, setSort, seriesLabel } from './config.js?v=26';
 
 const $ = (id) => document.getElementById(id);
 const state = { problems: [], sets: [], summary: [], tab: 'dash', last: null };
@@ -1299,7 +1299,7 @@ const exOrder = (ids) => [...ids].sort((a, b) => exNum(state.problems.find((p) =
 function syncSeries() {
   const on = !!$('s-series').value;
   document.querySelectorAll('.s-series-f').forEach((el) => el.classList.toggle('hidden', !on));
-  if (on) $('s-kind').value = '걸음 시리즈'; else if ($('s-kind').value === '걸음 시리즈') $('s-kind').value = '실전 점검';
+  if (on) $('s-kind').value = '단원 문제집'; else if (['단원 문제집', '걸음 시리즈'].includes($('s-kind').value)) $('s-kind').value = '실전 점검';
   if (on && !$('s-no').value) {   // 다음 회 번호
     const u = $('s-unit').value.trim(), st = Number($('s-series').value);
     const nos = state.sets.filter((x) => x.series_unit === u && x.series_step === st && x.id !== editingSet?.id).map((x) => x.series_no || 0);
@@ -1320,7 +1320,7 @@ function openSetDialog(set, suppCategory) {
   // 종류: 기존 문제지는 그 종류, 보충은 '보충', 새 문제지는 마지막으로 고른 종류. 목록에 없는 종류도 직접 적을 수 있음
   $('kind-list').innerHTML = [...new Set([...KINDS, ...state.sets.map(kindOf)])].map((x) => `<option value="${esc(x)}"></option>`).join('');
   $('s-kind').value = set ? kindOf(set) : suppCategory ? '보충' : (localStorage.getItem('math-quiz-teacher-kind') || '학습지');
-  // 057 걸음 시리즈: 걸음 · 단원 · 회 (단원은 쓴 적 있는 것 제안, 새 회는 그 단원 · 걸음의 다음 번호)
+  // 057 단원 문제집: STEP · 단원 · 회 (단원은 쓴 적 있는 것 제안, 새 회는 그 단원 · STEP의 다음 번호)
   $('s-series').value = set?.series_step ? String(set.series_step) : '';
   $('unit-list').innerHTML = [...new Set(state.sets.map((x) => x.series_unit).filter(Boolean))].map((x) => `<option value="${esc(x)}"></option>`).join('');
   $('s-unit').value = set?.series_unit || ''; $('s-no').value = set?.series_no ?? '';
@@ -1369,8 +1369,8 @@ $('form-set').addEventListener('submit', async (e) => {
     const kind = $('s-kind').value.trim() || '실전 점검';
     if (!editingSet) localStorage.setItem('math-quiz-teacher-kind', kind);
     const sstep = Number($('s-series').value) || null;
-    if (sstep && !$('s-unit').value.trim()) { $('s-error').textContent = '걸음 시리즈는 단원을 적어 주세요.'; return; }
-    const sid = await api.saveSet({ id: editingSet?.id, title: $('s-title').value.trim(), is_open: $('s-open').checked, mode: 'timed', subject: $('s-subject').value, kind: sstep ? '걸음 시리즈' : kind, problem_ids: ids, challenge_ids: [...pickedC], challenge_stages: Object.fromEntries(pickedC.map((id) => [id, stageOf(state.problems.find((p) => p.id === id) || { id })])), example_ids: exOrder(pickedE) });
+    if (sstep && !$('s-unit').value.trim()) { $('s-error').textContent = '단원 문제집은 단원을 적어 주세요.'; return; }
+    const sid = await api.saveSet({ id: editingSet?.id, title: $('s-title').value.trim(), is_open: $('s-open').checked, mode: 'timed', subject: $('s-subject').value, kind: sstep ? '단원 문제집' : kind, problem_ids: ids, challenge_ids: [...pickedC], challenge_stages: Object.fromEntries(pickedC.map((id) => [id, stageOf(state.problems.find((p) => p.id === id) || { id })])), example_ids: exOrder(pickedE) });
     if (sstep || editingSet?.series_step) await api.setSeries(sid || editingSet?.id, sstep, $('s-unit').value.trim(), Number($('s-no').value) || null);
     await loadAll(); fillFilters();
     $('dlg-set').close();

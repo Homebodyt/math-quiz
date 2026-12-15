@@ -1,5 +1,5 @@
 // 데이터 저장소: Supabase(실제 운영) 또는 데모(브라우저 localStorage)
-import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, RETRY_DAYS, kstDay, kindOf, GRADE_CUTS, TIME_MIN_TAKERS, TIME_EST_WEIGHT, timeEst, blendTargets, timeRatio } from './config.js?v=25';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, RETRY_DAYS, kstDay, kindOf, GRADE_CUTS, TIME_MIN_TAKERS, TIME_EST_WEIGHT, timeEst, blendTargets, timeRatio } from './config.js?v=26';
 import { answersMatch, easyPinReason } from './grade.js';
 import { makeDemoData, seedPractice, DEMO_HINTS } from './demo-data.js?v=8';
 import { blobToDataUrl } from './image.js';
@@ -264,7 +264,7 @@ const supabaseApi = {
       series_step: s.series_step || null, series_unit: s.series_unit || null, series_no: s.series_no ?? null,
     }));
   },
-  // 057 걸음 시리즈로 정하기 / 빼기 (step null)
+  // 057 단원 문제집으로 정하기 / 빼기 (step null)
   async setSeries(id, step, unit, no) { ok(await (await client()).rpc('set_series', { p_set_id: id, p_step: step || null, p_unit: unit || null, p_no: no ?? null })); },
   async saveSet(s) {
     return ok(await (await client()).rpc('save_set', {
@@ -384,12 +384,13 @@ function load() {
   try { db = JSON.parse(localStorage.getItem(KEY)); } catch { /* ignore */ }
   if (!db) { db = makeDemoData(); save(db); }
   if (seedPractice(db)) save(db);
-  if (!db.seriesSeeded) {   // 057 걸음 시리즈 예시 (확통 Ⅰ. 경우의 수: 한 걸음 3회 · 두 걸음 2회 · 세 걸음 1회)
-    db.seriesSeeded = true;
+  if (!db.seriesSeeded2) {   // 058: 옛 이름(걸음 시리즈) 예시는 지우고 다시
+    db.sets = db.sets.filter((x) => !String(x.id).startsWith('demo-ser'));   // 057 단원 문제집 예시 (확통 Ⅰ. 경우의 수: STEP 1 3회 · STEP 2 2회 · STEP 3 1회)
+    db.seriesSeeded2 = true;
     const pool = db.problems.filter((q) => !q.twin_of && !q.practice).slice(18), at = new Date(Date.now() - 3 * 864e5).toISOString();
     const pick = (lo, hi, k) => { const xs = pool.filter((q) => (q.difficulty || 2) >= lo && (q.difficulty || 2) <= hi); return [0, 1, 2].map((j) => xs[(k + j) % xs.length].id).filter((v, i, a) => a.indexOf(v) === i); };
-    [[1, 1], [1, 2], [1, 3], [2, 1], [2, 2], [3, 1]].forEach(([st, no], i) => db.sets.push({ id: `demo-ser${i + 1}`, title: `경우의 수 ${['', '한', '두', '세'][st]} 걸음 ${no}회`, is_open: true, mode: 'timed',
-      subject: '확률과 통계', kind: '걸음 시리즈', series_step: st, series_unit: 'Ⅰ. 경우의 수', series_no: no, problem_ids: pick(st, st + 2, no), created_at: at }));
+    [[1, 1], [1, 2], [1, 3], [2, 1], [2, 2], [3, 1]].forEach(([st, no], i) => db.sets.push({ id: `demo-ser${i + 1}`, title: `경우의 수 STEP ${st} ${no}회`, is_open: true, mode: 'timed',
+      subject: '확률과 통계', kind: '단원 문제집', series_step: st, series_unit: 'Ⅰ. 경우의 수', series_no: no, problem_ids: pick(st, st + 2, no), created_at: at }));
     save(db);
   }
   if (!db.hintsSeeded) { for (const p of db.problems) if (!p.hints && DEMO_HINTS[p.body]) p.hints = DEMO_HINTS[p.body]; db.hintsSeeded = true; save(db); }
@@ -1189,8 +1190,8 @@ const demoApi = {
   },
   async setSeries(id, step, unit, no) {
     const db = load(), row = db.sets.find((x) => x.id === id); if (!row) return;
-    if (!step) { if (row.kind === '걸음 시리즈') row.kind = '실전 점검'; delete row.series_step; delete row.series_unit; delete row.series_no; }
-    else { if (!String(unit || '').trim()) throw new Error('단원을 적어 주세요.'); Object.assign(row, { series_step: step, series_unit: String(unit).trim().slice(0, 40), series_no: no ?? null, kind: '걸음 시리즈' }); }
+    if (!step) { if (row.kind === '단원 문제집' || row.kind === '걸음 시리즈') row.kind = '실전 점검'; delete row.series_step; delete row.series_unit; delete row.series_no; }
+    else { if (!String(unit || '').trim()) throw new Error('단원을 적어 주세요.'); Object.assign(row, { series_step: step, series_unit: String(unit).trim().slice(0, 40), series_no: no ?? null, kind: '단원 문제집' }); }
     save(db); return delay(null);
   },
   async setOpen(id, isOpen) { const db = load(); db.sets.find((x) => x.id === id).is_open = isOpen; save(db); },

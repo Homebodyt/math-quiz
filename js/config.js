@@ -44,9 +44,10 @@ export const setSort = (a, b) => {
     || (a.series_step && b.series_step ? (a.series_unit || '').localeCompare(b.series_unit || '', 'ko', { numeric: true }) || a.series_step - b.series_step || (a.series_no || 0) - (b.series_no || 0) : 0)
     || a.title.localeCompare(b.title, 'ko', { numeric: true });
 };
-// 057 걸음 시리즈 (단원마다 고정 문제지: 한 걸음 ★1~3 · 두 걸음 ★2~4 · 세 걸음 ★3~5)
-export const SERIES = [null, { name: '한 걸음', stars: '★1~3' }, { name: '두 걸음', stars: '★2~4' }, { name: '세 걸음', stars: '★3~5' }];
-export const SERIES_PASS = 70;   // 최근 3회 처음 점수 평균 이 % 이상 + 시간 목표 안이면 다음 걸음 추천
+// 057 단원 문제집 (058 이름: 단원마다 고정 문제지 STEP 1 ★1~3 · STEP 2 ★2~4 · STEP 3 ★3~5)
+export const SERIES = [null, { name: 'STEP 1', stars: '★1~3' }, { name: 'STEP 2', stars: '★2~4' }, { name: 'STEP 3', stars: '★3~5' }];
+export const SERIES_PASS = 70;   // 최근 3회 처음 점수 평균 이 % 이상 + 시간 목표 안이면 다음 STEP 추천
+export const SERIES_KIND = '단원 문제집';
 export const seriesLabel = (s) => (s.series_step ? `${SERIES[s.series_step].name}${s.series_no ? ` ${s.series_no}회` : ''}` : '');
 // 종류가 비어 있는 옛 문제지: 제목으로 짐작
 export const kindOf = (s) => s.kind || (/차시/.test(s.title) ? '학습지' : /보충/.test(s.title) ? '보충' : '실전 점검');

@@ -2107,7 +2107,7 @@ div.ser-head { cursor: default; }
 .tstep-1 { display: flex; align-items: center; gap: 8px; }
 .tstep-head { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; background: none; border: 0; padding: 4px 0; text-align: left; color: inherit; font: inherit; cursor: pointer; box-shadow: none; }
 .tstep-car { width: 12px; height: 12px; flex-shrink: 0; color: var(--muted); transition: transform .15s; }
-.tstep.open .tstep-car { transform: rotate(90deg); }
+.tstep.open > .tstep-1 .tstep-car { transform: rotate(90deg); }
 .tstep-t { display: flex; flex-direction: column; min-width: 0; }
 .tstep-t strong { font-size: .95rem; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tstep-t .small { font-size: .76rem; }
@@ -2121,3 +2121,10 @@ div.ser-head { cursor: default; }
 .tser .link { padding: 2px 2px; font-size: .78rem; flex-shrink: 0; }
 .tser .sw { padding: 2px 8px 2px 3px; font-size: .72rem; }
 .tser .sw .sw-knob { width: 12px; height: 12px; }
+.tsubj-list { margin-left: 14px; }
+.tsubj-list > li.tstep { padding: 4px 0 4px 8px; }
+.tsubj-list > li.tstep + li.tstep { border-top: 1px solid #f3ece0; }
+.tsubj-list .tstep-t strong { font-size: .9rem; }
+.tsubj-list .tstep-list { margin-left: 14px; }
+.tstep-head:hover, .tstep-head:focus, .tstep-head:active { background: none; box-shadow: none; }
+.tsubj-list .tstep-list { margin-left: 8px; }

@@ -1009,23 +1009,34 @@ function renderSets() {
       <div class="tset-2"><span class="muted small grow">${selS === 'all' ? esc(SUBJ_SHORT[subj(s)] || subj(s)) + ' · ' : ''}${esc(kindOf(s))} · ${info(s)}</span>${btns(s)}</div></li>`;
   // 단원 문제집: 회가 많아져도 짧게 — 단원 · STEP마다 한 줄(공개 n/m + 한꺼번에 공개), 누르면 회 목록
   const opened = stepOpen();
+  const CAR = '<svg class="tstep-car" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1.5 7 5 3 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const bulkSw = (k, on, n) => `<button class="sw ${on === n ? 'on' : on ? 'part' : ''}" data-bulk="${esc(k)}" title="한꺼번에 공개/비공개"><span class="sw-knob"></span>${on === n ? '모두 공개' : on ? `공개 ${on}/${n}` : '비공개'}</button>`;
   const step = (k) => {
     const g = list.filter((x) => stepKey(x) === k), s0 = g[0], on = g.filter((x) => x.is_open).length, open = opened.has(k);
-    const bulk = on === g.length ? 'on' : on ? 'part' : '';
     return `<li class="tstep${open ? ' open' : ''}">
-      <div class="tstep-1"><button class="tstep-head" data-step="${esc(k)}" aria-expanded="${open}"><svg class="tstep-car" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1.5 7 5 3 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <span class="tstep-t"><strong>${esc(s0.series_unit || '')} · STEP ${s0.series_step}</strong><span class="muted small">${selS === 'all' ? esc(SUBJ_SHORT[subj(s0)] || subj(s0)) + ' · ' : ''}${g.length}회${g.some((x) => x.live_on) ? ' · 수업 중' : ''}</span></span></button>
-        <button class="sw ${bulk === 'on' ? 'on' : ''}${bulk === 'part' ? ' part' : ''}" data-bulk="${esc(k)}" title="이 STEP의 회를 한꺼번에 공개/비공개"><span class="sw-knob"></span>${bulk === 'on' ? '모두 공개' : bulk === 'part' ? `공개 ${on}/${g.length}` : '비공개'}</button></div>
-      ${open ? `<ul class="tstep-list">${g.map((s) => `<li class="tser"><span class="tser-no">${liveTag(s)}${s.series_no}회</span><span class="muted small grow">${info(s)}</span>${btns(s, true)}${sw(s)}</li>`).join('')}</ul>` : ''}</li>`;
+      <div class="tstep-1"><button class="tstep-head" data-step="${esc(k)}" aria-expanded="${open}">${CAR}
+        <span class="tstep-t"><strong>${esc(s0.series_unit || '')} · STEP ${s0.series_step}</strong><span class="muted small">${g.length}회${g.some((x) => x.live_on) ? ' · 수업 중' : ''}</span></span></button>
+        ${bulkSw(k, on, g.length)}</div>
+      ${open ? `<ul class="tstep-list">${g.map((s) => `<li class="tser"><span class="tser-no">${liveTag(s)}${s.series_no}회</span><span class="muted small grow">${s.problem_ids.length}문항 · ${takers.get(s.id)?.size || 0}명</span>${btns(s, true)}${sw(s)}</li>`).join('')}</ul>` : ''}</li>`;
+  };
+  // 과목 한 줄(그 과목 단원 문제집 모두 공개/비공개) → 펼치면 단원 · STEP 줄 → 펼치면 회
+  const subjBlock = (k, sj) => {
+    const g = list.filter((x) => x.series_step && subj(x) === sj), on = g.filter((x) => x.is_open).length, open = opened.has(k);
+    const keys = [...new Set(g.map(stepKey))], units = new Set(g.map((x) => x.series_unit || '')).size;
+    return `<li class="tstep tsubj${open ? ' open' : ''}">
+      <div class="tstep-1"><button class="tstep-head" data-step="${esc(k)}" aria-expanded="${open}">${CAR}
+        <span class="tstep-t"><strong>${esc(sj)}</strong><span class="muted small">단원 ${units}개 · STEP ${keys.length}개 · ${g.length}회</span></span></button>
+        ${bulkSw(k, on, g.length)}</div>
+      ${open ? `<ul class="tstep-list tsubj-list">${keys.map(step).join('')}</ul>` : ''}</li>`;
   };
   const done = new Set();
   $('set-list').innerHTML = list.map((s, i) => {
     const head = grouped && (i === 0 || kindOf(list[i - 1]) !== kindOf(s)) ? `<li class="set-group">${esc(kindOf(s))}<span>${list.filter((x) => kindOf(x) === kindOf(s)).length}</span></li>` : '';
     if (!s.series_step) return head + row(s);
-    const k = stepKey(s);
+    const k = 'S|' + subj(s);
     if (done.has(k)) return head;
     done.add(k);
-    return head + step(k);
+    return head + subjBlock(k, subj(s));
   }).join('')
     || `<li class="muted">${state.sets.length ? '조건에 맞는 문제지가 없습니다.' : '문제지가 없습니다.'}</li>`;
 }
@@ -1043,12 +1054,13 @@ $('set-list').addEventListener('click', async (e) => {
   if (!b || (isViewer() && !b.dataset.live)) return;   // 동료 교사는 [수업]만
   try {
     if (b.dataset.bulk) {   // 모두 공개면 모두 비공개로, 아니면 모두 공개로
-      const g = state.sets.filter((x) => x.series_step && stepKey(x) === b.dataset.bulk);
+      const k = b.dataset.bulk, isSubj = k.startsWith('S|');
+      const g = state.sets.filter((x) => x.series_step && (isSubj ? (x.subject || '확률과 통계') === k.slice(2) : stepKey(x) === k));
       const to = !g.every((x) => x.is_open);
-      const [, unit, st] = b.dataset.bulk.split('|');
-      if (!confirm(`${unit} · STEP ${st}의 ${g.length}회를 모두 ${to ? '공개' : '비공개로'} 할까요?`)) return;
+      const [, a2, a3] = k.split('|'), name = isSubj ? `${a2} 단원 문제집` : `${a2} · STEP ${a3}`;
+      if (!confirm(`${name} ${g.length}회를 모두 ${to ? '공개' : '비공개로'} 할까요?`)) return;
       for (const s of g) if (!!s.is_open !== to) await api.setOpen(s.id, to);
-      toast(`STEP ${st} ${g.length}회를 모두 ${to ? '공개했어요' : '비공개로 했어요'}`);
+      toast(`${name} ${g.length}회를 모두 ${to ? '공개했어요' : '비공개로 했어요'}`);
     }
     else if (b.dataset.toggle) { const s = state.sets.find((x) => x.id === b.dataset.toggle); await api.setOpen(s.id, !s.is_open); }
     else if (b.dataset.live) { openLive(b.dataset.live); return; }

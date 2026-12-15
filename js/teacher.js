@@ -1,11 +1,10 @@
-import { api, isDemo, demoByUrl } from './api.js?v=54';
+import { api, isDemo, demoByUrl } from './api.js?v=55';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
 import { fracText } from './paper.js?v=9';
-import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars, DEFAULT_TARGET_GRADE, SUPABASE_URL, SUPABASE_ANON_KEY, classPoints, addBin, accBin, wAcc, ACC_NOTE, setSort, practiceStep } from './config.js?v=23';
-const STEP_NAMES = ['', '한 걸음', '두 걸음', '세 걸음'];
+import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars, DEFAULT_TARGET_GRADE, SUPABASE_URL, SUPABASE_ANON_KEY, classPoints, addBin, accBin, wAcc, ACC_NOTE, setSort, seriesLabel } from './config.js?v=25';
 
 const $ = (id) => document.getElementById(id);
 const state = { problems: [], sets: [], summary: [], tab: 'dash', last: null };
@@ -816,7 +815,7 @@ function renderBank() {
   const shown = list.slice(0, bankShown);
   $('bank-list').innerHTML = shown.map((p) => `
     <li class="problem-li"><div class="grow">
-      <div class="meta"><span class="pill blue">${esc(p.category)}</span><span class="pill">${p.kind === 'choice' ? '객관식' : '단답형'}</span>${p.label ? `<span class="pill">학습지 ${esc(p.label)}번</span>` : ''}<span class="pill diff-pill" title="난이도">${stars(p.difficulty)}</span>${p.practice ? `<span class="pill prac-pill" title="학생 유형별 연습에 보임">연습 · ${esc(p.subject || '확률과 통계')} · ${STEP_NAMES[practiceStep(p.difficulty, p.step)]}</span>` : ''}</div>
+      <div class="meta"><span class="pill blue">${esc(p.category)}</span><span class="pill">${p.kind === 'choice' ? '객관식' : '단답형'}</span>${p.label ? `<span class="pill">학습지 ${esc(p.label)}번</span>` : ''}<span class="pill diff-pill" title="난이도">${stars(p.difficulty)}</span>${p.practice ? `<span class="pill prac-pill" title="학생 유형별 연습에 보임">연습 · ${esc(p.subject || '확률과 통계')}</span>` : ''}</div>
       <div class="body">${fracText(p.body)}</div>
       ${p.image_url ? imgHtml(p.image_url, 'thumb') : bankImgs.has(p.id) ? imgHtml(bankImgs.get(p.id), 'thumb') : p.has_img ? `<div class="thumb-wait muted small" data-img-for="${esc(p.id)}">그림 불러오는 중…</div>` : ''}
       ${p.kind === 'choice' ? `<div class="small muted">${(p.choices || []).map((c, i) => `${CHOICE_MARKS[i]} ${fracText(c)}`).join('&nbsp;&nbsp; ')}</div>` : ''}
@@ -890,7 +889,6 @@ async function openProblemDialog(p, orig = null) {
   $('p-prac').checked = !orig && !!p?.practice;
   $('p-subj').value = p?.subject || localStorage.getItem('math-quiz-teacher-prac-subj') || '확률과 통계';
   $('p-subj-wrap').classList.toggle('hidden', !$('p-prac').checked);
-  $('p-step').value = p?.step ? String(p.step) : ''; $('p-step-wrap').classList.toggle('hidden', !$('p-prac').checked);
   if (orig) $('p-twin-note').innerHTML = `오답노트용 비슷한 문제예요. 원래 문제: <b>${esc(short(orig.body, 60))}</b><br>문제지에는 들어가지 않고, 이 문제를 틀린 학생이 해설을 본 뒤 1번 풀어요.`;
   $('p-body').value = p?.body || '';
   document.querySelectorAll('#p-choices input').forEach((inp, i) => { inp.value = p?.choices?.[i] ?? ''; });
@@ -906,7 +904,7 @@ async function openProblemDialog(p, orig = null) {
   $('dlg-problem').showModal();
 }
 $('btn-new-problem').addEventListener('click', () => openProblemDialog(null));
-$('p-prac').addEventListener('change', () => { $('p-subj-wrap').classList.toggle('hidden', !$('p-prac').checked); $('p-step-wrap').classList.toggle('hidden', !$('p-prac').checked); });
+$('p-prac').addEventListener('change', () => $('p-subj-wrap').classList.toggle('hidden', !$('p-prac').checked));
 $('form-problem').addEventListener('submit', async (e) => {
   e.preventDefault();
   const kind = $('p-kind').value;
@@ -919,7 +917,7 @@ $('form-problem').addEventListener('submit', async (e) => {
     hints: [$('p-hint1').value.trim(), $('p-hint2').value.trim()].filter(Boolean),
     label: $('p-label').value.trim() || null,
     difficulty: Number($('p-diff').value) || 2,
-    practice: !twinOrig && $('p-prac').checked, subject: $('p-subj').value, step: Number($('p-step').value) || null,
+    practice: !twinOrig && $('p-prac').checked, subject: $('p-subj').value,
   };
   if (p.practice) localStorage.setItem('math-quiz-teacher-prac-subj', p.subject);
   if (twinOrig) { p.twin_of = twinOrig.id; p.category = twinOrig.category; } else localStorage.setItem('math-quiz-teacher-diff', String(p.difficulty));
@@ -1006,7 +1004,7 @@ function renderSets() {
     <li class="tset">
       <div class="tset-1"><strong class="tset-title">${s.live_on ? '<span class="live-tag"><span class="live-dot"></span>수업 중</span> ' : ''}${esc(s.title)}</strong>
         <button class="sw ${s.is_open ? 'on' : ''}" data-toggle="${esc(s.id)}" aria-pressed="${!!s.is_open}" title="눌러서 공개/비공개 바꾸기"><span class="sw-knob"></span>${s.is_open ? '공개' : '비공개'}</button></div>
-      <div class="tset-2"><span class="muted small grow">${selS === 'all' ? esc(SUBJ_SHORT[subj(s)] || subj(s)) + ' · ' : ''}${esc(kindOf(s))} · ${s.problem_ids.length}문항${s.example_ids?.length ? ` + 예제 ${s.example_ids.length}` : ''}${s.challenge_ids?.length ? ` + 심화 ${s.challenge_ids.length}` : ''} · ${takers.get(s.id)?.size || 0}명</span>
+      <div class="tset-2"><span class="muted small grow">${selS === 'all' ? esc(SUBJ_SHORT[subj(s)] || subj(s)) + ' · ' : ''}${s.series_step ? `${esc(s.series_unit || '')} · ${seriesLabel(s)}` : esc(kindOf(s))} · ${s.problem_ids.length}문항${s.example_ids?.length ? ` + 예제 ${s.example_ids.length}` : ''}${s.challenge_ids?.length ? ` + 심화 ${s.challenge_ids.length}` : ''} · ${takers.get(s.id)?.size || 0}명</span>
         <button class="link small${s.live_on ? ' live-link' : ''}" data-live="${esc(s.id)}">${s.live_on ? '수업 화면' : '수업'}</button><button class="link small" data-edit="${esc(s.id)}">수정</button><button class="link small danger" data-del="${esc(s.id)}">삭제</button></div></li>`).join('')
     || `<li class="muted">${state.sets.length ? '조건에 맞는 문제지가 없습니다.' : '문제지가 없습니다.'}</li>`;
 }
@@ -1298,6 +1296,18 @@ $('s-picker').addEventListener('click', (e) => {
 // 예제 순서: 번호(label '예제 2' 의 2)대로, 번호가 없으면 고른 순서
 const exNum = (p) => { const m = /(\d+)/.exec(p?.label || ''); return m ? Number(m[1]) : 999; };
 const exOrder = (ids) => [...ids].sort((a, b) => exNum(state.problems.find((p) => p.id === a)) - exNum(state.problems.find((p) => p.id === b)));
+function syncSeries() {
+  const on = !!$('s-series').value;
+  document.querySelectorAll('.s-series-f').forEach((el) => el.classList.toggle('hidden', !on));
+  if (on) $('s-kind').value = '걸음 시리즈'; else if ($('s-kind').value === '걸음 시리즈') $('s-kind').value = '실전 점검';
+  if (on && !$('s-no').value) {   // 다음 회 번호
+    const u = $('s-unit').value.trim(), st = Number($('s-series').value);
+    const nos = state.sets.filter((x) => x.series_unit === u && x.series_step === st && x.id !== editingSet?.id).map((x) => x.series_no || 0);
+    if (u) $('s-no').value = (nos.length ? Math.max(...nos) : 0) + 1;
+  }
+}
+$('s-series').addEventListener('change', syncSeries);
+$('s-unit').addEventListener('change', () => { if (!editingSet?.series_no) $('s-no').value = ''; syncSeries(); });
 function openSetDialog(set, suppCategory) {
   editingSet = set || null;
   $('dlg-set-title').textContent = set ? '문제지 수정' : suppCategory ? `보충 문제지 만들기 · ${suppCategory}` : '문제지 만들기';
@@ -1310,6 +1320,11 @@ function openSetDialog(set, suppCategory) {
   // 종류: 기존 문제지는 그 종류, 보충은 '보충', 새 문제지는 마지막으로 고른 종류. 목록에 없는 종류도 직접 적을 수 있음
   $('kind-list').innerHTML = [...new Set([...KINDS, ...state.sets.map(kindOf)])].map((x) => `<option value="${esc(x)}"></option>`).join('');
   $('s-kind').value = set ? kindOf(set) : suppCategory ? '보충' : (localStorage.getItem('math-quiz-teacher-kind') || '학습지');
+  // 057 걸음 시리즈: 걸음 · 단원 · 회 (단원은 쓴 적 있는 것 제안, 새 회는 그 단원 · 걸음의 다음 번호)
+  $('s-series').value = set?.series_step ? String(set.series_step) : '';
+  $('unit-list').innerHTML = [...new Set(state.sets.map((x) => x.series_unit).filter(Boolean))].map((x) => `<option value="${esc(x)}"></option>`).join('');
+  $('s-unit').value = set?.series_unit || ''; $('s-no').value = set?.series_no ?? '';
+  syncSeries();
   pickedC = set ? [...(set.challenge_ids || [])] : [];
   pickedS = set ? { ...(set.challenge_stages || {}) } : {};
   pickedE = set ? [...(set.example_ids || [])] : [];
@@ -1353,7 +1368,10 @@ $('form-set').addEventListener('submit', async (e) => {
     localStorage.setItem('math-quiz-teacher-subject', $('s-subject').value);
     const kind = $('s-kind').value.trim() || '실전 점검';
     if (!editingSet) localStorage.setItem('math-quiz-teacher-kind', kind);
-    await api.saveSet({ id: editingSet?.id, title: $('s-title').value.trim(), is_open: $('s-open').checked, mode: 'timed', subject: $('s-subject').value, kind, problem_ids: ids, challenge_ids: [...pickedC], challenge_stages: Object.fromEntries(pickedC.map((id) => [id, stageOf(state.problems.find((p) => p.id === id) || { id })])), example_ids: exOrder(pickedE) });
+    const sstep = Number($('s-series').value) || null;
+    if (sstep && !$('s-unit').value.trim()) { $('s-error').textContent = '걸음 시리즈는 단원을 적어 주세요.'; return; }
+    const sid = await api.saveSet({ id: editingSet?.id, title: $('s-title').value.trim(), is_open: $('s-open').checked, mode: 'timed', subject: $('s-subject').value, kind: sstep ? '걸음 시리즈' : kind, problem_ids: ids, challenge_ids: [...pickedC], challenge_stages: Object.fromEntries(pickedC.map((id) => [id, stageOf(state.problems.find((p) => p.id === id) || { id })])), example_ids: exOrder(pickedE) });
+    if (sstep || editingSet?.series_step) await api.setSeries(sid || editingSet?.id, sstep, $('s-unit').value.trim(), Number($('s-no').value) || null);
     await loadAll(); fillFilters();
     $('dlg-set').close();
     setTab('sets');

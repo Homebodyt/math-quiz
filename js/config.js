@@ -35,17 +35,19 @@ export function wAccParts(b) {
   [...out].sort((x, y) => (y.raw - y.w) - (x.raw - x.w)).forEach((x) => { if (left > 0) { x.w++; left--; } });
   return out;
 }
-// 유형별 문제 단계 (056): problems.step(1 · 2 · 3), 비우면 ★로 — ★1~2 한 걸음 · ★3 두 걸음 · ★4~5 세 걸음. SQL practice_step과 같게
-export const practiceStep = (d, s) => s || ((d || 2) <= 2 ? 1 : d === 3 ? 2 : 3);
-// 다음 단계 권고 기준 (사용자 계획 1, 추천값): 그 단계 5문제 이상(문제가 더 적으면 전부) · 처음 답 70% 이상 · 목표 등급 시간 안(맞힌 문제 평균 ×1.1 미만)
-export const STEP_MIN_N = 5, STEP_ACC = 70;
 export const KINDS = ['학습지', '실전 점검', '보충'];
 // 문제지 순서 (2026-12 사용자: 차시가 섞여 보임): 종류(KINDS 순서, 새 종류는 뒤) → 과목 → 제목(숫자는 크기대로: 2차시 → 10차시)
 export const setSort = (a, b) => {
   const ki = (s) => { const i = KINDS.indexOf(kindOf(s)); return i < 0 ? 99 : i; };
   const si = (s) => { const i = SUBJECTS.indexOf(s.subject || '확률과 통계'); return i < 0 ? 99 : i; };
-  return ki(a) - ki(b) || kindOf(a).localeCompare(kindOf(b), 'ko') || si(a) - si(b) || a.title.localeCompare(b.title, 'ko', { numeric: true });
+  return ki(a) - ki(b) || kindOf(a).localeCompare(kindOf(b), 'ko') || si(a) - si(b)
+    || (a.series_step && b.series_step ? (a.series_unit || '').localeCompare(b.series_unit || '', 'ko', { numeric: true }) || a.series_step - b.series_step || (a.series_no || 0) - (b.series_no || 0) : 0)
+    || a.title.localeCompare(b.title, 'ko', { numeric: true });
 };
+// 057 걸음 시리즈 (단원마다 고정 문제지: 한 걸음 ★1~3 · 두 걸음 ★2~4 · 세 걸음 ★3~5)
+export const SERIES = [null, { name: '한 걸음', stars: '★1~3' }, { name: '두 걸음', stars: '★2~4' }, { name: '세 걸음', stars: '★3~5' }];
+export const SERIES_PASS = 70;   // 최근 3회 처음 점수 평균 이 % 이상 + 시간 목표 안이면 다음 걸음 추천
+export const seriesLabel = (s) => (s.series_step ? `${SERIES[s.series_step].name}${s.series_no ? ` ${s.series_no}회` : ''}` : '');
 // 종류가 비어 있는 옛 문제지: 제목으로 짐작
 export const kindOf = (s) => s.kind || (/차시/.test(s.title) ? '학습지' : /보충/.test(s.title) ? '보충' : '실전 점검');
 

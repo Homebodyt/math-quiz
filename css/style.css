@@ -430,18 +430,18 @@ body:has(#view-login:not(.hidden)) .topbar { display: none; }
 .set-meta { white-space: nowrap; }
 .set-tries { margin-top: 4px; }
 .set-tries .done-mark { margin: 2px 4px 2px 0; }
-#set-list > li > button { padding: 9px 12px; white-space: nowrap; flex-shrink: 0; }
+:is(#set-list, #ser-main .ser-sets) > li > button { padding: 9px 12px; white-space: nowrap; flex-shrink: 0; }
 @media (max-width: 380px) {
   #view-sets.card { padding: 13px 14px; }
-  #set-list > li { gap: 8px; }
-  #set-list .mode-pill { padding: 2px 6px; }
-  #set-list > li > button { padding: 9px 10px; }
+  :is(#set-list, #ser-main .ser-sets) > li { gap: 8px; }
+  :is(#set-list, #ser-main .ser-sets) .mode-pill { padding: 2px 6px; }
+  :is(#set-list, #ser-main .ser-sets) > li > button { padding: 9px 10px; }
   .set-meta { font-size: .8rem; }
 }
 /* 제목은 한 줄 전체, 그 아래 왼쪽에 정보 · 오른쪽에 버튼 */
-#set-list > li.set-row { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; row-gap: 4px; align-items: center; }
-#set-list > li.set-row > .set-title { grid-column: 1 / -1; }
-#set-list > li.set-row > .set-title { font-size: .95rem; letter-spacing: -.02em; word-break: keep-all; line-height: 1.4; }
+:is(#set-list, #ser-main .ser-sets) > li.set-row { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; row-gap: 4px; align-items: center; }
+:is(#set-list, #ser-main .ser-sets) > li.set-row > .set-title { grid-column: 1 / -1; }
+:is(#set-list, #ser-main .ser-sets) > li.set-row > .set-title { font-size: .95rem; letter-spacing: -.02em; word-break: keep-all; line-height: 1.4; }
 @media (max-width: 480px) { #view-sets.card { padding-left: 14px; padding-right: 14px; } }
 
 /* 교사: 학생 탭 */
@@ -702,17 +702,17 @@ label.field.inline-check { display: flex; flex-direction: row; white-space: nowr
   .topbar:has(.top-links) .tabs button { padding: 8px 2px 10px; }
 }
 /* 제출한 문제지: [다시 풀기][해설]을 세로로 쌓지 않고 가로로 작게 → 줄 높이가 안 늘어남 */
-#set-list .set-btns { flex-direction: row; gap: 5px; }
-#set-list .set-btns button { padding: 6px 10px; font-size: .85rem; line-height: 1.2; }
+:is(#set-list, #ser-main .ser-sets) .set-btns { flex-direction: row; gap: 5px; }
+:is(#set-list, #ser-main .ser-sets) .set-btns button { padding: 6px 10px; font-size: .85rem; line-height: 1.2; }
 /* 한 줄: 제목 / 둘째 줄: 정보 + 버튼 / 셋째 줄(제출한 뒤): 회차별 점수 */
-#set-list > li.set-row { row-gap: 6px; padding-top: 12px; padding-bottom: 12px; }
-#set-list > li.set-row > .set-meta { white-space: normal; min-width: 0; }
-#set-list > li.set-row > .set-tries { grid-column: 1 / -1; margin-top: 0; }
-#set-list > li.set-row > button { padding: 6px 14px; font-size: .88rem; line-height: 1.2; }
-#set-list > li.set-row { row-gap: 5px; padding-top: 10px; padding-bottom: 10px; }
-#set-list > li.set-row > .set-tries { display: flex; flex-wrap: wrap; gap: 4px; }
-#set-list > li.set-row > .set-tries .done-mark { margin: 0; line-height: 1.35; }
-#set-list > li.set-row .mode-pill { line-height: 1.3; }
+:is(#set-list, #ser-main .ser-sets) > li.set-row { row-gap: 6px; padding-top: 12px; padding-bottom: 12px; }
+:is(#set-list, #ser-main .ser-sets) > li.set-row > .set-meta { white-space: normal; min-width: 0; }
+:is(#set-list, #ser-main .ser-sets) > li.set-row > .set-tries { grid-column: 1 / -1; margin-top: 0; }
+:is(#set-list, #ser-main .ser-sets) > li.set-row > button { padding: 6px 14px; font-size: .88rem; line-height: 1.2; }
+:is(#set-list, #ser-main .ser-sets) > li.set-row { row-gap: 5px; padding-top: 10px; padding-bottom: 10px; }
+:is(#set-list, #ser-main .ser-sets) > li.set-row > .set-tries { display: flex; flex-wrap: wrap; gap: 4px; }
+:is(#set-list, #ser-main .ser-sets) > li.set-row > .set-tries .done-mark { margin: 0; line-height: 1.35; }
+:is(#set-list, #ser-main .ser-sets) > li.set-row .mode-pill { line-height: 1.3; }
 /* 난이도 별 */
 .pill.diff-pill { color: #9a6b12; letter-spacing: -.5px; }
 /* 대시보드 상자 3개 [차시/유형/학생][반][난이도]: 상자 이름은 안쪽 위에 작게 (학생 화면 상자와 같은 모양) */
@@ -722,18 +722,18 @@ label.field.inline-check { display: flex; flex-direction: row; white-space: nowr
 .dash-picks .pick-main { flex: 1 1 0; }
 .dash-picks .pick-cls { flex: 0 0 24%; }
 .dash-picks .pick-diff { flex: 0 0 29%; }
-#set-list > li.set-row > .set-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:is(#set-list, #ser-main .ser-sets) > li.set-row > .set-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 제출한 문제지: 정보 줄은 한 줄 전체, 버튼은 점수 줄 오른쪽 */
-#set-list > li.set-row.set-done > .set-meta { grid-column: 1 / -1; }
-#set-list > li.set-row.set-done > .set-tries { grid-column: 1; }
+:is(#set-list, #ser-main .ser-sets) > li.set-row.set-done > .set-meta { grid-column: 1 / -1; }
+:is(#set-list, #ser-main .ser-sets) > li.set-row.set-done > .set-tries { grid-column: 1; }
 /* 문제 풀이 아래: [목록으로][제출하기]를 오른쪽 아래에 나란히 */
 .solve-btns { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 14px; }
 .solve-btns button { flex: none; width: auto; margin: 0; }
 /* 폭이 넉넉하면(380px 이상) 제출한 문제지도 버튼을 정보 줄 오른쪽에 (안 푼 문제지의 [풀기]와 같은 높이), 좁은 폰은 점수 줄 오른쪽 */
 @media (min-width: 380px) {
-  #set-list > li.set-row.set-done > .set-meta { grid-column: 1; grid-row: 2; }
-  #set-list > li.set-row.set-done > .set-btns { grid-column: 2; grid-row: 2; }
-  #set-list > li.set-row.set-done > .set-tries { grid-column: 1 / -1; grid-row: 3; }
+  :is(#set-list, #ser-main .ser-sets) > li.set-row.set-done > .set-meta { grid-column: 1; grid-row: 2; }
+  :is(#set-list, #ser-main .ser-sets) > li.set-row.set-done > .set-btns { grid-column: 2; grid-row: 2; }
+  :is(#set-list, #ser-main .ser-sets) > li.set-row.set-done > .set-tries { grid-column: 1 / -1; grid-row: 3; }
 }
 /* 유형별 막대: 유형 이름은 위 한 줄에 왼쪽 정렬·전부 보이게(잘리면 줄바꿈), 그 아래 막대 + 정답률 */
 .bar-row, .axis { grid-template-columns: 1fr 128px; column-gap: 10px; row-gap: 3px; }
@@ -759,8 +759,8 @@ label.field.inline-check { display: flex; flex-direction: row; white-space: nowr
 .dlg-retry h2 { font-size: 1.05rem; margin: 0 0 4px; word-break: keep-all; }
 .retry-btns { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 10px; }
 .retry-btns button { width: 100%; margin: 0; }
-#set-list .retry-wait { font-size: .75rem; color: var(--text-2); align-self: center; white-space: nowrap; }
-#set-list .perfect-tag { font-size: .75rem; font-weight: 700; color: #fff; background: var(--good); padding: 1px 7px; border-radius: 2px; align-self: center; white-space: nowrap; }
+:is(#set-list, #ser-main .ser-sets) .retry-wait { font-size: .75rem; color: var(--text-2); align-self: center; white-space: nowrap; }
+:is(#set-list, #ser-main .ser-sets) .perfect-tag { font-size: .75rem; font-weight: 700; color: #fff; background: var(--good); padding: 1px 7px; border-radius: 2px; align-self: center; white-space: nowrap; }
 
 /* 해설 보고 이해했어요 / 모르겠어요 */
 .fb-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
@@ -970,20 +970,20 @@ body:has(.sets-view:not(.hidden)) main.wrap { padding-top: 0; }
 .live-card .muted { color: rgba(255, 255, 255, .75); }
 .live-card button.primary { background: #fff; color: #3d2340; box-shadow: none; }
 /* 문제지 하나 = 카드 하나 */
-#set-list { margin-top: 10px; }
-#set-list > li.set-row { background: var(--surface); border: none !important; border-radius: 20px; box-shadow: var(--shadow); padding: 14px 16px; margin-bottom: 10px; }
-#set-list > li.set-row > .set-title { font-size: 1rem; font-weight: 700; }
-#set-list > li.set-row > button, #set-list .set-btns button { padding: 8px 16px; font-size: .9rem; }
-#set-list .set-btns { gap: 6px; }
-#set-list .mode-pill { background: transparent; padding: 0; color: var(--text-2); font-size: inherit; }
-#set-list .subject-tag { color: var(--accent); }
+:is(#set-list, #ser-main .ser-sets) { margin-top: 10px; }
+:is(#set-list, #ser-main .ser-sets) > li.set-row { background: var(--surface); border: none !important; border-radius: 20px; box-shadow: var(--shadow); padding: 14px 16px; margin-bottom: 10px; }
+:is(#set-list, #ser-main .ser-sets) > li.set-row > .set-title { font-size: 1rem; font-weight: 700; }
+:is(#set-list, #ser-main .ser-sets) > li.set-row > button, :is(#set-list, #ser-main .ser-sets) .set-btns button { padding: 8px 16px; font-size: .9rem; }
+:is(#set-list, #ser-main .ser-sets) .set-btns { gap: 6px; }
+:is(#set-list, #ser-main .ser-sets) .mode-pill { background: transparent; padding: 0; color: var(--text-2); font-size: inherit; }
+:is(#set-list, #ser-main .ser-sets) .subject-tag { color: var(--accent); }
 .done-mark, .done-mark.more { border: none; background: #ffeee8; color: var(--accent); border-radius: 999px; padding: 2px 9px; font-size: .76rem; }
 .done-mark .done-score { font-weight: 700; }
 .done-mark .try-n { color: inherit; opacity: .75; }
-#set-list .perfect-tag { background: var(--good-soft); color: var(--good); border-radius: 999px; }
+:is(#set-list, #ser-main .ser-sets) .perfect-tag { background: var(--good-soft); color: var(--good); border-radius: 999px; }
 .try-bar { flex: 1 1 60px; min-width: 50px; height: 7px; border-radius: 9px; background: #ffe7df; overflow: hidden; align-self: center; }
 .try-bar i { display: block; height: 100%; border-radius: 9px; background: var(--btn-grad); }
-#set-list > li.set-row > .set-tries { align-items: center; }
+:is(#set-list, #ser-main .ser-sets) > li.set-row > .set-tries { align-items: center; }
 #set-empty { text-align: center; padding: 20px 0; }
 
 /* 내 기록 · 결과 */
@@ -1041,10 +1041,10 @@ table.data th { background: #fff1ec; }
 :root { --track: #fdf0ea; }
 dialog { border: none; border-radius: 22px; box-shadow: 0 24px 50px -20px rgba(120, 30, 60, .45); }
 /* 문제지 카드 왼쪽 색 띠: 안 푼 것 진한 주황 · 푼 것 연한 살구 · 다 맞음 초록 (사용자 요청) */
-#set-list > li.set-row { padding-left: 20px; }
-#set-list > li.set-todo { box-shadow: inset 6px 0 0 #f2795f, var(--shadow); }
-#set-list > li.set-done { box-shadow: inset 6px 0 0 #f7cfc2, var(--shadow); }
-#set-list > li.set-perfect { box-shadow: inset 6px 0 0 #7cc79e, var(--shadow); }
+:is(#set-list, #ser-main .ser-sets) > li.set-row { padding-left: 20px; }
+:is(#set-list, #ser-main .ser-sets) > li.set-todo { box-shadow: inset 6px 0 0 #f2795f, var(--shadow); }
+:is(#set-list, #ser-main .ser-sets) > li.set-done { box-shadow: inset 6px 0 0 #f7cfc2, var(--shadow); }
+:is(#set-list, #ser-main .ser-sets) > li.set-perfect { box-shadow: inset 6px 0 0 #7cc79e, var(--shadow); }
 /* 로고: 사차함수 곡선 (증감이 있지만 결국 올라감 — '수학 한 걸음', 사용자 선택) */
 svg.logo { width: 26px; height: 23px; flex: none; color: var(--accent); background: none; border-radius: 0; }
 body:has(.sets-view:not(.hidden)) .topbar svg.logo, .topbar:has(.top-links) svg.logo { color: #fff; }
@@ -1188,9 +1188,9 @@ dialog { box-shadow: 0 24px 50px -20px rgba(60, 40, 20, .45); }
 .done-mark, .done-mark.more { background: #f1e8da; color: var(--accent); }
 .try-bar { background: #ece4d6; }
 .try-bar i { background: #b9895a; }
-#set-list > li.set-todo { box-shadow: inset 6px 0 0 #b9895a, var(--shadow); }
-#set-list > li.set-done { box-shadow: inset 6px 0 0 #e6dccb, var(--shadow); }
-#set-list > li.set-perfect { box-shadow: inset 6px 0 0 #8fb59a, var(--shadow); }
+:is(#set-list, #ser-main .ser-sets) > li.set-todo { box-shadow: inset 6px 0 0 #b9895a, var(--shadow); }
+:is(#set-list, #ser-main .ser-sets) > li.set-done { box-shadow: inset 6px 0 0 #e6dccb, var(--shadow); }
+:is(#set-list, #ser-main .ser-sets) > li.set-perfect { box-shadow: inset 6px 0 0 #8fb59a, var(--shadow); }
 
 /* 로그인: 화면 전체 아이보리 */
 html:root:has(#view-login:not(.hidden)) { background: linear-gradient(180deg, #f1e9dc 0, rgba(241, 233, 220, 0) 90px) fixed, linear-gradient(160deg, #f1e9dc, #e2d3bd) fixed; }
@@ -1246,7 +1246,7 @@ body:has(.sets-view:not(.hidden)) #who { color: var(--text); background: rgba(25
 /* 교사 문제지 탭: 만들기 카드 / 거르기 상자 / 목록 카드를 따로 */
 #tab-sets > .card:first-child .url-line { margin-bottom: 0; }
 .t-filters-out { margin: 14px 0 10px; }
-#tab-sets #set-list > li:first-child { border-top: none; padding-top: 0; }
+#tab-sets :is(#set-list, #ser-main .ser-sets) > li:first-child { border-top: none; padding-top: 0; }
 #tab-sets > .card:first-child .card-head, #tab-bank > .card:first-child .card-head { margin-bottom: 0; }
 #tab-bank #bank-list > li:first-child { border-top: none; padding-top: 0; }
 #tab-bank .card-head { flex-wrap: nowrap; gap: 8px; } #tab-bank .card-head h2 { white-space: nowrap; } #tab-bank .bank-tools { flex-wrap: nowrap; }
@@ -1663,10 +1663,10 @@ details.acc[hidden] { display: none; }
 .viewer-note .link { margin: 0; white-space: nowrap; }
 body.viewer #tabs [data-tab="bank"], body.viewer #tabs [data-tab="students"],
 body.viewer #btn-new-set, body.viewer #btn-new-task, body.viewer .drive-card,
-body.viewer #set-list [data-edit], body.viewer #set-list [data-del],
+body.viewer :is(#set-list, #ser-main .ser-sets) [data-edit], body.viewer :is(#set-list, #ser-main .ser-sets) [data-del],
 body.viewer [data-supp], body.viewer [data-reset-pin],
 body.viewer [data-tk-edit], body.viewer [data-tk-del], body.viewer [data-del-sub] { display: none !important; }
-body.viewer #set-list [data-toggle], body.viewer [data-tk-open], body.viewer [data-tk-sched] { pointer-events: none; }
+body.viewer :is(#set-list, #ser-main .ser-sets) [data-toggle], body.viewer [data-tk-open], body.viewer [data-tk-sched] { pointer-events: none; }
 .col-form { display: flex; gap: 6px; margin-top: 10px; }
 .col-form input { flex: 1; min-width: 0; margin: 0; }
 .col-form #col-name { flex: .6; }
@@ -2006,32 +2006,35 @@ body.no-pen #view-focus .cl-problem { max-height: none; flex: 1; border-bottom: 
 /* 055 문제 은행 더 보기 · 그림 기다림 */
 .list > li.bank-more { justify-content: center; border-top: none; }
 .thumb-wait { padding: 6px 0; }
-/* 056 유형별 문제 3단계 */
-.pr-row { grid-template-areas: "name go" "bar go" "stat go" "steps go"; }
-.pr-steps { grid-area: steps; display: flex; align-items: center; gap: 4px; }
-.pr-steps i { width: 22px; height: 6px; border-radius: 3px; background: #e6dccb; }
-.pr-steps i.pass { background: #8fb59a; }
-.pr-steps i.cur { background: #8a5a2b; }
-.pr-steps i.done { background: #c9b79c; }
-.pr-steps i.none { background: none; border: 1px dashed #d8ccb8; height: 4px; }
-.pr-steps small { margin-left: 4px; color: #8a5a2b; font-size: .74rem; font-weight: 600; }
-.ps-list { display: flex; flex-direction: column; gap: 12px; }
-.ps-card.rec { box-shadow: inset 5px 0 0 #8a5a2b, var(--shadow); }
-.ps-card.empty { opacity: .6; }
-.ps-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.ps-head b { font-size: 1.02rem; }
-.ps-chip { margin-left: auto; font-size: .74rem; padding: 2px 9px; border-radius: 999px; background: #f1e9dc; color: #6b5440; white-space: nowrap; }
-.ps-chip.pass { background: #e3efe6; color: #2f6b45; }
-.ps-chip.rec { background: #8a5a2b; color: #fff; }
-.ps-chip.done { background: #efe7da; color: #7a6a58; }
-.ps-checks { list-style: none; margin: 10px 0 6px; padding: 0; display: grid; gap: 4px; font-size: .86rem; }
-.ps-checks li { display: flex; align-items: center; gap: 6px; color: var(--text-2); }
-.ps-checks li b { margin-left: auto; color: var(--text); }
-.ps-checks li.ok .ps-ic { color: #2f6b45; font-weight: 700; }
-.ps-ic { width: 16px; text-align: center; color: #b3a48f; }
-.ps-note { margin: 4px 0; }
-.ps-act { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
-.ps-foot { margin: 12px 4px; }
-.ps-msg { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: #f6efe4; font-size: .9rem; line-height: 1.5; }
-.ps-msg.pass { background: #e3efe6; color: #234f33; }
-#pr-sub .stairs { vertical-align: middle; margin-right: 4px; }
+
+/* 057 걸음 시리즈 */
+.td-ser { background: #efe4d2; color: #6b4a2a; }
+@media (min-width: 700px) { .home-menu.five { grid-template-columns: repeat(3, 1fr); } }
+@media (min-width: 1000px) { #view-home > .home-menu.five { grid-template-columns: 1fr; } }
+.ser-unit { padding-top: 12px; padding-bottom: 12px; }
+.ser-u { font-size: 1.05rem; margin: 0 0 8px; }
+.ser-step { border-top: 1px solid #efe6d8; }
+.ser-step.off { opacity: .55; }
+.ser-head { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; align-items: center; width: 100%; min-height: 0; margin: 0; padding: 10px 2px; background: none; border: 0; border-radius: 0; color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+div.ser-head { cursor: default; }
+.ser-name { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.ser-chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
+.ser-chip { font-size: .78rem; padding: 2px 7px; border-radius: 999px; border: 1px solid #e2d3bd; color: var(--text-2); background: var(--surface); white-space: nowrap; }
+.ser-chip i { font-style: normal; font-weight: 600; }
+.ser-chip.done { background: #f6ecd9; border-color: #e6d3b3; }
+.ser-chip.perfect { background: #e3efe6; border-color: #c4dccb; color: #2f6b42; }
+.ser-line { grid-column: 1 / -1; }
+.ser-ar { grid-column: 2; grid-row: 1; justify-self: end; color: var(--text-2); transition: transform .15s; }
+.ser-step.open .ser-ar { transform: rotate(90deg); }
+.ser-tag { font-size: .72rem; padding: 1px 8px; border-radius: 999px; font-weight: 600; }
+.ser-tag.rec { background: #8a5a2b; color: #fff; }
+.ser-tag.pass { background: #e3efe6; color: #2f6b42; }
+.ser-step.is-rec .ser-name b { color: #8a5a2b; }
+.ser-why { margin: 0 2px 6px; color: #8a5a2b; }
+.ser-sets { margin: 0 0 10px; }
+.ser-foot { margin: 8px 0 0; padding-top: 8px; border-top: 1px dashed #e6dccb; }
+.ser-note { margin: 4px 4px 16px; }
+.series-edit { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+#ser-main .ser-sets > li.set-row { box-shadow: none; border-radius: 0; margin: 0; padding: 10px 2px; border-top: 1px solid #f1eadf !important; background: none; }
+#ser-main .ser-step.is-rec { background: #fbf6ee; margin: 0 -10px; padding: 0 10px; border-radius: 12px; }
+#ser-main .ser-head, #ser-main .ser-head:hover, #ser-main .ser-head:active { background: transparent; box-shadow: none; }

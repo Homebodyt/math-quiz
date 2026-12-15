@@ -775,6 +775,12 @@ function renderClassNav() {
   const allAns = answeredCount() === current.problems.length && current.problems.length > 0;
   const cn = setCache.sets.find((x) => x.id === current.set.id)?.challenge_count || 0;
   $('cl-count').textContent = `답 ${answeredCount()} / ${current.problems.length}${allAns && cn && !current.onlyWrong ? ' · 내면 두 걸음 도전!' : ''}`;
+  // 2026-12 사용자(태블릿): 1번을 풀고 오른쪽 아래 [제출하기]를 다음 버튼처럼 누르게 됨 →
+  // 오른쪽 아래는 [다음 ▶](진하게), [제출하기]는 마지막 문제이거나 모두 답했을 때만
+  const last = current.idx === current.problems.length - 1, sub = last || allAns;
+  $('cl-next').classList.toggle('hidden', last);
+  $('cl-next').classList.toggle('primary', !sub);
+  $('cl-submit').classList.toggle('hidden', !sub);
 }
 function idleCheck() {
   if (current.mode !== 'class') return;

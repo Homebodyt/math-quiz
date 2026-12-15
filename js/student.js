@@ -592,7 +592,7 @@ async function enterClass(s) {
   if (f) applyPhase(f);
 }
 // ---------------- 수업 노트 (2026-12 사용자 요청: 대기 · 설명 시간에 필기, 서버가 아니라 이 기기에만) ----------------
-// 수업(문제지 + 수업 시작 시각)마다 노트 하나. 대기 화면 · 설명 화면(띄운 문제가 없을 때) · 풀이 중 [노트] 창에서 같은 노트.
+// 수업(문제지 + 수업 시작 시각)마다 노트 하나. 대기 화면 · 설명 화면(띄운 문제가 없을 때)에서 같은 노트(풀이 중 [노트] 버튼은 사용자 요청으로 뺌).
 // localStorage 'math-quiz-cnote:학번:문제지:수업시작' = {t, title, d}, 30일 · 20개까지. [이미지로 저장]은 그림 파일(아이패드: 공유 → 이미지 저장)
 const CNOTE_PFX = 'math-quiz-cnote:';
 let cnPad = null, cnKey = null, cnTitle = '', cnT = null;
@@ -615,8 +615,6 @@ function cnPrune() {   // 30일 지난 것 · 20개 넘는 것 지움
 }
 function noteTarget() {
   if (!PEN_DEVICE || !student) return null;
-  if (!$('cn-ov').classList.contains('hidden') && current?.mode === 'class' && !$('view-class').classList.contains('hidden'))
-    return { slot: 'cn-slot-ov', key: cnKeyOf(current.set.id, current.classLive || current.set.live_at), title: current.set.title };
   if (!$('view-wait').classList.contains('hidden') && waitSet) return { slot: 'cn-slot-wait', key: cnKeyOf(waitSet.id, waitSet.live_at), title: waitSet.title };
   if (!$('view-focus').classList.contains('hidden') && fx && !fx.pid && watch) return { slot: 'cn-slot-focus', key: cnKeyOf(watch.setId, watch.liveAt), title: watch.title };
   return null;
@@ -638,20 +636,6 @@ function placeNote() {
     $('cn-save').textContent = cnPad.isEmpty() ? '' : '이 기기에 저장됨 ✓';
   } else cnPad.layout();
 }
-function openNote() {
-  if (!PEN_DEVICE || current?.mode !== 'class') return;
-  tStop(); saveDraft();
-  $('cn-ov').classList.remove('hidden');
-  placeNote();
-}
-function closeNote() {
-  if ($('cn-ov').classList.contains('hidden')) return;
-  cnSaveNow();
-  $('cn-ov').classList.add('hidden');
-  tStart();
-}
-$('cl-note').addEventListener('click', openNote);
-$('cn-close').addEventListener('click', closeNote);
 document.addEventListener('visibilitychange', () => { if (document.hidden && cnKey) cnSaveNow(); });
 // 이미지로 저장: 흰 바탕 + 위에 제목 · 날짜 + 노트 (쓴 데까지)
 $('cn-img').addEventListener('click', async () => {
@@ -740,8 +724,6 @@ function openSolve() {
   const cls = current.mode === 'class';
   document.body.classList.add('in-class');
   $('cl-tag').classList.toggle('hidden', !cls);
-  $('cl-note').classList.toggle('hidden', !(cls && PEN_DEVICE));
-  $('cn-ov').classList.add('hidden');
   $('cl-title').textContent = current.set.title;
   $('cl-who').textContent = `${student.no} ${student.name}`;
   $('cl-error').textContent = '';
@@ -765,7 +747,6 @@ function openSolve() {
   }, 500);
 }
 function leaveClass() {
-  if (!$('cn-ov').classList.contains('hidden')) { cnSaveNow(); $('cn-ov').classList.add('hidden'); }
   awayAt = 0; clearTimeout(blurTimer); blurTimer = null;
   tStop();
   clearInterval(classTimer); classTimer = null;
@@ -1347,7 +1328,7 @@ function tStop() {
   current.times[p.id] = (current.times[p.id] || 0) + (performance.now() - current.viewAt) / 1000;
   current.viewAt = null;
 }
-function tStart() { if (inSolve() && document.visibilityState === 'visible' && !current.viewAt && !$('view-class').classList.contains('cc-on') && $('cn-ov').classList.contains('hidden')) current.viewAt = performance.now(); }
+function tStart() { if (inSolve() && document.visibilityState === 'visible' && !current.viewAt && !$('view-class').classList.contains('cc-on')) current.viewAt = performance.now(); }
 const curSec = (p) => (current.times?.[p.id] || 0) + (current.viewAt && current.problems[current.idx] === p ? (performance.now() - current.viewAt) / 1000 : 0);
 const fmtClock = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 function tickClock() { if (inSolve()) $('cl-clock').textContent = fmtClock(Math.floor(curSec(current.problems[current.idx]))); }
@@ -2651,7 +2632,6 @@ setupBack(() => {
   const cur = VIEWS.find((v) => !$(v).classList.contains('hidden'));
   if (!student || cur === 'view-home' || cur === 'view-login') return false;
   if (cur === 'view-focus') return true;   // 선생님 설명 중: 뒤로 버튼으로 못 나감 (설명이 끝나면 저절로)
-  if (cur === 'view-class' && !$('cn-ov').classList.contains('hidden')) { closeNote(); return true; }
   if (cur === 'view-class') { $('cl-list').click(); return true; }
   if (cur === 'view-wait') { $('wt-list').click(); return true; }   // 푸는 중: '목록으로 나갈까요?' 확인
   if (cur === 'view-task') { $('tk-back').click(); return true; }

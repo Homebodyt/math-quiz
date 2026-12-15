@@ -769,8 +769,8 @@ const conceptOf = (p) => current?.concepts?.get(p.category) || '';
 // '- 이름: 설명' 요점 · '예: ' 예시 · 그 밖은 보통 줄
 // 식은 중간에서 줄이 안 바뀌게: '→' 뒤 식(쉼표마다 한 덩어리)을 묶음 (사용자: 예시 식이 × 뒤에서 끊겨 보기 안 좋음)
 const HANGUL = /[가-힣]/;
-// 짧은 괄호 덩어리 '(반대 경우)' · '(x = x′ + 1)'는 안 끊김 (분수가 있는 줄은 분수 찾기를 깨지 않게 그대로)
-const mt = (t) => (t.includes('/') ? mathText(t) : t.split(/(\([^()]{1,12}\))/).map((c, k) => (k % 2 ? `<span class="nw">${mathText(c)}</span>` : mathText(c))).join(''));
+// 짧은 괄호 덩어리 '(반대 경우)' · 'P(X = a)'(앞 글자 P · E · V도 함께 — 떨어지면 P가 기울어짐) · '(x = x′ + 1)'는 안 끊김 (분수가 있는 줄은 분수 찾기를 깨지 않게 그대로)
+const mt = (t) => (t.includes('/') ? mathText(t) : t.split(/([A-Za-z]?\([^()]{1,12}\))/).map((c, k) => (k % 2 ? `<span class="nw">${mathText(c)}</span>` : mathText(c))).join(''));
 const nw = (t) => (HANGUL.test(t) && t.length > 12 ? mt(t) : `<span class="nw">${mathText(t)}</span>`);   // 긴 한글 문장은 그냥 흘림
 // 쉼표로 나누되 괄호 안의 쉼표는 그대로: B(12, 1/6)이 둘로 갈라져 괄호 짝이 깨지지 않게
 function splitTop(t) {

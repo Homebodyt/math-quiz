@@ -579,7 +579,8 @@ const demoApi = {
     if (demoPhase(s) === 'wait') return delay([]);   // 051: 풀이 시작 전엔 문제를 주지 않음
     return delay(s.problem_ids.map((pid, i) => {
       const p = db.problems.find((x) => x.id === pid);
-      return { id: p.id, position: i + 1, category: p.category, kind: p.kind, body: p.body, choices: p.choices, image_url: p.image_url || null, label: p.label || null, hints: p.hints || null };
+      return { id: p.id, position: i + 1, category: p.category, kind: p.kind, body: p.body, choices: p.choices, image_url: p.image_url || null, label: p.label || null, hints: p.hints || null,
+        difficulty: s.series_step ? (p.difficulty || 2) : null };   // 060
     }));
   },
   async getConcepts(cats) {   // 059 개념 카드

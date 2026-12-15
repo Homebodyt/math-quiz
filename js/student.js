@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=58';
+import { api, isDemo, demoByUrl } from './api.js?v=59';
 import { problemHtml, bodyHtml, mathText, fracText } from './paper.js?v=10';
 import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
@@ -696,6 +696,8 @@ function showConceptCard(p) {
     ${conceptHtml(conceptOf(p))}<button type="button" class="cc-go" data-cc-go>문제 풀기 ›</button></div>`;
   $('cl-problem').scrollTop = 0;
 }
+// 060: 단원 문제집만 난이도 ★ (서버가 그때만 difficulty를 줌 — 수업 학습지 · 실전 점검은 시험처럼 없음)
+const starsHtml = (p) => (p.difficulty ? `<div class="q-stars" aria-label="난이도 별 ${p.difficulty}개">${'★'.repeat(p.difficulty)}<span class="off">${'★'.repeat(5 - p.difficulty)}</span></div>` : '');
 function showClassProblem() {
   const i = current.idx, p = current.problems[i];
   $('view-class').classList.remove('cc-on');
@@ -707,7 +709,7 @@ function showClassProblem() {
     renderClassNav();
     return;   // 개념을 읽는 시간은 문제 시간에 안 넣음
   }
-  $('cl-problem').innerHTML = problemHtml(p, p.label, current.answers[p.id]) + '<div id="cl-hint" class="cl-hint"></div>';
+  $('cl-problem').innerHTML = problemHtml(p, p.label, current.answers[p.id], starsHtml(p)) + '<div id="cl-hint" class="cl-hint"></div>';
   renderHint(p);
   $('cl-problem').scrollTop = 0;
   if (PEN_DEVICE) getPad().load(current.works[p.id] || '');

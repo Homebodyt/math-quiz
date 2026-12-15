@@ -2079,3 +2079,6 @@ div.ser-head { cursor: default; }
 @media (orientation: landscape) and (min-width: 900px) {
   #view-class.cc-on .cl-problem { width: 100%; border-right: 0; }
 }
+/* 060 단원 문제집 난이도 ★ */
+.q-stars { font-size: .78em; letter-spacing: .08em; color: #b9895a; line-height: 1; margin-bottom: .45em; font-family: system-ui, sans-serif; }
+.q-stars .off { color: #e6dccb; }

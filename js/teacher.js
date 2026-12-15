@@ -1855,7 +1855,8 @@ $('day-code').addEventListener('click', async (e) => {
   } catch (err) { fail(err); b.disabled = false; }
 });
 // 2026-12 사용자: 문제지 목록처럼 과목마다 접기(과목 = 연결 문제지의 과목, 없으면 '기타'), 안에서는 차시 숫자 순서
-const DECK_PREFIX = /^\s*\[\s*수업\s*자료\s*\]\s*/;   // PDF 파일 이름 앞 '[수업자료]'는 빼고 제목으로
+const DECK_PREFIX = /^[\s_\-]*[\[(【〔<]?\s*수업\s*자료\s*[\])】〕>]?[\s_\-:·]*/;   // PDF 파일 이름 앞 '[수업자료]'('(수업 자료)' · '수업자료_' 등도)는 빼고 제목으로
+const deckName = (t) => t.replace(/\.pdf$/i, '').replace(DECK_PREFIX, '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
 function drawDecks() {
   const set = (id) => state.sets.find((x) => x.id === id);
   const subjOf = (d) => set(d.set_id)?.subject || (set(d.set_id) ? '확률과 통계' : '기타');
@@ -1914,6 +1915,7 @@ function openDeckDialog(d) {
   $('dk-file-row').classList.toggle('hidden', !!d);
   $('dk-file').required = !d;
   $('dk-title').value = d?.title || '';
+  $('dk-title').dataset.auto = '';
   deckSetOptions(d?.set_id || '');
   $('dk-progress').textContent = ''; $('dk-error').textContent = '';
   $('dk-save').textContent = d ? '저장' : '올리기'; $('dk-save').disabled = false;
@@ -1923,13 +1925,20 @@ function openDeckDialog(d) {
 }
 $('btn-new-deck').addEventListener('click', () => openDeckDialog(null));
 $('dk-file').addEventListener('change', () => {
-  const f = $('dk-file').files[0];
-  if (f && !$('dk-title').value.trim()) $('dk-title').value = f.name.replace(/\.pdf$/i, '').replace(DECK_PREFIX, '').slice(0, 80);
+  const f = $('dk-file').files[0], t = $('dk-title');
+  if (!f || (t.value.trim() && t.value !== t.dataset.auto)) return;   // 직접 쓴 제목은 그대로, 비었거나 저절로 넣은 제목이면 새 파일 이름으로
+  t.value = t.dataset.auto = deckName(f.name);
+  // '6차시 …'로 시작하면 같은 'N차시'로 시작하는 학습지가 하나뿐일 때 연결 문제지로 골라 둠
+  const m = t.value.match(/^(\d+)\s*차시/);
+  if (m && !$('dk-set').value) {
+    const hit = state.sets.filter((x) => !x.series_step && new RegExp(`^${m[1]}\\s*차시`).test(x.title));
+    if (hit.length === 1) { $('dk-set').value = hit[0].id; deckExRows(); }
+  }
 });
 $('form-deck').addEventListener('submit', async (e) => {
   e.preventDefault();
   $('dk-error').textContent = '';
-  const title = $('dk-title').value.trim(), setId = $('dk-set').value || null;
+  const title = $('dk-title').value.replace(DECK_PREFIX, '').trim(), setId = $('dk-set').value || null;
   const btn = $('dk-save'); btn.disabled = true;
   try {
     if (editingDeck) { await api.updateDeck(editingDeck.id, title, setId, $('dk-ex').classList.contains('hidden') ? null : deckExMarks()); toast('저장했어요'); }

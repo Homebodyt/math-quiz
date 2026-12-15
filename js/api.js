@@ -1,7 +1,7 @@
 // 데이터 저장소: Supabase(실제 운영) 또는 데모(브라우저 localStorage)
 import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, RETRY_DAYS, kstDay, kindOf, GRADE_CUTS, TIME_MIN_TAKERS, TIME_EST_WEIGHT, timeEst, blendTargets, timeRatio } from './config.js?v=27';
 import { answersMatch, easyPinReason } from './grade.js';
-import { makeDemoData, seedPractice, DEMO_HINTS } from './demo-data.js?v=8';
+import { makeDemoData, seedPractice, DEMO_HINTS, DEMO_CONCEPTS } from './demo-data.js?v=9';
 import { blobToDataUrl } from './image.js';
 
 // 주소 끝에 ?demo 를 붙이면 실제 사이트에서도 데모(가짜 학생 데이터, 이 브라우저에만 저장)로 봄. ?demo=0 이면 끝냄
@@ -48,6 +48,7 @@ const supabaseApi = {
   // 학생
   async listOpenSets() { return ok(await (await client()).rpc('get_open_sets')); },
   async getSetProblems(setId) { return ok(await (await client()).rpc('get_set_problems', { p_set_id: setId })); },
+  async getConcepts(cats) { return ok(await (await client()).rpc('get_concepts', { p_categories: [...new Set(cats)] })); },   // 059 개념 카드
   async studentConsent(no, name, pin, ver = null) { return unwrap(ok(await (await client()).rpc('student_consent', { p_no: no, p_name: name, p_pin: pin, p_ver: ver }))); },
   async checkStudent(no, name, pin, create = false) {
     return unwrap(ok(await (await client()).rpc('check_student', { p_no: no, p_name: name, p_pin: pin, p_create: create })));
@@ -580,6 +581,10 @@ const demoApi = {
       const p = db.problems.find((x) => x.id === pid);
       return { id: p.id, position: i + 1, category: p.category, kind: p.kind, body: p.body, choices: p.choices, image_url: p.image_url || null, label: p.label || null, hints: p.hints || null };
     }));
+  },
+  async getConcepts(cats) {   // 059 개념 카드
+    const want = new Set(cats);
+    return delay(Object.entries(DEMO_CONCEPTS).filter(([k]) => want.has(k)).map(([category, body]) => ({ category, body })));
   },
   async studentConsent(no, name, pin, ver = null) {
     if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('처음 화면에서 비밀번호를 먼저 정하세요.');

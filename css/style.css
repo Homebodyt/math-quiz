@@ -1653,7 +1653,7 @@ details.acc[hidden] { display: none; }
 
 /* 위아래 분수 (paper.js mathText, 2026-12 사용자 요청) */
 .frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 .12em; line-height: 1.15; font-size: .92em; }
-.frac > .fn { padding: 0 .18em .06em; border-bottom: 1px solid currentColor; }
+.frac > .fn { align-self: stretch; text-align: center; padding: 0 .18em .06em; border-bottom: 1px solid currentColor; }   /* 059: 줄은 분자 · 분모 중 긴 쪽만큼 */
 .frac > .fd { padding: .06em .18em 0; }
 .frac sup, .frac sub { line-height: 0; }
 
@@ -2063,3 +2063,19 @@ div.ser-head { cursor: default; }
 .ser-cont .chal-in b { font-size: 1.05rem; }
 .chal-card .chal-in .muted b { color: #f1e9dc; }
 .chal-card .soft { width: auto; white-space: nowrap; }
+
+/* 059 개념 카드 (단원 문제집 STEP 1) */
+#view-class.cc-on .cl-padbox { display: none; }
+.concept-card { max-width: 34em; margin: 4px auto 0; background: #fff; border: 1px solid #e6dccb; border-top: 4px solid #b9895a; border-radius: 14px; padding: 14px 18px 16px; display: flex; flex-direction: column; gap: 6px; }
+.cc-h, .cc-t { font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
+.cc-h { font-size: .78rem; font-weight: 700; color: #8a5a2b; letter-spacing: .04em; }
+.cc-t { font-size: 1.12rem; font-weight: 700; color: #3a2f25; margin-bottom: 2px; }
+.cc-body p { margin: 0 0 .35em; }
+.cc-body p.cc-ex { margin-top: .4em; padding: 6px 10px; background: #f6efe2; border-radius: 8px; }
+.cc-go { align-self: flex-end; width: auto; margin-top: 8px; padding: 9px 20px; }
+.cc-mini { align-self: stretch; border: 1px solid #e6dccb; border-radius: 12px; padding: 6px 12px; font-size: .88em; background: #fffdf8; }
+.cc-mini > summary { cursor: pointer; font-size: .82rem; font-weight: 700; color: #8a5a2b; font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
+.cc-mini[open] > summary { margin-bottom: 4px; }
+@media (orientation: landscape) and (min-width: 900px) {
+  #view-class.cc-on .cl-problem { width: 100%; border-right: 0; }
+}

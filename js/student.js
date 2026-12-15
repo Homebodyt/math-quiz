@@ -1,5 +1,5 @@
-import { api, isDemo, demoByUrl } from './api.js?v=57';
-import { problemHtml, bodyHtml, mathText, fracText } from './paper.js?v=9';
+import { api, isDemo, demoByUrl } from './api.js?v=58';
+import { problemHtml, bodyHtml, mathText, fracText } from './paper.js?v=10';
 import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
 import { resizeImage } from './image.js?v=2';
@@ -406,9 +406,11 @@ async function onSetClick(ev) {
       if (!pick) { b.disabled = false; return; }
       if (pick === 'wrong') { onlyWrong = true; problems = problems.filter((p) => wrong.has(p.id)); }
     }
-    current = { set: { id: b.dataset.set, title: b.dataset.title }, mode: 'solo', problems, answers: { ...(resume?.answers || {}) },
+    const concepts = setCache.sets.find((x) => x.id === b.dataset.set)?.series_step === 1 ? await fetchConcepts(problems) : null;   // 059
+    current = { set: { id: b.dataset.set, title: b.dataset.title }, mode: 'solo', problems, concepts, answers: { ...(resume?.answers || {}) },
       works: PEN_DEVICE ? { ...(resume?.works || {}) } : {}, times: { ...(resume?.times || {}) }, hints: { ...(resume?.hints || {}) },
-      idx: Math.min(resume?.idx || 0, problems.length - 1), done: false, onlyWrong };
+      idx: Math.min(resume?.idx || 0, problems.length - 1), done: false, onlyWrong,
+      cSeen: [...(resume?.cSeen || [])], cAuto: !b.closest('li.set-done') };   // 059: 처음 푸는 회만 개념 카드가 저절로
     openSolve();
   } catch (e) {
     if (isAuthError(e.message)) { authFailed(e.message); return; }
@@ -441,12 +443,20 @@ function labelOf(p, i) { return p?.label || String(i + 1); }
 function renderHint(p) {
   const box = $('cl-hint'); if (!box) return;
   const hs = Array.isArray(p.hints) ? p.hints.filter((h) => String(h || '').trim()) : [];
-  if (!hs.length) { box.innerHTML = ''; return; }
+  const cc = conceptOf(p);
+  const ccHtml = cc ? `<details class="cc-mini"><summary>개념 보기 · ${esc(p.category)}</summary>${conceptHtml(cc)}</details>` : '';
+  if (!hs.length) { box.innerHTML = ccHtml; return; }
   const n = Math.min(current.hints?.[p.id] || 0, hs.length);
-  box.innerHTML = hs.slice(0, n).map((h, k) => `<div class="hint-card"><div class="hint-h">힌트 ${k + 1}${k === 0 ? ' · 쓸 개념' : ' · 첫 줄'}</div><div class="paper-text">${expHtml(h)}</div></div>`).join('')
+  box.innerHTML = ccHtml + hs.slice(0, n).map((h, k) => `<div class="hint-card"><div class="hint-h">힌트 ${k + 1}${k === 0 ? ' · 쓸 개념' : ' · 첫 줄'}</div><div class="paper-text">${expHtml(h)}</div></div>`).join('')
     + (n < hs.length ? `<button type="button" class="hint-btn soft" data-hint="${n + 1}">${n ? '힌트 하나 더 보기' : '막혔어요 · 힌트 보기'} (${n + 1}/${hs.length})</button>` : '');
 }
 $('cl-problem').addEventListener('click', (ev) => {
+  if (ev.target.closest('[data-cc-go]')) {
+    const p = current.problems[current.idx];
+    (current.cSeen ||= []).includes(p.category) || current.cSeen.push(p.category);
+    saveDraft(); showClassProblem();
+    return;
+  }
   const hb = ev.target.closest('[data-hint]');
   if (hb) {
     const p = current.problems[current.idx];
@@ -511,7 +521,7 @@ function saveDraft() {
   const times = {};   // 지금 보고 있는 문제에 쓴 시간까지
   for (const p of current.problems) { const v = curSec(p); if (v) times[p.id] = Math.round(v * 10) / 10; }
   const d = { pids: current.problems.map((p) => p.id), mode: current.mode, onlyWrong: !!current.onlyWrong, answers: current.answers,
-    works: current.works, idx: current.idx, times, hints: current.hints || {}, savedAt: Date.now() };
+    works: current.works, idx: current.idx, times, hints: current.hints || {}, cSeen: current.cSeen || [], savedAt: Date.now() };
   if (current.mode === 'class') Object.assign(d, { classLive: current.classLive, awayN: current.awayN || 0, awaySecs: current.awaySecs || 0 });
   try { localStorage.setItem(draftKey(current.set.id), JSON.stringify(d)); } catch { /* 저장 공간 부족 등은 무시 */ }
 }
@@ -668,8 +678,35 @@ function leaveClass() {
   clearTimeout(workTimer);
   document.body.classList.remove('in-class');
 }
+// 059 개념 카드 (2026-12 사용자: 단원 문제집 STEP 1은 처음 공부 → 유형서처럼 개념을 먼저 보고 문제로)
+// 유형마다 처음 보는 문제 앞에 한 번(처음 푸는 회만), 문제 아래 [개념 보기]로 언제든 다시. 개념은 정답과 상관없어 미리 보여도 됨
+// 풀기 화면을 열기 전에 받음(문제가 먼저 보였다가 카드로 바뀌지 않게), 3초 넘거나 실패하면 카드 없이
+async function fetchConcepts(problems) {
+  try {
+    const rows = await Promise.race([api.getConcepts(problems.map((p) => p.category)), new Promise((r) => setTimeout(() => r(null), 3000))]);
+    return rows?.length ? new Map(rows.map((r) => [r.category, r.body])) : null;
+  } catch { return null; }
+}
+const conceptOf = (p) => current?.concepts?.get(p.category) || '';
+const conceptHtml = (body) => `<div class="paper-text cc-body">${String(body).split('\n').map((l) => l.trim()
+  ? `<p${/^예\s*:/.test(l.trim()) ? ' class="cc-ex"' : ''}>${mathText(l)}</p>` : '').join('')}</div>`;
+function showConceptCard(p) {
+  $('view-class').classList.add('cc-on');
+  $('cl-problem').innerHTML = `<div class="concept-card"><div class="cc-h">개념 정리</div><div class="cc-t">${esc(p.category)}</div>
+    ${conceptHtml(conceptOf(p))}<button type="button" class="cc-go" data-cc-go>문제 풀기 ›</button></div>`;
+  $('cl-problem').scrollTop = 0;
+}
 function showClassProblem() {
   const i = current.idx, p = current.problems[i];
+  $('view-class').classList.remove('cc-on');
+  if (current.cAuto && conceptOf(p) && !(current.cSeen ||= []).includes(p.category)) {
+    showConceptCard(p);
+    $('cl-prev').disabled = i === 0;
+    $('cl-next').disabled = i === current.problems.length - 1;
+    $('cl-pos').textContent = `${i + 1} / ${current.problems.length}`;
+    renderClassNav();
+    return;   // 개념을 읽는 시간은 문제 시간에 안 넣음
+  }
   $('cl-problem').innerHTML = problemHtml(p, p.label, current.answers[p.id]) + '<div id="cl-hint" class="cl-hint"></div>';
   renderHint(p);
   $('cl-problem').scrollTop = 0;
@@ -1161,7 +1198,7 @@ function tStop() {
   current.times[p.id] = (current.times[p.id] || 0) + (performance.now() - current.viewAt) / 1000;
   current.viewAt = null;
 }
-function tStart() { if (inSolve() && document.visibilityState === 'visible' && !current.viewAt) current.viewAt = performance.now(); }
+function tStart() { if (inSolve() && document.visibilityState === 'visible' && !current.viewAt && !$('view-class').classList.contains('cc-on')) current.viewAt = performance.now(); }
 const curSec = (p) => (current.times?.[p.id] || 0) + (current.viewAt && current.problems[current.idx] === p ? (performance.now() - current.viewAt) / 1000 : 0);
 const fmtClock = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 function tickClock() { if (inSolve()) $('cl-clock').textContent = fmtClock(Math.floor(curSec(current.problems[current.idx]))); }

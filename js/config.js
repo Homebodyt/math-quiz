@@ -48,7 +48,7 @@ export const setSort = (a, b) => {
 export const SERIES = [null, { name: 'STEP 1', stars: '★1~3' }, { name: 'STEP 2', stars: '★2~4' }, { name: 'STEP 3', stars: '★3~5' }];
 export const SERIES_PASS = 70;   // 최근 3회 처음 점수 평균 이 % 이상 + 시간 목표 안이면 다음 STEP 추천
 export const SERIES_KIND = '단원 문제집';
-export const seriesLabel = (s) => (s.series_step ? `${SERIES[s.series_step].name}${s.series_no ? ` ${s.series_no}회` : ''}` : '');
+export const seriesLabel = (s) => (s.series_step ? `${SERIES[s.series_step].name}${s.series_no ? ` · ${s.series_no}회` : ''}` : '');
 // 종류가 비어 있는 옛 문제지: 제목으로 짐작
 export const kindOf = (s) => s.kind || (/차시/.test(s.title) ? '학습지' : /보충/.test(s.title) ? '보충' : '실전 점검');
 

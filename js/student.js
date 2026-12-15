@@ -1,10 +1,10 @@
-import { api, isDemo, demoByUrl } from './api.js?v=56';
+import { api, isDemo, demoByUrl } from './api.js?v=57';
 import { problemHtml, bodyHtml, mathText, fracText } from './paper.js?v=9';
 import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
 import { resizeImage } from './image.js?v=2';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
-import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay, GRADE_CUTS, DEFAULT_TARGET_GRADE, TIME_MIN_TAKERS, timeRatio, classPoints, CONSENT_VER, addBin, wAcc, wAccParts, ACC_NAMES, setSort, SERIES, SERIES_PASS } from './config.js?v=26';
+import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay, GRADE_CUTS, DEFAULT_TARGET_GRADE, TIME_MIN_TAKERS, timeRatio, classPoints, CONSENT_VER, addBin, wAcc, wAccParts, ACC_NAMES, setSort, SERIES, SERIES_PASS } from './config.js?v=27';
 
 const $ = (id) => document.getElementById(id);
 // 데모(?demo)는 다른 이름으로 저장 → 실제 로그인 정보와 섞이지 않음
@@ -1299,7 +1299,7 @@ function renderHome() {
     if (miss.length) lines.push(['miss', '실수 줄이기', fewNames(miss), '보기', `go=type&c=${encodeURIComponent(miss[0].c)}`]);
   }
   const sr = serRecs()[0];
-  if (sr) lines.push(['ser', '단원 문제집', `${esc(sr.u.unit)} · ${SERIES[sr.u.rec].name}${sr.u.next.series_no ? ` ${sr.u.next.series_no}회` : ''}`, '풀기', `go=series&c=${encodeURIComponent(sr.u.unit)}&sj=${encodeURIComponent(sr.sj)}`]);
+  if (sr) lines.push(['ser', '단원 문제집', `${esc(sr.u.unit)} · ${SERIES[sr.u.rec].name}${sr.u.next.series_no ? ` · ${sr.u.next.series_no}회` : ''}`, '풀기', `go=series&c=${encodeURIComponent(sr.u.unit)}&sj=${encodeURIComponent(sr.sj)}`]);
   const ups = speedUps();
   if (ups.length) lines.push(['up', `${ICON_SPARK}빨라졌어요`, `${esc(ups[0].c)} ${fmtX(ups[0].prev)} → ${fmtX(ups[0].now)}${ups.length > 1 ? ` 외 ${ups.length - 1}개` : ''}`, '보기', `go=type&c=${encodeURIComponent(ups[0].c)}`]);
   $('today').classList.toggle('hidden', !homeLoaded);
@@ -1478,7 +1478,7 @@ function serNextOf(setId) {
   for (let k = s.series_step + 1; k <= 3; k++) { const x = same(k).find(untried); if (x) return { s, next: x, stepUp: true, pass: st.pass, avg: st.avg }; }
   return { s, next: null };
 }
-const serName = (x) => `${SERIES[x.series_step].name}${x.series_no ? ` ${x.series_no}회` : ''}`;
+const serName = (x) => `${SERIES[x.series_step].name}${x.series_no ? ` · ${x.series_no}회` : ''}`;
 function renderResultNext(setId) {
   const r = serNextOf(setId), box = $('result-next');
   box.classList.toggle('hidden', !r);

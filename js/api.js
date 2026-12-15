@@ -1,5 +1,5 @@
 // 데이터 저장소: Supabase(실제 운영) 또는 데모(브라우저 localStorage)
-import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, RETRY_DAYS, kstDay, kindOf, GRADE_CUTS, TIME_MIN_TAKERS, TIME_EST_WEIGHT, timeEst, blendTargets, timeRatio } from './config.js?v=26';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, RETRY_DAYS, kstDay, kindOf, GRADE_CUTS, TIME_MIN_TAKERS, TIME_EST_WEIGHT, timeEst, blendTargets, timeRatio } from './config.js?v=27';
 import { answersMatch, easyPinReason } from './grade.js';
 import { makeDemoData, seedPractice, DEMO_HINTS } from './demo-data.js?v=8';
 import { blobToDataUrl } from './image.js';
@@ -389,7 +389,7 @@ function load() {
     db.seriesSeeded2 = true;
     const pool = db.problems.filter((q) => !q.twin_of && !q.practice).slice(18), at = new Date(Date.now() - 3 * 864e5).toISOString();
     const pick = (lo, hi, k) => { const xs = pool.filter((q) => (q.difficulty || 2) >= lo && (q.difficulty || 2) <= hi); return [0, 1, 2].map((j) => xs[(k + j) % xs.length].id).filter((v, i, a) => a.indexOf(v) === i); };
-    [[1, 1], [1, 2], [1, 3], [2, 1], [2, 2], [3, 1]].forEach(([st, no], i) => db.sets.push({ id: `demo-ser${i + 1}`, title: `경우의 수 STEP ${st} ${no}회`, is_open: true, mode: 'timed',
+    [[1, 1], [1, 2], [1, 3], [2, 1], [2, 2], [3, 1]].forEach(([st, no], i) => db.sets.push({ id: `demo-ser${i + 1}`, title: `경우의 수 STEP ${st} · ${no}회`, is_open: true, mode: 'timed',
       subject: '확률과 통계', kind: '단원 문제집', series_step: st, series_unit: 'Ⅰ. 경우의 수', series_no: no, problem_ids: pick(st, st + 2, no), created_at: at }));
     save(db);
   }

@@ -2064,21 +2064,40 @@ div.ser-head { cursor: default; }
 .chal-card .chal-in .muted b { color: #f1e9dc; }
 .chal-card .soft { width: auto; white-space: nowrap; }
 
-/* 059 개념 카드 (단원 문제집 STEP 1) */
+/* 059 개념 카드 (단원 문제집 STEP 1) — 공식 칸 · 그림 줄 · 요점 · 예시 */
 #view-class.cc-on .cl-padbox { display: none; }
-.concept-card { max-width: 34em; margin: 4px auto 0; background: #fff; border: 1px solid #e6dccb; border-top: 4px solid #b9895a; border-radius: 14px; padding: 14px 18px 16px; display: flex; flex-direction: column; gap: 6px; }
-.cc-h, .cc-t { font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
+.concept-card { max-width: 34em; margin: 4px auto 0; background: #fff; border: 1px solid #e6dccb; border-top: 4px solid #b9895a; border-radius: 14px; padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 6px; }
+.cc-h, .cc-t, .cc-pt b, .cc-ex-t, .cc-cap { font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
 .cc-h { font-size: .78rem; font-weight: 700; color: #8a5a2b; letter-spacing: .04em; }
 .cc-t { font-size: 1.12rem; font-weight: 700; color: #3a2f25; margin-bottom: 2px; }
-.cc-body p { margin: 0 0 .35em; }
-.cc-body p.cc-ex { margin-top: .4em; padding: 6px 10px; background: #f6efe2; border-radius: 8px; }
+.cc-body { display: flex; flex-direction: column; gap: 8px; }
+.cc-body p { margin: 0; }
+.cc-f { background: #f6efe2; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.cc-fl { font-size: 1.08em; font-weight: 600; color: #3a2f25; line-height: 1.5; }
+.cc-dia { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; }
+.cc-chips { display: inline-flex; align-items: center; gap: 4px; }
+.cc-chip { min-width: 1.7em; height: 1.7em; padding: 0 .35em; display: inline-flex; align-items: center; justify-content: center; gap: .25em; border: 1.5px solid #c9b394; border-radius: 6px; background: #fff; font-size: .95em; line-height: 1; }
+.cc-chip.on { background: #b9895a; border-color: #b9895a; color: #fff; }
+.cc-chip.on i { color: #fff; }
+.cc-slot { min-width: 1.2em; height: 1.7em; display: inline-flex; align-items: center; justify-content: center; border: 1.5px dashed #b9895a; border-radius: 6px; color: #8a5a2b; font-size: .8em; }
+.cc-bar { width: 3px; height: 1.7em; background: #3a2f25; border-radius: 2px; margin: 0 2px; }
+.cc-ball { width: 1.05em; height: 1.05em; border-radius: 50%; border: 1.5px solid #8a5a2b; background: #fff; }
+.cc-arrow { min-width: 1.4em; height: 1.7em; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #c9b394; border-radius: 6px; background: #fff; font-family: system-ui, sans-serif; font-size: .9em; }
+.cc-cap { font-size: .8rem; color: #6b5a48; }
+.cc-cap i { font-family: "STIX Two Text", serif; }
+.cc-pt { padding-left: .1em; line-height: 1.6; }
+.cc-pt b { display: inline-block; margin-right: .45em; padding: 0 .5em; border-radius: 999px; background: #efe4d2; color: #8a5a2b; font-size: .8em; font-weight: 700; vertical-align: .08em; }
+.cc-pt b i { font-style: normal; }
+.cc-ex { margin-top: 2px; padding-top: 8px; border-top: 1px dashed #e0d3bf; line-height: 1.6; }
+.cc-ex-t { display: inline-block; margin-right: .5em; padding: 0 .55em; border-radius: 999px; border: 1px solid #c9b394; color: #8a5a2b; font-size: .78em; font-weight: 700; vertical-align: .08em; }
 .cc-go { align-self: flex-end; width: auto; margin-top: 8px; padding: 9px 20px; }
 .cc-mini { align-self: stretch; border: 1px solid #e6dccb; border-radius: 12px; padding: 6px 12px; font-size: .88em; background: #fffdf8; }
 .cc-mini > summary { cursor: pointer; font-size: .82rem; font-weight: 700; color: #8a5a2b; font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
-.cc-mini[open] > summary { margin-bottom: 4px; }
+.cc-mini[open] > summary { margin-bottom: 8px; }
 @media (orientation: landscape) and (min-width: 900px) {
   #view-class.cc-on .cl-problem { width: 100%; border-right: 0; }
 }
 /* 060 단원 문제집 난이도 ★ */
 .q-stars { font-size: .78em; letter-spacing: .08em; color: #b9895a; line-height: 1; margin-bottom: .45em; font-family: system-ui, sans-serif; }
 .q-stars .off { color: #e6dccb; }
+.cc-body .nw { white-space: nowrap; }

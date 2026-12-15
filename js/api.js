@@ -1,7 +1,7 @@
 // 데이터 저장소: Supabase(실제 운영) 또는 데모(브라우저 localStorage)
 import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, RETRY_DAYS, kstDay, kindOf, GRADE_CUTS, TIME_MIN_TAKERS, TIME_EST_WEIGHT, timeEst, blendTargets, timeRatio } from './config.js?v=27';
 import { answersMatch, easyPinReason } from './grade.js';
-import { makeDemoData, seedPractice, DEMO_HINTS, DEMO_CONCEPTS } from './demo-data.js?v=9';
+import { makeDemoData, seedPractice, DEMO_HINTS, DEMO_CONCEPTS } from './demo-data.js?v=11';
 import { blobToDataUrl } from './image.js';
 
 // 주소 끝에 ?demo 를 붙이면 실제 사이트에서도 데모(가짜 학생 데이터, 이 브라우저에만 저장)로 봄. ?demo=0 이면 끝냄

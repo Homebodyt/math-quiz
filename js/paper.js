@@ -38,7 +38,28 @@ function fracWith(str, inner) {
       + `<span class="frac"><span class="fn">${inner(unwrap(m[1]))}</span><span class="fd">${inner(unwrap(m[2]))}</span></span>`;
     at = m.index + m[0].length;
   }
-  return out + inner(s.slice(at));
+  out += inner(s.slice(at));
+  return at ? stretchDelims(out) : out;
+}
+// 분수를 감싼 괄호 ( ) { } [ ] | | 는 분수 높이만큼 길게 (2026-12 사용자 요청: 괄호 안에 분수가 있으면 괄호가 위아래로 길어야)
+// HTML 태그는 건너뛰고 글자만 짝을 맞춤. 짝 안에 분수가 있을 때만 바꿈 (짝이 안 맞으면 그대로)
+const DL_OPEN = { '(': ')', '{': '}', '[': ']' };
+function stretchDelims(html) {
+  const ps = html.split(/(<[^>]*>)/).flatMap((t, k) => (k % 2 ? [t] : [...t]));
+  const stack = [];
+  for (let k = 0; k < ps.length; k++) {
+    const c = ps[k];
+    const top = stack[stack.length - 1];
+    const close = (top && (top.c === '|' ? c === '|' : DL_OPEN[top.c] === c));
+    if (close) {
+      stack.pop();
+      if (ps.slice(top.k + 1, k).some((t) => t.startsWith('<span class="frac"'))) {
+        ps[top.k] = `<span class="dl dl-l">${top.c}</span>`;
+        ps[k] = `<span class="dl dl-r">${c}</span>`;
+      }
+    } else if (DL_OPEN[c] || c === '|') stack.push({ c, k });
+  }
+  return ps.join('');
 }
 // 시험지 글씨(문자 기울임 · 첨자) + 분수
 export const mathText = (str) => fracWith(str, plainMath);

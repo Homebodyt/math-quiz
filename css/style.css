@@ -2038,3 +2038,19 @@ div.ser-head { cursor: default; }
 #ser-main .ser-sets > li.set-row { box-shadow: none; border-radius: 0; margin: 0; padding: 10px 2px; border-top: 1px solid #f1eadf !important; background: none; }
 #ser-main .ser-step.is-rec { background: #fbf6ee; margin: 0 -10px; padding: 0 10px; border-radius: 12px; }
 #ser-main .ser-head, #ser-main .ser-head:hover, #ser-main .ser-head:active { background: transparent; box-shadow: none; }
+/* 단원 문제집: 단원 목록 */
+.su-list { padding-top: 4px; padding-bottom: 4px; }
+.su-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; width: 100%; min-height: 0; margin: 0; padding: 12px 2px; background: transparent; border: 0; border-top: 1px solid #efe6d8; border-radius: 0; color: var(--text); text-align: left; font: inherit; cursor: pointer; box-shadow: none; }
+.su-row:first-child { border-top: 0; }
+.su-row:hover, .su-row:active { background: transparent; }
+.su-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.su-cells { grid-column: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.su-row .ser-ar { grid-column: 2; grid-row: 1 / span 2; }
+.su-cell { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 4px; border-radius: 10px; background: #f7f1e7; }
+.su-cell small { font-size: .7rem; color: var(--text-2); }
+.su-cell.off { opacity: .5; }
+.su-v { font-size: .82rem; font-weight: 600; white-space: nowrap; }
+.su-v.pass { color: #2f6b42; }
+.su-v.rec { color: #fff; background: #8a5a2b; padding: 0 8px; border-radius: 999px; }
+.su-row.done .su-cell { background: #e9f2ec; }
+.su-row.has-rec .su-name b { color: #8a5a2b; }

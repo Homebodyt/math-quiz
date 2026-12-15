@@ -1440,7 +1440,6 @@ function renderHome() {
   renderClimb();
   renderLive();
   renderTaskCards();
-  renderClassPts();
   const live = setCache.sets.filter((s) => s.live_on), open = setCache.sets.filter((s) => !s.live_on && !s.series_step);
   const todo = open.filter((s) => setState(s) === 'todo'), retry = open.filter(setCanRetry);
   const taskTodo = (setCache.tasks || []).filter((t) => !t.sub?.complete).length;
@@ -1789,16 +1788,6 @@ let lastRank = null;
 let lastClass = null;   // [[문제지 제목, 수업 시작, 들어온 때, 답한 수, 풀이 쓴 수, 벗어난 수, 펜?, 문항 수], …] 최근 것부터
 const classRow = (r) => ({ title: r[0], live_at: r[1], first_at: r[2], answered: r[3], wrote: r[4], away_n: r[5], pen: r[6], n: r[7], solved: r[8] });
 const ptsHtml = (x) => { const p = classPoints(x, x.n); return { p, why: p.why.length ? p.why.map(esc).join(' · ') : '빠짐없이 참여했어요!' }; };
-// 처음 화면: 오늘 수업이 끝났으면 한 줄 카드 (수업 중엔 숨김)
-function renderClassPts() {
-  const box = $('class-pts');
-  const rows = (lastClass || []).map(classRow).filter((x) => kstDay(x.live_at) === kstDay(Date.now()));
-  if (!rows.length || setCache.sets.some((s) => s.live_on)) { box.classList.add('hidden'); return; }
-  const x = rows[0], { p, why } = ptsHtml(x);
-  box.innerHTML = `<div class="cp-score${p.total >= 10 ? ' full' : ''}"><b>${p.total}</b><span>/ 10</span></div>
-    <div class="cp-tx"><strong>오늘 수업 참여</strong><span class="muted small">${esc(x.title)}</span><span class="small cp-why">${why}</span></div>`;
-  box.classList.remove('hidden');
-}
 // 내 기록: 수업 참여 (평균 + 최근 5번)
 function renderClassRec() {
   const rows = (lastClass || []).map(classRow);

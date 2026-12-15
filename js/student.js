@@ -483,6 +483,8 @@ async function submitNow(errEl) {
     current.done = true;
     clearDraft(current.set.id);
     leaveClass();
+    // 방금 낸 응시를 바로 기록에 (다음 회 고르기 · 목록이 새로 받기 전에도 맞게)
+    { const m = setCache.done, l = m.get(current.set.id) || []; l.push({ set_id: current.set.id, score: res.score, total: res.total, created_at: res.created_at || new Date().toISOString() }); m.set(current.set.id, l); }
     renderResult(res);
   } catch (e) {
     // 비밀번호 문제면 답은 그대로 두고 다시 로그인하도록 안내
@@ -1212,6 +1214,7 @@ function renderResult(res, review = false) {
   if (cn) $('result-chal').innerHTML = `<div class="chal-in"><div><b>${stairsHtml(1)} 한 걸음 끝!</b><div class="muted small">${review ? '두 걸음 · 세 걸음(심화 ' + cn + '문제)은 언제든 풀 수 있어요'
       : low ? '먼저 아래에서 틀린 문제 해설을 읽고 두 걸음으로 가요' : '다 풀었어요! 두 걸음 · 세 걸음(심화 ' + cn + '문제)에 도전해 볼까요?'}</div></div>
     <button type="button" class="${low ? 'soft' : 'primary'}" data-chal-go="${esc(current.set.id)}">두 걸음 ›</button></div>`;
+  renderResultNext(current.set.id);
   const cats = new Map();
   for (const r of res.results) {
     const c = cats.get(r.category) || { ok: 0, n: 0 };
@@ -1430,7 +1433,9 @@ function renderSeries() {
     return;
   }
   if (u.rec && ![1, 2, 3].some((k) => serOpen.has(`${u.unit}|${k}`))) serOpen.add(`${u.unit}|${u.rec}`);
-  $('ser-main').innerHTML = `<div class="card ser-unit">
+  const cont = u.next ? `<div class="card chal-card ser-cont"><div class="chal-in"><div><span class="muted small">이어서 풀기${u.st[u.rec]?.tried.length ? '' : ' · 추천'}</span><div><b>${esc(serName(u.next))}</b> <span class="muted small">${u.next.problem_count}문항</span></div></div>
+      <button type="button" class="primary" data-set="${esc(u.next.id)}" data-title="${esc(u.next.title)}">풀기 ›</button></div></div>` : '';
+  $('ser-main').innerHTML = `${cont}<div class="card ser-unit">
       ${[1, 2, 3].map((k) => {
         const st = u.st[k], key = `${u.unit}|${k}`, open = serOpen.has(key) && st;
         if (!st) return `<div class="ser-step off"><div class="ser-head"><span class="ser-name"><b>${SERIES[k].name}</b><span class="muted small">${SERIES[k].stars}</span></span><span class="muted small">준비 중</span></div></div>`;
@@ -1446,7 +1451,7 @@ function renderSeries() {
           ${open ? `${why ? `<p class="ser-why small">${why}</p>` : ''}<ul class="list ser-sets">${st.list.map((s) => setRowHtml(s, null, s.series_no ? `${s.series_no}회` : s.title, `${s.problem_count}문항`)).join('')}</ul>` : ''}
         </div>`;
       }).join('')}
-      <p class="ser-foot muted small">${u.st[3]?.pass ? 'STEP 3까지 통과했어요! 이 단원은 탄탄해요.' : u.rec ? `지금 추천: <b>${SERIES[u.rec].name}</b>${u.next ? ` ${u.next.series_no ? u.next.series_no + '회' : ''}` : ''} · 다른 STEP도 언제든 풀 수 있어요` : '모든 회를 풀어 봤어요'}</p>
+      <p class="ser-foot muted small">${u.st[3]?.pass ? 'STEP 3까지 통과했어요! 이 단원은 탄탄해요.' : u.rec ? `추천 STEP은 <b>${SERIES[u.rec].name}</b> · 다른 STEP도 언제든 풀 수 있어요` : '모든 회를 풀어 봤어요'}</p>
     </div>${note}`;
 }
 $('ser-main').addEventListener('click', (ev) => {
@@ -1460,6 +1465,36 @@ $('ser-main').addEventListener('click', (ev) => {
 });
 const serUp = () => { if (!serUnit && !serSubj) return false; if (serUnit) serUnit = null; else serSubj = null; renderSeries(); window.scrollTo(0, 0); return true; };
 $('ser-back').addEventListener('click', () => { if (!serUp()) showHome(); });
+// 다음 회 (사용자: 한 회를 내면 [다음 회 이어서 풀기]): 같은 STEP에서 이 회 뒤의 안 푼 회 → 앞쪽 안 푼 회 → 다음 STEP의 안 푼 첫 회
+function serNextOf(setId) {
+  const s = setCache.sets.find((x) => x.id === setId);
+  if (!s?.series_step) return null;
+  const untried = (x) => x.id !== setId && !(setCache.done.get(x.id) || []).length;
+  const same = (k) => serSets().filter((x) => subjOf(x) === subjOf(s) && x.series_unit === s.series_unit && x.series_step === k).sort(setSort);
+  const cur = same(s.series_step);
+  const n = cur.find((x) => (x.series_no || 0) > (s.series_no || 0) && untried(x)) || cur.find(untried);
+  if (n) return { s, next: n };
+  const st = serStep(cur);   // 이 STEP을 다 풀었음 (방금 낸 것 포함, setCache.done에 들어 있음)
+  for (let k = s.series_step + 1; k <= 3; k++) { const x = same(k).find(untried); if (x) return { s, next: x, stepUp: true, pass: st.pass, avg: st.avg }; }
+  return { s, next: null };
+}
+const serName = (x) => `${SERIES[x.series_step].name}${x.series_no ? ` ${x.series_no}회` : ''}`;
+function renderResultNext(setId) {
+  const r = serNextOf(setId), box = $('result-next');
+  box.classList.toggle('hidden', !r);
+  if (!r) return;
+  box.innerHTML = r.next
+    ? `<div class="chal-in"><div><b>${esc(serName(r.s))} 끝!</b><div class="muted small">${!r.stepUp ? `이어서 <b>${esc(serName(r.next))}</b>를 풀어요` : r.pass ? `${SERIES[r.s.series_step].name} 통과! 다음은 <b>${esc(serName(r.next))}</b>`
+        : `이 STEP의 회를 다 풀었어요 · 처음 점수 평균 ${r.avg}%라 틀린 문제를 다시 풀어 봐도 좋아요 · 다음은 <b>${esc(serName(r.next))}</b>`}</div></div>
+      <button type="button" class="${r.stepUp && !r.pass ? 'soft' : 'primary'}" data-set="${esc(r.next.id)}" data-title="${esc(r.next.title)}">다음 회 이어서 풀기 ›</button></div>`
+    : `<div class="chal-in"><div><b>${esc(serName(r.s))} 끝!</b><div class="muted small">${esc(r.s.series_unit)}의 회를 모두 풀어 봤어요</div></div>
+      <button type="button" class="primary" data-ser-unit-go="${esc(r.s.series_unit)}" data-sj="${esc(subjOf(r.s))}">단원 화면 ›</button></div>`;
+}
+$('result-next').addEventListener('click', (ev) => {
+  const g = ev.target.closest('[data-ser-unit-go]');
+  if (g) { serSubj = g.dataset.sj; serUnit = g.dataset.serUnitGo; showSeries(); return; }
+  if (ev.target.closest('[data-set]')) { listView = 'series'; onSetClick(ev); }
+});
 // 처음 화면 메뉴 · 오늘 할 일에 쓸 추천 (과목마다 · 단원마다 하나)
 function serRecs() {
   const keep = serSubj, out = [];

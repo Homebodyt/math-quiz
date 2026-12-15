@@ -2059,3 +2059,7 @@ div.ser-head { cursor: default; }
 .su-row.sj b { font-size: 1.02rem; }
 .su-row.off { opacity: .5; cursor: default; }
 .su-rec { color: #8a5a2b; font-weight: 600; }
+.ser-cont { margin-bottom: 12px; }
+.ser-cont .chal-in b { font-size: 1.05rem; }
+.chal-card .chal-in .muted b { color: #f1e9dc; }
+.chal-card .soft { width: auto; white-space: nowrap; }

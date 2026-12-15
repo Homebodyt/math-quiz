@@ -2165,3 +2165,12 @@ main.wrap:has(> #view-home:not(.hidden)) { padding-bottom: 32px; }
 .tunit-list .tstep-t strong { font-size: .88rem; }
 .tunit-list .tstep-list { margin-left: 6px; }
 .tunit-list .tser { padding-left: 8px; }
+/* 교사 화면 세로 약 10% 줄이기 (2026-12 사용자 요청: 학생 처음 화면과 같게 — 내용 크기 · 카드 사이 간격은 그대로, 줄 · 카드 안 위아래 여백만) */
+body:has(#tab-dash) main.wrap { padding-top: 16px; padding-bottom: 32px; }
+body:has(#tab-dash) main .card { padding-top: 10px; padding-bottom: 10px; }
+body:has(#tab-dash) main .card.dash-view { padding-top: 4px; padding-bottom: 6px; }
+body:has(#tab-dash) .acc > summary, body:has(#tab-dash) .acc-row { padding-top: 8px; padding-bottom: 8px; }
+body:has(#tab-dash) .list > li.problem-li, body:has(#tab-dash) .list > li.stu-li { padding-top: 8px; padding-bottom: 8px; }
+body:has(#tab-dash) #set-list > li.tset, body:has(#tab-dash) #task-list > li.tset { padding-top: 7px; padding-bottom: 7px; }
+body:has(#tab-dash) .tles-list > li.tset { padding-top: 6px; padding-bottom: 6px; }
+body:has(#tab-dash) #set-list > li.tstep { padding-top: 6px; padding-bottom: 6px; }

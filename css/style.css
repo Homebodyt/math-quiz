@@ -2179,3 +2179,10 @@ body:has(#tab-dash) #set-list > li.tstep { padding-top: 6px; padding-bottom: 6px
 .kpi-strip > div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 11px 4px 8px; }
 .kpi-strip b { line-height: 1.1; }
 .kpi-strip span { font-size: .64rem; line-height: 1.2; }
+
+/* 개념 정리 카드 세로 약 10% 줄이기 (2026-12 사용자 요청: 글자 · 공식 크기는 그대로, 위아래 여백만) */
+.concept-card { padding: 11px 16px 12px; gap: 4px; }
+.cc-body { gap: 6px; }
+.cc-f { padding: 7px 12px; gap: 5px; }
+.cc-ex { margin-top: 0; padding-top: 6px; }
+.cc-go { margin-top: 2px; padding-top: 7px; padding-bottom: 7px; }

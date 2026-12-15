@@ -1675,7 +1675,7 @@ body.viewer :is(#set-list, #ser-main .ser-sets) [data-toggle], body.viewer [data
 .col-help ol { margin: 6px 0 0; padding-left: 1.3em; line-height: 1.6; }
 
 /* 수업 자료(발표 화면, 030) */
-#deck-list > li.deck-li { display: grid; grid-template-columns: 72px 1fr; column-gap: 12px; align-items: start; padding: 12px 0; }
+#deck-list li.deck-li { display: grid; grid-template-columns: 72px 1fr; column-gap: 12px; align-items: start; padding: 12px 0; }
 .deck-li .img-link { flex: none; }
 #deck-list .deck-code-row, #deck-list .deck-acts { grid-column: 1 / -1; }
 .deck-thumb { width: 72px; height: 40.5px; object-fit: cover; border-radius: 6px; border: 1px solid #e6dccb; background: #f3ede3; display: block; }
@@ -1697,7 +1697,7 @@ body.viewer .owner-only { display: none !important; }
 
 /* 수업 자료 목록 한 줄씩(2026-12 사용자 요청: 여러 개면 너무 김) */
 .deck-url { margin: 2px 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#deck-list > li.deck-li { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; column-gap: 12px; align-items: center; padding: 10px 0; }
+#deck-list li.deck-li { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; column-gap: 12px; align-items: center; padding: 10px 0; }
 #deck-list .deck-thumb { width: 56px; height: 31.5px; }
 #deck-list .deck-main { all: unset; cursor: pointer; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 #deck-list .deck-t { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.35; }
@@ -2130,3 +2130,5 @@ div.ser-head { cursor: default; }
 .tsubj-list .tstep-list { margin-left: 8px; }
 .tles-list > li.tset { padding: 8px 0 8px 10px; }
 .tles-list > li.tset + li.tset { border-top: 1px solid #f3ece0; }
+#deck-list .tdeck-list > li.deck-li { padding: 8px 0 8px 10px; }
+#deck-list .tdeck-list > li.deck-li + li.deck-li { border-top: 1px solid #f3ece0; }

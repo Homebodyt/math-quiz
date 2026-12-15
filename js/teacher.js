@@ -1832,10 +1832,8 @@ setupBack(() => {
 // PDF → 장마다 그림(js/deck.js) → 올림. 교실 컴퓨터는 present.html에서 6자리 코드로만 엶(그날 밤 12시까지)
 let decks = [], editingDeck = null;
 const presentUrl = () => new URL('present.html' + (demoByUrl ? '?demo' : ''), location.href).href;
-// 수업 자료 목록(2026-12 사용자 요청: 여러 개면 너무 길어짐 → 한 줄씩, 3개 + 더 보기, 수정 · 삭제는 제목을 눌러 여는 창에서)
+// 수업 자료 목록(2026-12 사용자 요청: 여러 개면 너무 길어짐 → 한 줄씩, 과목마다 접기, 수정 · 삭제는 제목을 눌러 여는 창에서)
 // 발표 코드는 하루 하나, 교사마다 따로(031 · 033, 사용자 요청): 교실 컴퓨터에서 코드를 넣고 자료를 고름
-const DECK_SHOW = 3;
-let deckMore = false;
 async function renderDecks() {
   $('present-url').textContent = presentUrl().replace(/^https?:\/\//, '').replace(/\?demo$/, '');
   $('deck-list').innerHTML = '<li class="muted small">불러오는 중…</li>';
@@ -1856,18 +1854,29 @@ $('day-code').addEventListener('click', async (e) => {
     else if (b.matches('[data-day-off]')) { await renderDayCode(await api.presentDayCode(false)); toast('내 코드를 껐어요. 이 코드로 연 교실 화면이 곧 닫혀요'); }
   } catch (err) { fail(err); b.disabled = false; }
 });
+// 2026-12 사용자: 문제지 목록처럼 과목마다 접기(과목 = 연결 문제지의 과목, 없으면 '기타'), 안에서는 차시 숫자 순서
+const DECK_PREFIX = /^\s*\[\s*수업\s*자료\s*\]\s*/;   // PDF 파일 이름 앞 '[수업자료]'는 빼고 제목으로
 function drawDecks() {
-  const setTitle = (id) => state.sets.find((x) => x.id === id)?.title;
-  const shown = deckMore ? decks : decks.slice(0, DECK_SHOW);
-  $('deck-list').innerHTML = shown.map((d) => `
+  const set = (id) => state.sets.find((x) => x.id === id);
+  const subjOf = (d) => set(d.set_id)?.subject || (set(d.set_id) ? '확률과 통계' : '기타');
+  const subs = [...new Set(decks.map(subjOf))].sort((a, b) => (a === '기타') - (b === '기타') || SUBJECTS.indexOf(a) - SUBJECTS.indexOf(b));
+  const opened = stepOpen();
+  const CAR = '<svg class="tstep-car" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1.5 7 5 3 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const li = (d) => `
     <li class="deck-li" data-deck="${esc(d.id)}">
       ${imgHtml(d.pages?.[0], 'deck-thumb') || '<span class="deck-thumb"></span>'}
       <button type="button" class="deck-main" data-deck-edit>
         <span class="deck-t">${esc(d.title)}</span>
-        <span class="deck-i">${(d.pages || []).length}장${setTitle(d.set_id) ? ` · ${esc(setTitle(d.set_id))}` : ''}</span></button>
-    </li>`).join('')
-    + (decks.length > DECK_SHOW ? `<li class="deck-more"><button type="button" class="link small" data-deck-more>${deckMore ? '접기' : `더 보기 (${decks.length - DECK_SHOW}개)`}</button></li>` : '')
-    || '<li class="muted small">아직 올린 수업 자료가 없어요.</li>';
+        <span class="deck-i">${(d.pages || []).length}장${set(d.set_id) ? ` · ${esc(set(d.set_id).title)}` : ''}</span></button>
+    </li>`;
+  $('deck-list').innerHTML = subs.map((sj) => {
+    const k = 'D|' + sj, open = opened.has(k);
+    const g = decks.filter((d) => subjOf(d) === sj).sort((a, b) => a.title.localeCompare(b.title, 'ko', { numeric: true }));
+    return `<li class="tstep tsubj${open ? ' open' : ''}">
+      <div class="tstep-1"><button type="button" class="tstep-head" data-deck-grp="${esc(k)}" aria-expanded="${open}">${CAR}
+        <span class="tstep-t"><strong>${esc(sj)}</strong><span class="muted small">수업 자료 ${g.length}개</span></span></button></div>
+      ${open ? `<ul class="tstep-list tsubj-list tdeck-list">${g.map(li).join('')}</ul>` : ''}</li>`;
+  }).join('') || '<li class="muted small">아직 올린 수업 자료가 없어요.</li>';
 }
 function deckSetOptions(sel) {
   $('dk-set').innerHTML = '<option value="">연결 안 함</option>' + state.sets.map((x) => `<option value="${esc(x.id)}"${x.id === sel ? ' selected' : ''}>${esc(x.title)}</option>`).join('');
@@ -1915,7 +1924,7 @@ function openDeckDialog(d) {
 $('btn-new-deck').addEventListener('click', () => openDeckDialog(null));
 $('dk-file').addEventListener('change', () => {
   const f = $('dk-file').files[0];
-  if (f && !$('dk-title').value.trim()) $('dk-title').value = f.name.replace(/\.pdf$/i, '').slice(0, 80);
+  if (f && !$('dk-title').value.trim()) $('dk-title').value = f.name.replace(/\.pdf$/i, '').replace(DECK_PREFIX, '').slice(0, 80);
 });
 $('form-deck').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -1945,7 +1954,10 @@ $('dk-del').addEventListener('click', async () => {
 });
 $('deck-list').addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.matches('[data-deck-more]')) { deckMore = !deckMore; drawDecks(); return; }
+  if (b.dataset.deckGrp) {   // 과목 펼치기 · 접기 (문제지 목록과 같은 기억)
+    const o = stepOpen(); o.has(b.dataset.deckGrp) ? o.delete(b.dataset.deckGrp) : o.add(b.dataset.deckGrp);
+    localStorage.setItem(STEP_OPEN_KEY, JSON.stringify([...o])); drawDecks(); return;
+  }
   const d = decks.find((x) => x.id === b.closest('[data-deck]')?.dataset.deck); if (!d) return;
   try {
     if (isViewer()) return;

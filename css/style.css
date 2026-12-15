@@ -2174,3 +2174,8 @@ body:has(#tab-dash) .list > li.problem-li, body:has(#tab-dash) .list > li.stu-li
 body:has(#tab-dash) #set-list > li.tset, body:has(#tab-dash) #task-list > li.tset { padding-top: 7px; padding-bottom: 7px; }
 body:has(#tab-dash) .tles-list > li.tset { padding-top: 6px; padding-bottom: 6px; }
 body:has(#tab-dash) #set-list > li.tstep { padding-top: 6px; padding-bottom: 6px; }
+
+/* 교사 요약 4칸: 큰 숫자를 조금 아래로 · 작은 글씨와 간격 줄이기 (2026-12 사용자 요청) */
+.kpi-strip > div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 11px 4px 8px; }
+.kpi-strip b { line-height: 1.1; }
+.kpi-strip span { font-size: .64rem; line-height: 1.2; }

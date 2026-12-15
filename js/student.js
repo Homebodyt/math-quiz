@@ -1419,7 +1419,7 @@ function renderResult(res, review = false) {
 $('btn-home').addEventListener('click', () => backToList());
 
 // ---------------- 처음 화면 (2026-12 사용자 요청: 안내 + 메뉴로 들어가는 구조) ----------------
-// 맨 위 인사 · 급한 카드(수업 중 · 수행평가) · 오늘 할 일 · 메뉴(문제지 풀기 · 오답노트 · 내 기록)
+// 맨 위 인사 · 급한 카드(수업 중 · 수행평가) · 오늘 할 일 · 메뉴(수업 문제지 · 오답노트 · 단원 문제집 · 유형별 연습 · 내 기록)
 let homeLoaded = false;
 async function showHome() {
   checkFontOverride();

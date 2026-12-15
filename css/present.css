@@ -346,3 +346,31 @@ body.pv-rot .pv-bar button { padding: 6px 10px; }
 .pv-bar { overflow-x: auto; scrollbar-width: none; }
 /* 053 심화 단계 인원 */
 .pv-steps { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: rgba(185,137,90,.22); font-size: .9em; white-space: nowrap; }
+
+/* 결과 → 교사가 문제 고르기 → 고른 문제는 예제처럼 (2026-12 사용자) */
+.pv-row.pv-pickable { grid-template-columns: 120px 1fr 90px; }
+.pv-no { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+.pv-chk { flex: none; width: 26px; height: 26px; border: 2px solid #b9a58c; border-radius: 7px; background: #fff; position: relative; }
+.pv-row.on .pv-chk { background: #8a5a2b; border-color: #8a5a2b; }
+.pv-row.on .pv-chk::after { content: ""; position: absolute; left: 7px; top: 2px; width: 7px; height: 13px; border: solid #fff; border-width: 0 3px 3px 0; transform: rotate(45deg); }
+.pv-row.pv-pickable:not(.on) { opacity: .62; }
+.pv-row.on { background: #f6eee2; }
+#pv-res-wrong { background: #8a5a2b; color: #fff; font-weight: 700; }
+#pv-res-wrong:disabled { background: #d9cfc2; color: #7a6a58; }
+/* 문제 화면 = 예제 화면 모양: 문제는 왼쪽 위에 작게, 나머지는 풀이 공간, 선택지 · 답 칸은 [정답 · 해설 보기]를 누를 때만 */
+.pv-prob .pv-prob-main { display: block; }
+.pv-prob .pv-paper { width: fit-content; max-width: min(60%, 1050px); font-size: clamp(17px, 1.45vw, 26px); padding: clamp(14px, 1.6vw, 26px) clamp(18px, 2vw, 32px); }
+.pv-prob:not(.rev) .q-choices, .pv-prob:not(.rev) .q-answer { display: none; }
+.pv-prob .pv-side { position: absolute; z-index: 3; top: 6px; right: clamp(84px, 6vw, 110px); width: clamp(240px, 22vw, 360px); align-items: flex-end; gap: 10px; }
+.pv-prob #pv-stat { width: 100%; padding: 12px 16px; }
+.pv-prob .pv-st-pct { font-size: clamp(30px, 2.8vw, 44px); }
+.pv-prob .pv-st-n { font-size: clamp(14px, 1.1vw, 17px); margin-bottom: 0; }
+.pv-prob .pv-st-h { margin: 8px 0 2px; font-size: 13px; }
+.pv-prob .pv-st-w { font-size: clamp(14px, 1.15vw, 18px); padding: 4px 0; }
+.pv-prob .pv-reveal { width: auto; font-size: clamp(15px, 1.15vw, 18px); padding: .55em 1.1em; }
+.pv-prob .pv-exp { width: 100%; box-shadow: 0 6px 18px rgba(80, 60, 20, .12); }
+@media (max-width: 760px) {
+  .pv-prob .pv-paper { max-width: none; }
+  .pv-prob .pv-side { position: static; width: auto; margin-top: 12px; }
+  .pv-row.pv-pickable { grid-template-columns: 96px 1fr 60px; }
+}

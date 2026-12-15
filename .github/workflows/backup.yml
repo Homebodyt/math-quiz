@@ -44,8 +44,11 @@ jobs:
               --symmetric --cipher-algo AES256 -o "out/math-quiz-db-$D.dump.gpg" "$RUNNER_TEMP/db.dump"
           rm -f "$RUNNER_TEMP/db.dump"
           # 암호를 풀어 백업이 온전한지 확인 (표 개수만 기록)
-          gpg --batch --quiet --pinentry-mode loopback --passphrase "$PW" -d "out/math-quiz-db-$D.dump.gpg" \
-            | $PGD/pg_restore --list | grep -c "TABLE DATA" | xargs echo "표 데이터 개수:"
+          gpg --batch --quiet --pinentry-mode loopback --passphrase "$PW" -d -o "$RUNNER_TEMP/check.dump" "out/math-quiz-db-$D.dump.gpg"
+          N=$($PGD/pg_restore --list "$RUNNER_TEMP/check.dump" | grep -c "TABLE DATA")
+          rm -f "$RUNNER_TEMP/check.dump"
+          echo "표 데이터 개수: $N"
+          [ "$N" -gt 10 ]
           ls -la out
       - uses: actions/upload-artifact@v4
         with:

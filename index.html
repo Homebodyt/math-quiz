@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>수학 한 걸음</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=151">
+  <link rel="stylesheet" href="css/style.css?v=152">
   <!-- 주소가 …/math-quiz/ 로 끝나면 …/index.html 로 (설치한 앱 범위가 index.html 이라서) -->
   <script>if (location.pathname.endsWith('/')) history.replaceState(null, '', location.pathname + 'index.html' + location.search + location.hash);</script>
   <link rel="manifest" href="manifest-student.webmanifest?v=4">
@@ -105,7 +105,12 @@
         <span id="cl-clock" class="cl-clock" aria-live="off" title="이 문제에 쓴 시간"></span>
         <span id="cl-save" class="cl-save" data-state="saved">저장됨 ✓</span>
         <span id="cl-who" class="muted small cl-who"></span>
+        <button id="cl-note" type="button" class="link small cl-note hidden">노트</button>
         <button id="cl-list" type="button" class="link small">목록</button>
+      </div>
+      <div id="cn-ov" class="cn-ov hidden" role="dialog" aria-label="수업 노트">
+        <div class="cl-head"><span class="live-tag"><span class="live-dot"></span>수업</span><strong class="cl-title">수업 노트</strong><button id="cn-close" type="button" class="link small">문제로 돌아가기</button></div>
+        <div id="cn-slot-ov" class="cn-slot"></div>
       </div>
       <div class="cl-navrow"><div id="cl-nav" class="cl-nav"></div><span id="cl-count" class="muted small cl-count"></span></div>
       <div id="cl-away" class="cl-away hidden" role="alert"><span id="cl-away-t"></span><button id="cl-away-ok" type="button" class="soft">알겠어요</button></div>
@@ -148,7 +153,26 @@
         <strong id="wt-title" class="cl-title"></strong>
         <button id="wt-list" type="button" class="link small">목록</button>
       </div>
-      <div class="fc-wait"><b>곧 풀이를 시작해요</b><span>선생님이 [풀이 시작]을 누르면 문제가 저절로 열려요</span><span class="muted small">이 화면을 켜 두고 기다려 주세요</span></div>
+      <div class="fc-wait"><b>곧 풀이를 시작해요</b><span>선생님 설명에 집중해 주세요 · [풀이 시작]을 누르면 문제가 저절로 열려요</span><span class="muted small cn-hint">필요한 것만 아래 노트에 적어요 · 노트는 이 기기에만 저장돼요</span><span class="muted small cn-nohint">이 화면을 켜 두고 기다려 주세요</span></div>
+      <div id="cn-slot-wait" class="cn-slot">
+        <div id="cn-box" class="cn-box">
+          <div class="cn-bar"><b>수업 노트</b><span id="cn-save" class="muted small cn-save"></span><button id="cn-img" type="button" class="soft">이미지로 저장</button></div>
+          <div class="pad-tools" role="toolbar" aria-label="노트 펜 도구" data-clear="노트를 모두 지울까요?">
+            <button type="button" data-color="0" aria-pressed="true" class="pt-color" aria-label="검정 펜"><span style="background:#1b1b1b"></span></button>
+            <button type="button" data-color="1" aria-pressed="false" class="pt-color" aria-label="파랑 펜"><span style="background:#1d4ed8"></span></button>
+            <button type="button" data-color="2" aria-pressed="false" class="pt-color" aria-label="빨강 펜"><span style="background:#c62828"></span></button>
+            <button type="button" data-tool="eraser" aria-pressed="false">지우개</button>
+            <button type="button" data-tool="hand" aria-pressed="false" title="손가락으로 칸 움직이기">이동</button>
+            <span class="pt-gap"></span>
+            <button type="button" data-act="undo" aria-label="되돌리기">↶</button>
+            <button type="button" data-act="redo" aria-label="다시 하기">↷</button>
+            <button type="button" data-act="bg" class="pt-bg" title="노트 바탕 바꾸기 (민무늬 · 줄 · 모눈)">줄</button>
+            <button type="button" data-act="grow" title="노트 아래로 늘리기">+칸</button>
+            <button type="button" data-act="clear" class="pt-clear" title="노트 모두 지우기">다 지우기</button>
+          </div>
+          <div id="cn-pad-wrap" class="pad-wrap"><canvas id="cn-pad" class="pad-canvas"></canvas></div>
+        </div>
+      </div>
     </section>
     <section id="view-focus" class="hidden">
       <div class="cl-head">
@@ -156,7 +180,7 @@
         <strong id="fc-title" class="cl-title"></strong>
         <span id="fc-save" class="cl-save" data-state="saved"></span>
       </div>
-      <div id="fc-wait" class="fc-wait"><b>선생님이 설명하고 있어요</b><span>앞 화면을 봐 주세요 · 선생님이 문제를 띄우면 여기에도 나와요</span></div>
+      <div id="fc-wait" class="fc-idle"><div class="fc-wait"><b>선생님이 설명하고 있어요</b><span>앞 화면을 봐 주세요 · 선생님이 문제를 띄우면 여기에도 나와요</span><span class="muted small cn-hint">필요한 것만 아래 노트에 적어요</span></div><div id="cn-slot-focus" class="cn-slot"></div></div>
       <div id="fc-body" class="cl-body hidden">
         <div class="cl-problem paper"><div id="fc-problem"></div><div id="fc-mine" class="fc-mine"></div><div id="fc-exp"></div></div>
         <div class="cl-padbox fc-padbox">
@@ -382,6 +406,6 @@
       <p class="muted small">틀린 문제만 풀어도 다시 풀기 1번을 써요. 다음 다시 풀기는 3일 뒤부터 할 수 있어요. 점수는 전에 맞힌 문제까지 합쳐서 계산해요.</p>
     </div>
   </dialog>
-  <script type="module" src="js/student.js?v=115"></script>
+  <script type="module" src="js/student.js?v=116"></script>
 </body>
 </html>

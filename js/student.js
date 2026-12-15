@@ -26,6 +26,7 @@ let current = null; // { set, problems, answers, times, idx, done }
 function show(view) {
   for (const v of VIEWS) $(v).classList.toggle('hidden', v !== view);
   window.scrollTo(0, 0);
+  if (typeof placeNote === 'function') placeNote();
 }
 function setWho() {
   $('who').textContent = student ? `${student.no} ${student.name}` : '';
@@ -590,6 +591,97 @@ async function enterClass(s) {
   watchLive(s.id, s.title, s.live_at);   // 048: 선생님이 설명을 시작하면 3초 안에 알게
   if (f) applyPhase(f);
 }
+// ---------------- 수업 노트 (2026-12 사용자 요청: 대기 · 설명 시간에 필기, 서버가 아니라 이 기기에만) ----------------
+// 수업(문제지 + 수업 시작 시각)마다 노트 하나. 대기 화면 · 설명 화면(띄운 문제가 없을 때) · 풀이 중 [노트] 창에서 같은 노트.
+// localStorage 'math-quiz-cnote:학번:문제지:수업시작' = {t, title, d}, 30일 · 20개까지. [이미지로 저장]은 그림 파일(아이패드: 공유 → 이미지 저장)
+const CNOTE_PFX = 'math-quiz-cnote:';
+let cnPad = null, cnKey = null, cnTitle = '', cnT = null;
+const cnKeyOf = (setId, liveAt) => `${CNOTE_PFX}${student?.no}:${setId}:${liveAt ? new Date(liveAt).getTime() : 0}`;
+function cnRead(k) { try { return JSON.parse(localStorage.getItem(k)) || null; } catch { return null; } }
+function cnSaveNow() {
+  clearTimeout(cnT); cnT = null;
+  if (!cnPad || !cnKey) return;
+  try {
+    if (cnPad.isEmpty()) localStorage.removeItem(cnKey);
+    else localStorage.setItem(cnKey, JSON.stringify({ t: Date.now(), title: cnTitle, d: cnPad.data() }));
+    $('cn-save').textContent = cnPad.isEmpty() ? '' : '이 기기에 저장됨 ✓';
+  } catch { $('cn-save').textContent = '기기 저장 공간이 부족해요 · 이미지로 저장해 두세요'; }
+}
+function cnPrune() {   // 30일 지난 것 · 20개 넘는 것 지움
+  const xs = [];
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k?.startsWith(CNOTE_PFX)) xs.push([k, cnRead(k)?.t || 0]); }
+  xs.sort((a, b) => b[1] - a[1]);
+  xs.forEach(([k, t], i) => { if (i >= 20 || Date.now() - t > 30 * 864e5) localStorage.removeItem(k); });
+}
+function noteTarget() {
+  if (!PEN_DEVICE || !student) return null;
+  if (!$('cn-ov').classList.contains('hidden') && current?.mode === 'class' && !$('view-class').classList.contains('hidden'))
+    return { slot: 'cn-slot-ov', key: cnKeyOf(current.set.id, current.classLive || current.set.live_at), title: current.set.title };
+  if (!$('view-wait').classList.contains('hidden') && waitSet) return { slot: 'cn-slot-wait', key: cnKeyOf(waitSet.id, waitSet.live_at), title: waitSet.title };
+  if (!$('view-focus').classList.contains('hidden') && fx && !fx.pid && watch) return { slot: 'cn-slot-focus', key: cnKeyOf(watch.setId, watch.liveAt), title: watch.title };
+  return null;
+}
+function placeNote() {
+  const t = noteTarget();
+  if (!t) { if (cnKey) cnSaveNow(); return; }
+  const box = $('cn-box');
+  if (box.parentElement.id !== t.slot) $(t.slot).appendChild(box);
+  if (!cnPad) {
+    cnPad = new Pad($('cn-pad-wrap'), $('cn-pad'), () => { clearTimeout(cnT); cnT = setTimeout(cnSaveNow, 800); });
+    wirePadTools(box.querySelector('.pad-tools'), () => cnPad);
+  }
+  if (t.key !== cnKey) {
+    if (cnKey) cnSaveNow();
+    cnKey = t.key; cnTitle = t.title || '';
+    cnPrune();
+    cnPad.load(cnRead(cnKey)?.d || '');
+    $('cn-save').textContent = cnPad.isEmpty() ? '' : '이 기기에 저장됨 ✓';
+  } else cnPad.layout();
+}
+function openNote() {
+  if (!PEN_DEVICE || current?.mode !== 'class') return;
+  tStop(); saveDraft();
+  $('cn-ov').classList.remove('hidden');
+  placeNote();
+}
+function closeNote() {
+  if ($('cn-ov').classList.contains('hidden')) return;
+  cnSaveNow();
+  $('cn-ov').classList.add('hidden');
+  tStart();
+}
+$('cl-note').addEventListener('click', openNote);
+$('cn-close').addEventListener('click', closeNote);
+document.addEventListener('visibilitychange', () => { if (document.hidden && cnKey) cnSaveNow(); });
+// 이미지로 저장: 흰 바탕 + 위에 제목 · 날짜 + 노트 (쓴 데까지)
+$('cn-img').addEventListener('click', async () => {
+  if (!cnPad || cnPad.isEmpty()) { alert('아직 노트에 쓴 것이 없어요.'); return; }
+  cnSaveNow();
+  const W = 1000, src = document.createElement('canvas');
+  drawWorkThumb(src, cnPad.data(), W);
+  const dpr = src.width / W, head = 70, h = src.height / dpr;
+  const c = document.createElement('canvas');
+  c.width = Math.round(W * dpr); c.height = Math.round((h + head + 20) * dpr);
+  const g = c.getContext('2d');
+  g.scale(dpr, dpr);
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, h + head + 20);
+  const d = new Date(), day = `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`;
+  g.fillStyle = '#3a2f25'; g.font = '600 26px sans-serif'; g.fillText(cnTitle || '수업 노트', 30, 44);
+  g.fillStyle = '#8a7a68'; g.font = '18px sans-serif'; g.textAlign = 'right'; g.fillText(`수업 노트 · ${day}`, W - 30, 44);
+  g.strokeStyle = '#e6dccb'; g.lineWidth = 2; g.beginPath(); g.moveTo(30, head - 6); g.lineTo(W - 30, head - 6); g.stroke();
+  g.drawImage(src, 0, head, W, h);
+  const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+  if (!blob) { alert('그림을 만들지 못했어요.'); return; }
+  const name = `수업노트_${(cnTitle || '').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 40)}_${d.getMonth() + 1}${String(d.getDate()).padStart(2, '0')}.png`;
+  const file = new File([blob], name, { type: 'image/png' });
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: '수업 노트' }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+});
+
 // ---------------- 풀이 시작 전 대기 · 마감 카운트다운 (051, 2026-12 사용자와 의논) ----------------
 let waitT = null, waitSet = null, waitPinged = 0;
 function showWait(s) {
@@ -648,6 +740,8 @@ function openSolve() {
   const cls = current.mode === 'class';
   document.body.classList.add('in-class');
   $('cl-tag').classList.toggle('hidden', !cls);
+  $('cl-note').classList.toggle('hidden', !(cls && PEN_DEVICE));
+  $('cn-ov').classList.add('hidden');
   $('cl-title').textContent = current.set.title;
   $('cl-who').textContent = `${student.no} ${student.name}`;
   $('cl-error').textContent = '';
@@ -671,6 +765,7 @@ function openSolve() {
   }, 500);
 }
 function leaveClass() {
+  if (!$('cn-ov').classList.contains('hidden')) { cnSaveNow(); $('cn-ov').classList.add('hidden'); }
   awayAt = 0; clearTimeout(blurTimer); blurTimer = null;
   tStop();
   clearInterval(classTimer); classTimer = null;
@@ -824,7 +919,7 @@ function wirePadTools(bar, padOf) { bar.addEventListener('click', (e) => {
   else if (b.dataset.act === 'undo') pd.undo();
   else if (b.dataset.act === 'redo') pd.redo();
   else if (b.dataset.act === 'grow') { if (!pd.grow()) alert('더 늘릴 수 없어요.'); }
-  else if (b.dataset.act === 'clear') { if (!pd.isEmpty() && confirm('이 문제 풀이를 모두 지울까요?')) pd.clear(); }
+  else if (b.dataset.act === 'clear') { if (!pd.isEmpty() && confirm(bar.dataset.clear || '이 문제 풀이를 모두 지울까요?')) pd.clear(); }
   else if (b.dataset.act === 'bg') { nextPadBg(); pd.applyBg(); showPadBg(); }
   bar.querySelectorAll('[data-color], [data-tool]').forEach((x) => {
     const on = pd.tool === 'pen' ? x.dataset.color != null && Number(x.dataset.color) === pd.color : x.dataset.tool === pd.tool;
@@ -1025,6 +1120,7 @@ async function focusDraw(pid) {
   fx.pid = pid; fx.reveal = false;
   const p = pid && fx.probs.find((x) => x.id === pid);
   $('fc-wait').classList.toggle('hidden', !!p); $('fc-body').classList.toggle('hidden', !p);
+  placeNote();
   if (!p) { $('fc-title').textContent = watch?.title || $('fc-title').textContent; return; }
   $('fc-title').textContent = `${watch?.title || ''} · ${p.label}번`;
   const mine = fx.rv.get(pid);
@@ -1251,7 +1347,7 @@ function tStop() {
   current.times[p.id] = (current.times[p.id] || 0) + (performance.now() - current.viewAt) / 1000;
   current.viewAt = null;
 }
-function tStart() { if (inSolve() && document.visibilityState === 'visible' && !current.viewAt && !$('view-class').classList.contains('cc-on')) current.viewAt = performance.now(); }
+function tStart() { if (inSolve() && document.visibilityState === 'visible' && !current.viewAt && !$('view-class').classList.contains('cc-on') && $('cn-ov').classList.contains('hidden')) current.viewAt = performance.now(); }
 const curSec = (p) => (current.times?.[p.id] || 0) + (current.viewAt && current.problems[current.idx] === p ? (performance.now() - current.viewAt) / 1000 : 0);
 const fmtClock = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 function tickClock() { if (inSolve()) $('cl-clock').textContent = fmtClock(Math.floor(curSec(current.problems[current.idx]))); }
@@ -2555,6 +2651,7 @@ setupBack(() => {
   const cur = VIEWS.find((v) => !$(v).classList.contains('hidden'));
   if (!student || cur === 'view-home' || cur === 'view-login') return false;
   if (cur === 'view-focus') return true;   // 선생님 설명 중: 뒤로 버튼으로 못 나감 (설명이 끝나면 저절로)
+  if (cur === 'view-class' && !$('cn-ov').classList.contains('hidden')) { closeNote(); return true; }
   if (cur === 'view-class') { $('cl-list').click(); return true; }
   if (cur === 'view-wait') { $('wt-list').click(); return true; }   // 푸는 중: '목록으로 나갈까요?' 확인
   if (cur === 'view-task') { $('tk-back').click(); return true; }

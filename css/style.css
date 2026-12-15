@@ -2132,3 +2132,19 @@ div.ser-head { cursor: default; }
 .tles-list > li.tset + li.tset { border-top: 1px solid #f3ece0; }
 #deck-list .tdeck-list > li.deck-li { padding: 8px 0 8px 10px; }
 #deck-list .tdeck-list > li.deck-li + li.deck-li { border-top: 1px solid #f3ece0; }
+/* 수업 노트 (2026-12 사용자 요청): 대기 · 설명 시간 필기, 이 기기에만 저장. 집중 안내 문구는 위에 작게 유지 */
+.cn-slot { display: none; }
+body:not(.no-pen) .cn-slot { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.cn-box { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--border); }
+.cn-bar { display: flex; align-items: center; gap: 10px; padding: 6px 12px; background: var(--surface); }
+.cn-bar b { font-size: .95rem; white-space: nowrap; }
+.cn-save { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cn-bar button { width: auto; min-height: 34px; padding: 4px 14px; font-size: .85rem; white-space: nowrap; flex: none; }
+#cn-pad { display: block; touch-action: none; background-color: #fff; }
+.fc-idle { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+body:not(.no-pen) #view-wait .fc-wait, body:not(.no-pen) .fc-idle .fc-wait { flex: none; gap: 3px; padding: 12px 16px; }
+body:not(.no-pen) #view-wait .fc-wait b, body:not(.no-pen) .fc-idle .fc-wait b { font-size: 1.08rem; }
+body.no-pen .cn-hint, body:not(.no-pen) .cn-nohint { display: none; }
+.cn-ov { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--surface); }
+.cl-note { font-weight: 600; }
+#cn-slot-ov .cn-bar b { display: none; }

@@ -830,7 +830,12 @@ function showClassProblem() {
     renderClassNav();
     return;   // 개념을 읽는 시간은 문제 시간에 안 넣음
   }
-  $('cl-problem').innerHTML = problemHtml(p, p.label, current.answers[p.id], starsHtml(p)) + '<div id="cl-hint" class="cl-hint"></div>';
+  // 2026-12 사용자(태블릿): 답을 고르고 화면 오른쪽 아래까지 가기 불편 → 이전 · 다음은 문제 바로 아래 오른쪽(펜 칸 있는 기기만)
+  const last = i === current.problems.length - 1;
+  const pnav = PEN_DEVICE ? `<div class="cl-pnav"><button type="button" class="auto" data-pn="-1"${i === 0 ? ' disabled' : ''}>◀ 이전</button>${last
+    ? '<button type="button" class="primary auto" data-pn="submit">제출하기</button>'
+    : '<button type="button" class="primary auto" data-pn="1">다음 ▶</button>'}</div>` : '';
+  $('cl-problem').innerHTML = problemHtml(p, p.label, current.answers[p.id], starsHtml(p)) + '<div id="cl-hint" class="cl-hint"></div>' + pnav;
   renderHint(p);
   $('cl-problem').scrollTop = 0;
   if (PEN_DEVICE) getPad().load(current.works[p.id] || '');
@@ -856,7 +861,8 @@ function renderClassNav() {
   const last = current.idx === current.problems.length - 1, sub = last || allAns;
   $('cl-next').classList.toggle('hidden', last);
   $('cl-next').classList.toggle('primary', !sub);
-  $('cl-submit').classList.toggle('hidden', !sub);
+  // 태블릿은 이전 · 다음 · 마지막 문제 [제출하기]가 문제 아래(cl-pnav) → 아래 줄엔 모두 답했을 때만 [제출하기]
+  $('cl-submit').classList.toggle('hidden', PEN_DEVICE ? !allAns : !sub);
 }
 function idleCheck() {
   if (current.mode !== 'class') return;
@@ -874,11 +880,40 @@ function goClass(i) {
 $('cl-nav').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) goClass(Number(b.dataset.i)); });
 $('cl-prev').addEventListener('click', () => goClass(current.idx - 1));
 $('cl-next').addEventListener('click', () => goClass(current.idx + 1));
-$('cl-list').addEventListener('click', () => {
-  if (!confirm(current.mode === 'class' ? '목록으로 나갈까요?\n쓴 답과 풀이는 저장돼요. 다시 들어오면 이어서 풀 수 있어요.'
-    : '목록으로 나갈까요?\n쓴 답 · 풀이 · 시간은 이 기기에 저장돼요. 다시 [풀기]를 누르면 이어서 풀 수 있어요.')) return;
-  tStop(); flushWork(); saveDraft(); leaveClass(); backToList();
+$('cl-problem').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-pn]');
+  if (!b) return;
+  if (b.dataset.pn === 'submit') $('cl-submit').click();
+  else goClass(current.idx + Number(b.dataset.pn));
 });
+// [그만 풀기] · [목록] · 뒤로 버튼(2026-12 사용자: 중간에 꺼야 할 때도 있음): 저장하고 나가기 / 지금까지 푼 것 제출 / 계속 풀기
+function askStop() {
+  const n = answeredCount(), all = current.problems.length;
+  $('st-msg').textContent = current.mode === 'class'
+    ? '쓴 답과 풀이는 저장돼요. 수업 중에 다시 들어오면 이어서 풀 수 있어요.'
+    : '쓴 답 · 풀이 · 시간은 이 기기에 저장돼요. 나중에 다시 [풀기]를 누르면 이어서 풀 수 있어요.';
+  $('st-submit').textContent = `지금까지 푼 것 제출하기 (답 ${n} / ${all})`;
+  $('st-submit').classList.toggle('hidden', !n);
+  $('st-note').textContent = n && n < all ? `제출하면 답을 안 쓴 ${all - n}문항은 틀린 것으로 채점되고, 풀이 횟수 1번을 써요.` : '';
+  const dlg = $('dlg-stop');
+  return new Promise((resolve) => {
+    const done = (v) => { dlg.close(); resolve(v); };
+    $('st-save').onclick = () => done('save');
+    $('st-submit').onclick = () => done('submit');
+    $('st-cancel').onclick = () => done(null);
+    dlg.oncancel = (e) => { e.preventDefault(); done(null); };
+    dlg.onclose = () => resolve(null);
+    dlg.showModal();
+  });
+}
+async function stopSolve() {
+  const v = await askStop();
+  if (v === 'save') { tStop(); flushWork(); saveDraft(); leaveClass(); backToList(); return; }
+  if (v !== 'submit') return;
+  try { tStop(); await flushWork(); await submitNow($('cl-error')); } finally { if (!current.done) tStart(); }
+}
+$('cl-list').addEventListener('click', stopSolve);
+$('cl-stop').addEventListener('click', stopSolve);
 // 왼쪽 위 '수학 한 걸음'을 누르면 처음 화면으로 (사용자 요청). 풀기 · 수행평가 화면에서는 [목록] 버튼과 같게 물어봄
 function goHome() {
   if (!student) return;

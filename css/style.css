@@ -2186,3 +2186,11 @@ body:has(#tab-dash) #set-list > li.tstep { padding-top: 6px; padding-bottom: 6px
 .cc-f { padding: 7px 12px; gap: 5px; }
 .cc-ex { margin-top: 0; padding-top: 6px; }
 .cc-go { margin-top: 2px; padding-top: 7px; padding-bottom: 7px; }
+
+/* 풀기 화면 태블릿: 이전 · 다음은 문제 바로 아래 오른쪽 (2026-12 사용자: 답을 고르고 화면 오른쪽 아래까지 가기 불편)
+   아래 줄은 n / N … (모두 답하면) [제출하기] · [그만 풀기]. 폰은 예전처럼 아래 줄에 이전 · 다음, [그만 풀기]는 위 [목록] */
+.cl-pnav { display: flex; justify-content: flex-end; gap: 8px; margin: 18px 0 6px; font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
+.cl-pnav button { margin: 0; padding: 9px 18px; }
+body:not(.no-pen) #cl-prev, body:not(.no-pen) #cl-next { display: none; }
+body.no-pen #cl-stop { display: none; }
+.cl-stop { margin: 0; order: 10; }   /* 사용자: 그만 풀기는 오른쪽 아래 → 아래 줄 맨 오른쪽 (모두 답하면 [제출하기] 왼쪽 옆) */

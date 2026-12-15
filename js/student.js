@@ -2533,3 +2533,24 @@ if (saved?.no && saved?.name && savedPin) {
   setWho();
   show('view-login');
 }
+
+// 060: 옛 파일 막기 (2026-12 사용자 폰이 고친 뒤에도 예전 화면 — 개념 카드 · ★가 안 보임). 발표 화면 checkFresh와 같은 방식:
+// 서버 index.html이 다른 student.js 버전을 부르면 파일을 새로 받아 다시 읽음. 버전마다 한 번, 풀기 · 수업 · 제출 화면이 아닐 때만
+const FRESH_SAFE = ['view-login', 'view-home', 'view-notes', 'view-sets', 'view-record', 'view-series'];
+async function checkFresh() {
+  try {
+    if (!FRESH_SAFE.some((v) => !$(v).classList.contains('hidden'))) return;
+    const mine = /[?&]v=(\d+)/.exec(import.meta.url)?.[1];
+    const t = await (await fetch('index.html', { cache: 'reload' })).text();
+    const live = /student\.js\?v=(\d+)/.exec(t)?.[1];
+    if (!mine || !live || live === mine) return;
+    const k = 'math-quiz-student-fresh:' + live;
+    if (sessionStorage.getItem(k)) return;
+    sessionStorage.setItem(k, '1');
+    await Promise.all([...t.matchAll(/(?:href|src)="([^"]+\?v=\d+)"/g)].map((m) => fetch(m[1], { cache: 'reload' }).catch(() => {})));
+    if (!FRESH_SAFE.some((v) => !$(v).classList.contains('hidden'))) return;   // 받는 동안 풀기를 시작했으면 다음에
+    location.reload();
+  } catch { /* 인터넷 끊김 등: 그냥 둠 */ }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkFresh(); });
+setTimeout(checkFresh, 1500);

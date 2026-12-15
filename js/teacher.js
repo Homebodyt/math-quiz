@@ -1015,19 +1015,29 @@ function renderSets() {
     const g = list.filter((x) => stepKey(x) === k), s0 = g[0], on = g.filter((x) => x.is_open).length, open = opened.has(k);
     return `<li class="tstep${open ? ' open' : ''}">
       <div class="tstep-1"><button class="tstep-head" data-step="${esc(k)}" aria-expanded="${open}">${CAR}
-        <span class="tstep-t"><strong>${esc(s0.series_unit || '')} · STEP ${s0.series_step}</strong><span class="muted small">${g.length}회${g.some((x) => x.live_on) ? ' · 수업 중' : ''}</span></span></button>
+        <span class="tstep-t"><strong>STEP ${s0.series_step}</strong><span class="muted small">${g.length}회${g.some((x) => x.live_on) ? ' · 수업 중' : ''}</span></span></button>
         ${bulkSw(k, on, g.length)}</div>
       ${open ? `<ul class="tstep-list">${g.map((s) => `<li class="tser"><span class="tser-no">${liveTag(s)}${s.series_no}회</span><span class="muted small grow">${s.problem_ids.length}문항 · ${takers.get(s.id)?.size || 0}명</span>${btns(s, true)}${sw(s)}</li>`).join('')}</ul>` : ''}</li>`;
   };
-  // 과목 한 줄(그 과목 단원 문제집 모두 공개/비공개) → 펼치면 단원 · STEP 줄 → 펼치면 회
+  // 단원 한 줄(그 단원 모두 공개/비공개) → 펼치면 STEP 줄 → 펼치면 회 (2026-12 사용자: 과목 → 단원 → STEP → 회, 학생 화면과 같은 순서)
+  const unitBlock = (k) => {
+    const g = list.filter((x) => x.series_step && unitKey(x) === k), on = g.filter((x) => x.is_open).length, open = opened.has(k);
+    const keys = [...new Set(g.map(stepKey))];
+    return `<li class="tstep tunit${open ? ' open' : ''}">
+      <div class="tstep-1"><button class="tstep-head" data-step="${esc(k)}" aria-expanded="${open}">${CAR}
+        <span class="tstep-t"><strong>${esc(g[0].series_unit || '단원 없음')}</strong><span class="muted small">STEP ${keys.length}개 · ${g.length}회${g.some((x) => x.live_on) ? ' · 수업 중' : ''}</span></span></button>
+        ${bulkSw(k, on, g.length)}</div>
+      ${open ? `<ul class="tstep-list tsubj-list tunit-list">${keys.map(step).join('')}</ul>` : ''}</li>`;
+  };
+  // 과목 한 줄(그 과목 단원 문제집 모두 공개/비공개) → 펼치면 단원 줄
   const subjBlock = (k, sj) => {
     const g = list.filter((x) => x.series_step && subj(x) === sj), on = g.filter((x) => x.is_open).length, open = opened.has(k);
-    const keys = [...new Set(g.map(stepKey))], units = new Set(g.map((x) => x.series_unit || '')).size;
+    const units = [...new Set(g.map(unitKey))];
     return `<li class="tstep tsubj${open ? ' open' : ''}">
       <div class="tstep-1"><button class="tstep-head" data-step="${esc(k)}" aria-expanded="${open}">${CAR}
-        <span class="tstep-t"><strong>${esc(sj)}</strong><span class="muted small">단원 ${units}개 · STEP ${keys.length}개 · ${g.length}회</span></span></button>
+        <span class="tstep-t"><strong>${esc(sj)}</strong><span class="muted small">단원 ${units.length}개 · ${g.length}회${g.some((x) => x.live_on) ? ' · 수업 중' : ''}</span></span></button>
         ${bulkSw(k, on, g.length)}</div>
-      ${open ? `<ul class="tstep-list tsubj-list">${keys.map(step).join('')}</ul>` : ''}</li>`;
+      ${open ? `<ul class="tstep-list tsubj-list">${units.map(unitBlock).join('')}</ul>` : ''}</li>`;
   };
   // 학습지도 과목마다 한 줄(그 과목 학습지 모두 공개/비공개) → 펼치면 문제지 두 줄씩
   const lessonBlock = (k, sj) => {
@@ -1051,14 +1061,16 @@ function renderSets() {
     || `<li class="muted">${state.sets.length ? '조건에 맞는 문제지가 없습니다.' : '문제지가 없습니다.'}</li>`;
 }
 const LESSON = '학습지';
-// 한꺼번에 공개/비공개할 문제지: S|과목 = 그 과목 단원 문제집 · L|과목 = 그 과목 학습지 · 과목|단원|STEP
+// 한꺼번에 공개/비공개할 문제지: S|과목 = 그 과목 단원 문제집 · L|과목 = 그 과목 학습지 · U|과목|단원 · 과목|단원|STEP
 const bulkSets = (k) => {
   const sj = (x) => x.subject || '확률과 통계';
   if (k.startsWith('S|')) return { g: state.sets.filter((x) => x.series_step && sj(x) === k.slice(2)), name: `${k.slice(2)} 단원 문제집`, unit: '회' };
   if (k.startsWith('L|')) return { g: state.sets.filter((x) => !x.series_step && kindOf(x) === LESSON && sj(x) === k.slice(2)), name: `${k.slice(2)} 학습지`, unit: '개' };
+  if (k.startsWith('U|')) { const [, s0, u] = k.split('|'); return { g: state.sets.filter((x) => x.series_step && unitKey(x) === k), name: `${s0} ${u}`, unit: '회' }; }
   const [, u, st] = k.split('|');
   return { g: state.sets.filter((x) => x.series_step && stepKey(x) === k), name: `${u} · STEP ${st}`, unit: '회' };
 };
+const unitKey = (s) => `U|${s.subject || '확률과 통계'}|${s.series_unit || ''}`;
 const stepKey = (s) => `${s.subject || '확률과 통계'}|${s.series_unit || ''}|${s.series_step}`;
 const STEP_OPEN_KEY = 'math-quiz-tstep-open';
 function stepOpen() { try { return new Set(JSON.parse(localStorage.getItem(STEP_OPEN_KEY)) || []); } catch { return new Set(); } }

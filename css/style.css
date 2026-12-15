@@ -2159,3 +2159,9 @@ body.no-pen .cn-hint, body:not(.no-pen) .cn-nohint { display: none; }
 #view-home .home-menu { gap: 8px; }
 #view-home .home-menu { margin-bottom: 8px; }
 main.wrap:has(> #view-home:not(.hidden)) { padding-bottom: 32px; }
+/* 단원 문제집 과목 → 단원 → STEP → 회 (2026-12): 들여쓰기는 단계마다 조금만 (폰에서 글자 안 잘리게) */
+.tunit-list { margin-left: 8px; }
+.tunit-list > li.tstep { padding: 3px 0 3px 8px; }
+.tunit-list .tstep-t strong { font-size: .88rem; }
+.tunit-list .tstep-list { margin-left: 6px; }
+.tunit-list .tser { padding-left: 8px; }

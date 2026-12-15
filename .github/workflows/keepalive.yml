@@ -1,0 +1,27 @@
+# Supabase 무료 요금제는 7일 동안 데이터베이스 사용이 적으면 일시 정지된다.
+# 3일마다 keepalive()를 불러 '사용 중'으로 남긴다. (supabase/migrations/061_keepalive.sql)
+name: keepalive
+on:
+  schedule:
+    - cron: '41 18 */3 * *'   # 3일마다 (UTC 18:41 = 한국 새벽 3:41)
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: keepalive() 부르기
+        run: |
+          URL=$(grep -o "https://[a-z]*\.supabase\.co" js/config.js)
+          KEY=$(grep SUPABASE_ANON_KEY js/config.js | grep -o "eyJ[^']*")
+          for i in 1 2 3; do
+            if curl -fsS -X POST "$URL/rest/v1/rpc/keepalive" \
+                 -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
+                 -H "Content-Type: application/json" -d '{}'; then
+              echo; echo "ok"; exit 0
+            fi
+            sleep 30
+          done
+          exit 1

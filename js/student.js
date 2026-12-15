@@ -410,7 +410,7 @@ async function onSetClick(ev) {
     current = { set: { id: b.dataset.set, title: b.dataset.title }, mode: 'solo', problems, concepts, answers: { ...(resume?.answers || {}) },
       works: PEN_DEVICE ? { ...(resume?.works || {}) } : {}, times: { ...(resume?.times || {}) }, hints: { ...(resume?.hints || {}) },
       idx: Math.min(resume?.idx || 0, problems.length - 1), done: false, onlyWrong,
-      cSeen: [...(resume?.cSeen || [])], cAuto: !b.closest('li.set-done') };   // 059: 처음 푸는 회만 개념 카드가 저절로
+      cSeen: [...(resume?.cSeen || [])], cAuto: true };   // 059: 개념 카드가 저절로 (다시 풀 때도 — 사용자 요청)
     openSolve();
   } catch (e) {
     if (isAuthError(e.message)) { authFailed(e.message); return; }

@@ -1,0 +1,55 @@
+# 매주 데이터베이스 전체(public + auth)를 백업해 암호를 걸어 보관한다. (90일 동안 보관)
+# 필요한 비밀값(저장소 Settings → Secrets and variables → Actions):
+#   SUPABASE_DB_URL  : Supabase → Project Settings → Database → Session pooler 연결 주소(비밀번호 포함)
+#   BACKUP_PASSWORD  : 백업 파일 암호 (잊으면 열 수 없음)
+# 저장소가 공개라서 암호를 걸지 않은 파일은 절대 올리지 않는다.
+name: backup
+on:
+  schedule:
+    - cron: '17 17 * * 0'   # 매주 일요일 UTC 17:17 = 한국 월요일 새벽 2:17
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 비밀값 확인
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+          PW: ${{ secrets.BACKUP_PASSWORD }}
+        run: |
+          if [ -z "$DB" ] || [ -z "$PW" ]; then
+            echo "::error::SUPABASE_DB_URL 또는 BACKUP_PASSWORD 비밀값이 없습니다."; exit 1
+          fi
+      - name: PostgreSQL 17 도구 설치
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -qq postgresql-client-17
+      - name: 백업 · 암호 걸기 · 확인
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+          PW: ${{ secrets.BACKUP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          PGD=/usr/lib/postgresql/17/bin
+          D=$(TZ=Asia/Seoul date +%Y%m%d)
+          echo "D=$D" >> "$GITHUB_ENV"
+          mkdir -p out
+          $PGD/pg_dump "$DB" -Fc --no-owner --no-privileges --schema=public --schema=auth -f "$RUNNER_TEMP/db.dump"
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$PW" \
+              --symmetric --cipher-algo AES256 -o "out/math-quiz-db-$D.dump.gpg" "$RUNNER_TEMP/db.dump"
+          rm -f "$RUNNER_TEMP/db.dump"
+          # 암호를 풀어 백업이 온전한지 확인 (표 개수만 기록)
+          gpg --batch --quiet --pinentry-mode loopback --passphrase "$PW" -d "out/math-quiz-db-$D.dump.gpg" \
+            | $PGD/pg_restore --list | grep -c "TABLE DATA" | xargs echo "표 데이터 개수:"
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: math-quiz-db-${{ env.D }}
+          path: out/*.gpg
+          retention-days: 90
+          if-no-files-found: error

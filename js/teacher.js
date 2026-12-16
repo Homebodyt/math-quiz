@@ -2035,3 +2035,24 @@ $('btn-reset-demo').addEventListener('click', () => { if (confirm('데모 데이
     else $('view-login').classList.remove('hidden');
   } catch (e) { fail(e); $('view-login').classList.remove('hidden'); }
 })();
+
+// 옛 파일 막기 (2026-12 사용자 폰이 고친 뒤에도 예전 문제지 목록을 보여 줌 — 학생 · 발표 화면 checkFresh와 같은 방식):
+// 서버 teacher.html이 다른 teacher.js 버전을 부르면 파일을 새로 받아 다시 읽음. 버전마다 한 번, 열린 창(문제 · 문제지 고치기 · 수업 등)이 없을 때만
+const freshSafe = () => !document.querySelector('dialog[open]');
+async function checkFresh() {
+  try {
+    if (!freshSafe()) return;
+    const mine = /[?&]v=(\d+)/.exec(import.meta.url)?.[1];
+    const t = await (await fetch('teacher.html', { cache: 'reload' })).text();
+    const live = /teacher\.js\?v=(\d+)/.exec(t)?.[1];
+    if (!mine || !live || live === mine) return;
+    const k = 'math-quiz-teacher-fresh:' + live;
+    if (sessionStorage.getItem(k)) return;
+    sessionStorage.setItem(k, '1');
+    await Promise.all([...t.matchAll(/(?:href|src)="([^"]+\?v=\d+)"/g)].map((m) => fetch(m[1], { cache: 'reload' }).catch(() => {})));
+    if (!freshSafe()) return;   // 받는 동안 창을 열었으면 다음에
+    location.reload();
+  } catch { /* 인터넷 끊김 등: 그냥 둠 */ }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkFresh(); });
+setTimeout(checkFresh, 1500);

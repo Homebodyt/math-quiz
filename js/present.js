@@ -165,7 +165,7 @@ function draw() {
   const lt = !!e && !(deck.pages || []).length;
   $('pv-stage').classList.toggle('lt', lt);
   $('pv-lt').classList.toggle('hidden', !lt);
-  if (lt) { const ph = phaseOf(idx); const tag = deck.lesson ? parseLesson(deck.lesson).tag : ''; $('pv-lt').innerHTML = `<b>${esc(deck.title)}</b>${tag ? `<span class="pv-tag">${esc(tag)}</span>` : ''}<span class="pv-ph">${PHASES.map((p) => `<i class="${p === ph ? 'on' : ''}">${p}</i>`).join('')}</span>`; }
+  if (lt) { const ph = phaseOf(idx); const tag = deck.lesson ? parseLesson(deck.lesson).tag : ''; $('pv-lt').innerHTML = `<b>${esc(deck.title)}</b>${tag ? `<span class="pv-tag">${esc(tag)}</span>` : ''}<span class="pv-ph">${PHASES.map((p) => `<i class="${p === ph ? 'on' : ''}">${p}</i>`).join('')}</span>`; ltPad(); }
   $('pv-stage').classList.toggle('pv-board', !!e && (e.type !== 'page' || w));
   if (!e) miss('이 수업 자료에 장이 없어요. 선생님 화면에서 PDF를 다시 올려 주세요.');
   else if (e.type === 'page') $('pv-img').src = deck.pages[e.i];
@@ -196,7 +196,13 @@ function fitLc() {
   let f = parseFloat(getComputedStyle(card).fontSize); const min = f * 0.7;
   while (box.scrollHeight > box.clientHeight + 1 && f > min) { f *= 0.95; card.style.fontSize = f + 'px'; }
 }
-addEventListener('resize', () => { if (seq[idx]?.type === 'lc' && !$('pv-lc').classList.contains('hidden')) fitLc(); });
+// 내용은 왼쪽 위 제목 줄 바로 아래부터(제목 줄이 한 줄이든 두 줄이든 — 폰 가로에서 너무 아래서 시작했음)
+function ltPad() {
+  const st = $('pv-stage'), lt = $('pv-lt');
+  if (lt.classList.contains('hidden')) return;
+  st.style.setProperty('--lt-b', Math.round(lt.getBoundingClientRect().bottom - (lt.offsetParent || st).getBoundingClientRect().top + Math.min(20, innerHeight * .025)) + 'px');
+}
+addEventListener('resize', () => { ltPad(); if (seq[idx]?.type === 'lc' && !$('pv-lc').classList.contains('hidden')) fitLc(); });
 const lcShow = (e) => { document.querySelectorAll('#pv-lc-card .lc-s').forEach((el, i) => el.classList.toggle('lc-hide', i >= (e.shown || 0))); };
 const go = (d) => {
   if (!deck) return;

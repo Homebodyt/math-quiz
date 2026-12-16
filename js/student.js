@@ -2338,8 +2338,11 @@ function renderPracList(focus = null) {
     }).join('')}</div>`;
     return;
   }
+  // 추천 유형(지금 할 일의 개념부터 · 보충 · 속도 연습)을 맨 위로, 그 안과 나머지는 교육과정 순서 (2026-12 사용자 요청)
+  const recs = u.cats.filter((c) => weak.has(c.c)), rest = u.cats.filter((c) => !weak.has(c.c));
+  const head = (t) => `<div class="pr-group small">${t}</div>`;
   $('pr-main').innerHTML = `
-    <div class="card pr-list">${u.cats.map((c) => `
+    <div class="card pr-list">${recs.length ? head(`먼저 연습하면 좋은 유형 ${recs.length}개`) : ''}${[...recs, ...(recs.length && rest.length ? [null] : []), ...rest].map((c) => !c ? head('나머지 유형') : `
       <button type="button" class="pr-row${c.c === focus ? ' flash' : ''}" data-pr-cat="${esc(c.c)}">
         <span class="pr-name"><b>${esc(c.c)}</b>${weak.has(c.c) ? '<span class="pr-tag">추천</span>' : ''}<span class="muted small">${stars(c.lo)}${c.hi > c.lo ? ` ~ ${stars(c.hi)}` : ''} · ${c.n}문제</span></span>
         <span class="pr-bar"><i style="width:${Math.round(100 * c.tried / c.n)}%"></i></span>

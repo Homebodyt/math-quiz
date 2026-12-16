@@ -2196,3 +2196,28 @@ body:has(#tab-dash) #set-list > li.tstep { padding-top: 6px; padding-bottom: 6px
 body:not(.no-pen) #cl-prev, body:not(.no-pen) #cl-next { display: none; }
 body.no-pen #cl-stop { display: none; }
 .cl-stop { margin: 0; order: 10; }   /* 사용자: 그만 풀기는 오른쪽 아래 → 아래 줄 맨 오른쪽 (모두 답하면 [제출하기] 왼쪽 옆) */
+
+/* 학생 화면 전체 세로 약 10% 줄이기 (2026-12 사용자: 처음 화면을 줄인 기준으로 나머지 화면도 모두 —
+   내용 크기 · 카드 사이 간격은 그대로, 화면 위아래 · 카드 안 · 줄 위아래 여백만) */
+body:has(#view-home) main.wrap { padding-bottom: 32px; }
+body:has(#view-home) main.wrap:has(> :is(#view-notes, #view-record, #view-note, #view-series, #view-practice, #view-result, #view-task):not(.hidden)) { padding-top: 16px; }
+body:has(#view-home) main .card:not(.paper):not(.concept-card) { padding-top: 10px; padding-bottom: 10px; }
+body:has(#view-home) main .card-head { margin-bottom: 8px; }
+body:has(#view-home) .nt-top .card-head { margin-bottom: 2px; }
+body:has(#view-home) .list > li { padding-top: 8px; padding-bottom: 8px; }
+body:has(#view-home) #set-list > li.set-row { padding-top: 10px; padding-bottom: 10px; }
+.su-list { padding-top: 2px; padding-bottom: 2px; }
+.su-row { padding-top: 8px; padding-bottom: 8px; }
+.ser-unit { padding-top: 8px; padding-bottom: 8px; }
+.ser-head { padding-top: 7px; padding-bottom: 7px; }
+#ser-main .ser-sets > li.set-row { padding-top: 7px; padding-bottom: 7px; }
+.ser-sets { margin-bottom: 6px; }
+.ser-foot { margin-top: 6px; padding-top: 6px; }
+.ser-note { margin-bottom: 8px; }
+.pr-list { padding-top: 4px; padding-bottom: 4px; }
+.pr-row { padding-top: 8px; padding-bottom: 8px; }
+.nty-main { padding-top: 7px; padding-bottom: 7px; }
+.tg-row { padding-top: 6px; padding-bottom: 6px; }
+.cp-list li { padding-top: 6px; padding-bottom: 6px; }
+.note-bar { margin-bottom: 9px; }
+.rec-foot { margin-bottom: 4px; }

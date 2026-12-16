@@ -469,3 +469,5 @@ body.pv-nocursor .pv-unfold { cursor: none; }
 @keyframes lcNew { 0% { background-color: #fff1b8; box-shadow: 0 0 0 .25em #fff1b8; } 100% { box-shadow: 0 0 0 .25em transparent; } }
 .lc-new { animation: lcNew 1.4s ease-out; border-radius: 8px; }
 @media (prefers-reduced-motion: reduce) { .lc-new { animation: none; } }
+/* 2026-12 사용자: 2차시 예제 1 도로망 그림이 칠판에서 너무 큼 → 예제 그림은 화면 높이의 36%까지(비율 그대로, 왼쪽 맞춤) — 풀이 쓸 자리 확보 */
+#pv-ex img { max-width: 100%; max-height: 36vh; max-height: 36dvh; object-fit: contain; object-position: left top; }

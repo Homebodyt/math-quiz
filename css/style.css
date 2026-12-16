@@ -2203,7 +2203,7 @@ body:has(#view-home) main.wrap { padding-bottom: 32px; }
 body:has(#view-home) main.wrap:has(> :is(#view-notes, #view-record, #view-note, #view-series, #view-practice, #view-result, #view-task):not(.hidden)) { padding-top: 16px; }
 body:has(#view-home) main .card:not(.paper):not(.concept-card) { padding-top: 10px; padding-bottom: 10px; }
 body:has(#view-home) main .card-head { margin-bottom: 8px; }
-body:has(#view-home) .nt-top .card-head { margin-bottom: 2px; }
+body:has(#view-home) .nt-top .card-head { margin-bottom: 0; }
 body:has(#view-home) .list > li { padding-top: 8px; padding-bottom: 8px; }
 body:has(#view-home) #set-list > li.set-row { padding-top: 10px; padding-bottom: 10px; }
 .su-list { padding-top: 2px; padding-bottom: 2px; }
@@ -2231,6 +2231,10 @@ body:has(#view-home) #set-list > li.set-row { padding-top: 10px; padding-bottom:
 .rad.tall > .rs { width: .62em; }
 .rad.tall > .rb { padding-top: .26em; }
 /* X̄ · x̄ 윗줄: 글자 폭만큼 (기울임이라 오른쪽으로 조금) */
-.ovl { position: relative; display: inline-block; line-height: 1; }
-.ovl::after { content: ''; position: absolute; left: .16em; right: -.06em; top: -.05em; border-top: .065em solid currentColor; }
+.ovl { position: relative; }   /* inline이어야 X̄ 뒤 조사와 줄이 안 갈림 */
+.ovl::after { content: ''; position: absolute; left: .16em; right: -.06em; top: .01em; border-top: .065em solid currentColor; }
 .ovl.lo::after { top: .17em; left: .08em; right: -.02em; }
+/* 제목 카드: 제목 아래 여백(h1 margin 12px) 때문에 제목이 위로 치우쳐 보였음 → 없애고 버튼과 세로 가운데 (2026-12) */
+body:has(#view-home) main .card-head > :is(h1, h2) { margin-bottom: 0; }
+body:has(#view-home) main .nt-top .card-head { align-items: center; }
+body:has(#view-home) main .nt-top .card-head + * { margin-top: 4px; }

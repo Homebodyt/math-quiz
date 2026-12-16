@@ -2239,3 +2239,10 @@ a.rm-btn:active { transform: scale(.97); }
 /* 2026-12 맨 위 [리모컨]: 오늘 코드가 켜져 있을 때만, 어느 탭에서든 */
 .top-links a.top-rm { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 999px; background: rgba(255,255,255,.22); border: 1px solid rgba(255,255,255,.55); font-size: .82rem; font-weight: 600; text-decoration: none; }
 .top-links a.top-rm.hidden { display: none; }
+/* 2026-12 사용자: 학생 화면 링크 빼고 한 줄로 — 좁은 폰(400px 이하)도 제목 · [리모컨] · 로그아웃이 한 줄 */
+@media (max-width: 400px) {
+  .topbar:has(.top-links) { gap: 4px 8px; }
+  .topbar .top-links { gap: 8px; }
+  .top-links a.top-rm { padding: 4px 9px; gap: 4px; font-size: .78rem; }
+  .topbar .brand { font-size: 1rem; }
+}

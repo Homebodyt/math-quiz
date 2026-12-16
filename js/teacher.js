@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=65';
+import { api, isDemo, demoByUrl } from './api.js?v=66';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
@@ -1858,6 +1858,7 @@ async function renderDayCode(pc) {
   try { pc = pc || await api.presentDayCode(null); } catch { pc = {}; }
   $('day-code').innerHTML = pc?.code
     ? `<span class="small muted">내 오늘 코드</span><span class="deck-code">${esc(pc.code.slice(0, 3))} ${esc(pc.code.slice(3))}</span><span class="small muted">밤 12시까지</span><button type="button" class="link small" data-day-off>끄기</button>`
+      + `<a class="link small rm-link" href="${esc(new URL('remote.html' + (demoByUrl ? '?demo' : '') + '#c=' + pc.code, location.href).href)}" target="_blank" rel="noopener">폰 리모컨 ↗</a>`
     : `<button type="button" class="small-btn primary" data-day-on>오늘 발표 코드 받기</button>`;
 }
 $('day-code').addEventListener('click', async (e) => {

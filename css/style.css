@@ -2222,3 +2222,6 @@ body:has(#view-home) main .nt-top .card-head + * { margin-top: 4px; }
 .pr-group { padding: 8px 0 2px; color: #8a5a2b; font-weight: 600; }
 .pr-group + .pr-row { border-top: 0; }
 .pr-row + .pr-group { padding-top: 10px; color: var(--text-2); }
+
+/* 발표 코드 옆 폰 리모컨 링크 */
+a.rm-link { color: var(--accent); text-decoration: none; white-space: nowrap; font-weight: 600; padding: 4px 6px; }

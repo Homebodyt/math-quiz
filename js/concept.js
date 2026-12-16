@@ -75,6 +75,7 @@ export function parseLesson(src) {
     }
     const s = slides[slides.length - 1];
     if (!s) { if ((m = /^#\s+(.+)$/.exec(l))) slides.tag = m[1]; continue; }   // 첫 장 앞 '# 교과서 10~14쪽' = 왼쪽 위 칩
+    if (l.startsWith('%')) { (s.notes ||= []).push(l.slice(1).trim()); continue; }   // 065 판서 메모: 칠판에는 안 그리고 폰 리모컨에만
     const step = l.startsWith('+');
     s.lines.push({ step, t: step ? l.slice(1).trim() : l });
   }

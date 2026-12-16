@@ -5,12 +5,12 @@
 // - [열기]를 누르면 바로 전체 화면(사용자 요청: 화면 가득)
 // - 연결된 문제지가 있으면 수업 모드 시작/끝(사용자 선택: 교실 컴퓨터에서도 가능) · 상태(숫자만) · 결과(문항별 정답률, 이름 없음)
 // - 선생님이 코드를 끄거나 시간이 지나면 다음 확인(5초) 때 코드 화면으로 돌아감
-import { api } from './api.js?v=65';
+import { api } from './api.js?v=66';
 import { SUBJECTS, DEFAULT_THRESHOLD } from './config.js?v=29';
 import { esc, CHOICE_MARKS } from './grade.js';
 import { fracText, mathText, problemHtml } from './paper.js?v=14';
 import { Ink, inkTool, setInkWidth, INK_COLORS } from './ink.js?v=2';
-import { conceptHtml, parseLesson, lessonSteps, lessonSlideHtml } from './concept.js?v=4';
+import { conceptHtml, parseLesson, lessonSteps, lessonSlideHtml } from './concept.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'math-quiz-present-code', DKEY = 'math-quiz-present-deck';
@@ -182,6 +182,7 @@ function draw() {
   if (e) { const k = w ? e.key + '~w' : e.key; stageInk.bind(k, inkList(k)); }
   inkbarUi();
   for (const k of [idx + 1, idx - 1]) if (seq[k]?.type === 'page') { const im = new Image(); im.src = deck.pages[seq[k].i]; }   // 앞뒤 장 미리 받기
+  rmSync();
 }
 // 그림을 못 받으면(인터넷 · 지운 자료) 깨진 그림 대신 안내
 function miss(msg) {
@@ -213,7 +214,7 @@ const go = (d) => {
   const e = seq[idx];
   if (e?.type === 'lc' && !wipeKey) {
     const n = lessonSteps(e.slide), k = e.shown || 0;
-    if ((d > 0 && k < n) || (d < 0 && k > 0)) { e.shown = k + d; lcShow(e); if (d > 0) lcFlash(k); $('pv-prev').disabled = $('pv-sl').disabled = idx <= 0 && e.shown <= 0; return; }
+    if ((d > 0 && k < n) || (d < 0 && k > 0)) { e.shown = k + d; lcShow(e); if (d > 0) lcFlash(k); rmSync(); $('pv-prev').disabled = $('pv-sl').disabled = idx <= 0 && e.shown <= 0; return; }
   }
   if (idx + d < 0 || idx + d >= seq.length) return;
   idx += d;
@@ -221,6 +222,54 @@ const go = (d) => {
   if (d < 0 && ne?.type === 'lc') ne.shown = lessonSteps(ne.slide);
   draw();
 };
+// ── 065 폰 리모컨 (선생님 폰 remote.html): 칠판은 지금 장을 올리고(바뀔 때만), 폰의 ◀ ▶ 명령을 받아 넘김.
+// 판서 메모(% 줄) · 예제 정답 · 해설은 폰에만 보임. 폰이 1분 안에 연결돼 있으면 1초마다, 아니면 4초마다 확인
+let rmLast = '', rmT = null, rmN = null, rmOn = false, rmPollT = null;
+function rmLabel(e) {
+  if (!e) return '';
+  if (e.type === 'lc') return e.slide.h;
+  if (e.type === 'ex') return `예제 ${exNumOf(e.ex)}`;
+  if (e.type === 'cc') return `개념 정리 · ${e.cc.category}`;
+  if (e.type === 'blank') return '빈 칠판';
+  return `${seq.indexOf(e) + 1}장`;
+}
+function rmPos() {
+  const e = seq[idx]; if (!e) return null;
+  const p = { title: deck.title, pg: $('pv-pg').textContent, i: idx, n: seq.length, type: e.type, label: rmLabel(e), next: rmLabel(seq[idx + 1]) || null,
+    phase: (deck.pages || []).length ? null : phaseOf(idx), wipe: !!wipeKey };
+  if (e.type === 'lc') Object.assign(p, { slide: { h: e.slide.h, kind: e.slide.kind, lines: e.slide.lines }, notes: e.slide.notes || [], shown: e.shown || 0 });
+  if (e.type === 'ex') { const x = e.ex; p.ex = { label: x.label, kind: x.kind, body: x.body, choices: x.choices, image_url: x.image_url, answer: x.answer, explanation: x.explanation }; }
+  if (e.type === 'cc') p.cc = { category: e.cc.category, body: e.cc.body };
+  if (e.type === 'page') p.img = deck.pages[e.i] || null;
+  return p;
+}
+function rmSync() {
+  clearTimeout(rmT);
+  rmT = setTimeout(async () => {
+    if (!code || !deck) return;
+    const p = rmPos(), s = JSON.stringify(p);
+    if (s === rmLast) return;
+    rmLast = s;
+    try { await api.presentSync(code, deck.id, p); } catch { rmLast = ''; }
+  }, 200);
+}
+async function rmTick() {
+  clearTimeout(rmPollT);
+  if (code && deck && !document.hidden) {
+    try {
+      const r = await api.presentBoardPoll(code);
+      if (rmN === null) rmN = r.n;
+      else if (r.n !== rmN) {
+        const k = Math.min(3, Math.max(1, r.n - rmN)); rmN = r.n;   // 사이에 여러 번 눌렀으면 3번까지
+        if (vis('pv-show')) for (let j = 0; j < k; j++) go(r.cmd === 'prev' ? -1 : 1);
+      }
+      if (r.remote && !rmOn) rmLast = '';   // 폰이 새로 연결되면 지금 장을 다시 올림
+      rmOn = !!r.remote; if (rmOn) rmSync();
+    } catch { /* 인터넷 끊김 등 */ }
+  }
+  rmPollT = setTimeout(rmTick, rmOn ? 1000 : 4000);
+}
+setTimeout(rmTick, 1500);
 $('pv-sl').addEventListener('click', () => go(-1));
 $('pv-sr').addEventListener('click', () => go(1));
 $('pv-prev').addEventListener('click', () => go(-1));

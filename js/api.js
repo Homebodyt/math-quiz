@@ -201,6 +201,11 @@ const supabaseApi = {
   async presentDeck(code, deck) { return unwrap(ok(await (await client()).rpc('present_deck', { p_code: code, p_deck: deck }))); },
   async presentLive(code, deck, on) { return unwrap(ok(await (await client()).rpc('present_live', { p_code: code, p_deck: deck, p_on: on }))); },
   async presentStatus(code, deck) { return unwrap(ok(await (await client()).rpc('present_status', { p_code: code, p_deck: deck }))); },
+  // 065 폰 리모컨: 칠판이 지금 장을 올림 · 폰 명령 확인 / 폰이 지금 장 받기 · ◀ ▶
+  async presentSync(code, deck, pos) { return unwrap(ok(await (await client()).rpc('present_sync', { p_code: code, p_deck: deck, p_pos: pos }))); },
+  async presentBoardPoll(code) { return unwrap(ok(await (await client()).rpc('present_board_poll', { p_code: code }))); },
+  async presentRemoteGet(code) { return unwrap(ok(await (await client()).rpc('present_remote_get', { p_code: code }))); },
+  async presentRemoteCmd(code, cmd) { return unwrap(ok(await (await client()).rpc('present_remote_cmd', { p_code: code, p_cmd: cmd }))); },
   // 설명 시간 (048): 시작/끝 · 학생 화면에 띄울 문제(null = 문제 없이 '설명 중') · 해설 열기
   async presentExplain(code, deck, on) { return unwrap(ok(await (await client()).rpc('present_explain', { p_code: code, p_deck: deck, p_on: on }))); },
   // 풀이 시작 · 끝 (051): act = start · end(10초 뒤, 카운트다운 중이면 바로) · now · cancel → { phase, end_in }
@@ -1019,6 +1024,25 @@ const demoApi = {
     const cats = [...new Set([...examples.map((e) => e.category), ...(s?.problem_ids || []).map((pid) => db.problems.find((x) => x.id === pid)?.category)].filter(Boolean))];
     const concepts = cats.map((c) => ({ category: c, body: DEMO_CONCEPTS[c] })).filter((c) => c.body);
     return delay({ id: d.id, title: d.title, pages: d.pages, ex_marks: d.ex_marks || {}, set: s ? { id: s.id, title: s.title } : null, examples, concepts, lesson: (s && (db.lessons || {})[s.id]) || null });   // 064 수업 흐름
+  },
+  // 065 폰 리모컨 (데모: 같은 브라우저의 칠판 탭 · 폰 탭이 기기 저장 공간으로 주고받음)
+  async presentSync(code, deck, pos) {
+    const db = load(); if (!demoCodeOk(db, code)) throw new Error('코드 시간이 지났어요.');
+    db.remote = { ...(db.remote || {}), deck_id: deck, pos, pos_at: Date.now() }; save(db); return delay({ ok: true });
+  },
+  async presentBoardPoll(code) {
+    const db = load(); if (!demoCodeOk(db, code)) throw new Error('코드 시간이 지났어요.');
+    const r = db.remote || {}; return delay({ n: r.cmd_n || 0, cmd: r.cmd || null, remote: !!r.remote_at && Date.now() - r.remote_at < 60000 });
+  },
+  async presentRemoteGet(code) {
+    const db = load(); if (!demoCodeOk(db, code)) throw new Error('코드가 맞지 않거나 시간이 지났어요. 선생님 화면의 코드를 확인해 주세요.');
+    const r = (db.remote ||= {}); r.remote_at = Date.now(); save(db);
+    return delay({ deck_id: r.deck_id || null, pos: r.pos || null, age: r.pos_at ? Math.round((Date.now() - r.pos_at) / 1000) : null, n: r.cmd_n || 0 });
+  },
+  async presentRemoteCmd(code, cmd) {
+    const db = load(); if (!demoCodeOk(db, code)) throw new Error('코드 시간이 지났어요.');
+    if (!['next', 'prev'].includes(cmd)) throw new Error('알 수 없는 명령');
+    const r = (db.remote ||= {}); r.cmd = cmd; r.cmd_n = (r.cmd_n || 0) + 1; r.remote_at = Date.now(); save(db); return delay({ n: r.cmd_n });
   },
   async presentLive(code, deck, on) {
     const db = load(); if (!demoCodeOk(db, code)) throw new Error('코드 시간이 지났어요. 선생님 화면에서 코드를 다시 받아 주세요.');

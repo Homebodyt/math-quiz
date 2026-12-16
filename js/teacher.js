@@ -1863,8 +1863,9 @@ function setTopRemote(pc) {
 async function renderDayCode(pc) {
   try { pc = pc || await api.presentDayCode(null); } catch { pc = {}; }
   setTopRemote(pc);
+  $('day-code').classList.toggle('on', !!pc?.code);
   $('day-code').innerHTML = pc?.code
-    ? `<span class="small muted">내 오늘 코드</span><span class="deck-code">${esc(pc.code.slice(0, 3))} ${esc(pc.code.slice(3))}</span><span class="small muted">밤 12시까지</span><button type="button" class="link small" data-day-off>끄기</button>`
+    ? `<div class="dc-txt"><span class="dc-lab">내 오늘 코드 · 밤 12시까지</span><span class="deck-code">${esc(pc.code.slice(0, 3))} ${esc(pc.code.slice(3))}</span></div><button type="button" class="dc-off" data-day-off>끄기</button>`
       + `<a class="rm-btn" href="${esc(rmUrl(pc.code))}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.5 18.5h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>폰 리모컨 열기</a>`
     : `<button type="button" class="small-btn primary" data-day-on>오늘 발표 코드 받기</button>`;
 }

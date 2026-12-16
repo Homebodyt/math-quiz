@@ -2228,7 +2228,14 @@ body:has(#view-home) main .nt-top .card-head + * { margin-top: 4px; }
 a.rm-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; text-decoration: none; font-weight: 700; font-size: .9rem;
   color: #fff; background: #3a2f25; border-radius: 999px; padding: 8px 16px; margin-left: auto; }
 a.rm-btn:active { transform: scale(.97); }
-@media (max-width: 520px) { .day-code:has(.rm-btn) { flex-wrap: wrap; } a.rm-btn { flex-basis: 100%; margin: 2px 0 0; padding: 10px 16px; } }
+/* 2026-12 사용자: 코드 띄우는 모양이 이상 · [끄기]가 한 줄을 차지 → 왼쪽 '이름 · 시간' 작게 + 코드, 오른쪽 [끄기] 작은 알약, 좁으면 리모컨 버튼만 아래 줄 */
+.day-code.on { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px 12px; }
+.dc-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; line-height: 1.2; }
+.dc-lab { font-size: .76rem; color: var(--text-2); }
+.day-code.on .deck-code { font-size: 1.35rem; letter-spacing: .06em; }
+.dc-off { margin: 0; padding: 5px 13px; border-radius: 999px; border: 1px solid #d8c8b0; background: #fff; color: #8a5a2b; font-size: .82rem; font-weight: 600; }
+.day-code.on a.rm-btn { margin: 0; }
+@media (max-width: 520px) { .day-code.on { grid-template-columns: 1fr auto; } .day-code.on a.rm-btn { grid-column: 1 / -1; padding: 10px 16px; } }
 /* 2026-12 맨 위 [리모컨]: 오늘 코드가 켜져 있을 때만, 어느 탭에서든 */
 .top-links a.top-rm { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 999px; background: rgba(255,255,255,.22); border: 1px solid rgba(255,255,255,.55); font-size: .82rem; font-weight: 600; text-decoration: none; }
 .top-links a.top-rm.hidden { display: none; }

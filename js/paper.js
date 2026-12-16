@@ -18,7 +18,7 @@ const SUP = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5
 const SUB = { '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9', 'ₙ': 'n', 'ᵣ': 'r', 'ₖ': 'k', 'ₐ': 'a', 'ₑ': 'e', 'ₒ': 'o', 'ₓ': 'x', 'ₕ': 'h', 'ₗ': 'l', 'ₘ': 'm', 'ₚ': 'p', 'ₛ': 's', 'ₜ': 't', 'ᵢ': 'i', 'ⱼ': 'j', 'ᵤ': 'u', 'ᵥ': 'v', '₊': '+', '₋': '−' };
 const SUP_RE = /[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐᵒᵖʳˢᵗᵘᵛʷˣʸᶻ]+/;
 const SUB_RE = /[₀₁₂₃₄₅₆₇₈₉ₙᵣₖₐₑₒₓₕₗₘₚₛₜᵢⱼᵤᵥ₊₋]+/;
-const TOKEN = /((?:[A-Za-z]\u0304?)+|[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐᵒᵖʳˢᵗᵘᵛʷˣʸᶻ]+|[₀₁₂₃₄₅₆₇₈₉ₙᵣₖₐₑₒₓₕₗₘₚₛₜᵢⱼᵤᵥ₊₋]+)/;   // X̄ (윗줄)도 글자와 함께
+const TOKEN = /((?:[A-Za-z][\u0304\u0302]?)+|[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐᵒᵖʳˢᵗᵘᵛʷˣʸᶻ]+|[₀₁₂₃₄₅₆₇₈₉ₙᵣₖₐₑₒₓₕₗₘₚₛₜᵢⱼᵤᵥ₊₋]+)/;   // X̄ (윗줄) · p̂ (모자)도 글자와 함께
 const conv = (s, map, italic) => [...s].map((c) => {
   const v = map[c];
   return /[a-z]/.test(v) && italic ? `<i>${v}</i>` : esc(v);
@@ -26,7 +26,7 @@ const conv = (s, map, italic) => [...s].map((c) => {
 
 // 분수 a/b → 위아래 분수 (2026-12 사용자 요청: 1/3 대신 시험지 같은 분수)
 // 위·아래는 숫자 · 문자 · 첨자 · √ 덩어리 또는 괄호 하나 (괄호는 벗김: (n+1)/2 → n+1 위, 2 아래)
-const ATOM = String.raw`(?:\([^()]*\)!?|[√−-]?[0-9A-Za-zσμπ.\u0304⁰¹²³⁴⁵⁶⁷⁸⁹ⁿₙᵣₖ₀₁₂₃₄₅₆₇₈₉ₘₚ₊₋]+!?)`;   // 059: 5!/(2! × 2!) · n!/(n − r)! 도 분수로
+const ATOM = String.raw`(?:\([^()]*\)!?|[√−-]?[0-9A-Za-zσμπ.\u0304\u0302\u202f⁰¹²³⁴⁵⁶⁷⁸⁹ⁿₙᵣₖ₀₁₂₃₄₅₆₇₈₉ₘₚ₊₋]+!?)`;   // 059: 5!/(2! × 2!) · n!/(n − r)! 도 분수로
 const FRAC = new RegExp(`(${ATOM})/(${ATOM})`, 'g');
 const unwrap = (t) => (/^\(.*\)$/.test(t) ? t.slice(1, -1) : t);
 function fracWith(str, inner) {
@@ -79,7 +79,7 @@ function plainMath(str) {
     // 영문자
     const prev = parts[k - 1] ?? '', next = parts[k + 1] ?? '';
     const afterSub = k >= 2 && prev === '' && SUB_RE.test(parts[k - 2] || '');
-    const letters = t.replace(/\u0304/g, '');
+    const letters = t.replace(/[\u0304\u0302]/g, '');
     const upright = letters.length > 1                                   // log, sin, cm …
       || (/^[CHP]$/.test(letters) && afterSub)                           // ₙCᵣ, ₙHᵣ, ₙPᵣ
       || (/^[PEV]$/.test(letters) && next.startsWith('('));              // P(A), E(X), V(X)

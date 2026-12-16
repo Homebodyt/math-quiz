@@ -422,3 +422,8 @@ body.pv-rot .pv-bar button { padding: 6px 10px; }
 .lc-tbl th { background: #f6efe2; font-weight: 600; }
 .lc-hide { visibility: hidden; }
 @media (max-width: 760px) { .pv-lt { left: 14px; right: 14px; } .pv-lc { padding: 60px 12px 12px; } .pv-lc-card { font-size: 16px; padding: 16px; } }
+/* 064 [⋯] 메뉴 (자료 바꾸기 · 가로로 보기 · 전체 화면 · 나가기) — 아래 줄 오른쪽 위로 펼침 */
+.pv-more { font-size: 22px; line-height: 1; padding: 6px 14px; letter-spacing: .05em; }
+.pv-menu { position: fixed; right: 12px; bottom: 70px; z-index: 30; display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 14px; background: #2b2520; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.pv-menu button { text-align: left; min-width: 150px; }
+.pv-menu.hidden { display: none; }

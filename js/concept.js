@@ -84,7 +84,7 @@ const safeSrc = (u) => (/^(https?:\/\/|img\/)[^"'<>\s]+$/i.test(u) ? u : '');
 function lcLine(t) {
   let m;
   if (t.startsWith('? ')) return `<div class="lc-q">${ccMath(t.slice(2))}</div>`;
-  if (t.startsWith('= ')) { const [a, b] = t.slice(2).split(' :: '); return `<div class="lc-f">${ccFormula(a)}${b ? `<small>(${mathText(b)})</small>` : ''}</div>`; }
+  if (t.startsWith('= ')) { const [a, b] = t.slice(2).split(' :: '); return `<div class="lc-f"><div>${ccFormula(a)}</div>${b ? `<small>(${mathText(b)})</small>` : ''}</div>`; }
   if (t.startsWith('> ')) return `<div class="lc-f">${ccDiagram(t.slice(2))}</div>`;
   if (t.startsWith('! ')) return `<div class="lc-key">${ccMath(t.slice(2))}</div>`;
   if (t.startsWith('@ ')) { const u = safeSrc(t.slice(2).trim()); return u ? `<div class="lc-img"><img src="${u}" alt=""></div>` : ''; }

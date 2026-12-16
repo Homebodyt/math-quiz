@@ -10,7 +10,7 @@ import { SUBJECTS, DEFAULT_THRESHOLD } from './config.js?v=28';
 import { esc, CHOICE_MARKS } from './grade.js';
 import { fracText, mathText, problemHtml } from './paper.js?v=14';
 import { Ink, inkTool, setInkWidth, INK_COLORS } from './ink.js?v=2';
-import { conceptHtml, parseLesson, lessonSteps, lessonSlideHtml } from './concept.js?v=2';
+import { conceptHtml, parseLesson, lessonSteps, lessonSlideHtml } from './concept.js?v=3';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'math-quiz-present-code', DKEY = 'math-quiz-present-deck';
@@ -148,32 +148,36 @@ $('pv-switch').addEventListener('click', async () => {
 });
 
 // ── 슬라이드
+let wipeKey = null;   // 064 빈 화면을 켠 장
 function draw() {
   const n = seq.length;
   idx = Math.max(0, Math.min(idx, n - 1));
   const e = seq[idx];
+  if (wipeKey !== e?.key) wipeKey = null;
+  const w = !!wipeKey;   // 064 빈 화면: 지금 장을 가리고 빈 칠판에 따로 씀(장 필기와 따로 기억)
   $('pv-miss')?.remove();
-  $('pv-img').classList.toggle('hidden', e?.type !== 'page');
-  $('pv-ex').classList.toggle('hidden', e?.type !== 'ex');
-  $('pv-blank').classList.toggle('hidden', e?.type !== 'blank');
-  $('pv-cc').classList.toggle('hidden', e?.type !== 'cc');
-  $('pv-lc').classList.toggle('hidden', e?.type !== 'lc');
+  $('pv-img').classList.toggle('hidden', e?.type !== 'page' || w);
+  $('pv-ex').classList.toggle('hidden', e?.type !== 'ex' || w);
+  $('pv-blank').classList.toggle('hidden', e?.type !== 'blank' && !w);
+  $('pv-cc').classList.toggle('hidden', e?.type !== 'cc' || w);
+  $('pv-lc').classList.toggle('hidden', e?.type !== 'lc' || w);
   // 064: 슬라이드 없는 수업(문제지 · 수업 흐름)은 왼쪽 위에 차시 제목 + 지금 단계가 늘 보임
   const lt = !!e && !(deck.pages || []).length;
   $('pv-stage').classList.toggle('lt', lt);
   $('pv-lt').classList.toggle('hidden', !lt);
   if (lt) { const ph = phaseOf(idx); $('pv-lt').innerHTML = `<b>${esc(deck.title)}</b><span class="pv-ph">${PHASES.map((p) => `<i class="${p === ph ? 'on' : ''}">${p}</i>`).join('')}</span>`; }
-  $('pv-stage').classList.toggle('pv-board', !!e && e.type !== 'page');
+  $('pv-stage').classList.toggle('pv-board', !!e && (e.type !== 'page' || w));
   if (!e) miss('이 수업 자료에 장이 없어요. 선생님 화면에서 PDF를 다시 올려 주세요.');
   else if (e.type === 'page') $('pv-img').src = deck.pages[e.i];
   else if (e.type === 'ex') drawEx(e.ex);
-  else if (e.type === 'lc') { $('pv-lc-card').innerHTML = lessonSlideHtml(e.slide, esc); lcShow(e); $('pv-lc').scrollTop = 0; }
+  else if (e.type === 'lc') { $('pv-lc-card').innerHTML = lessonSlideHtml(e.slide, esc); lcShow(e); fitLc(); $('pv-lc').scrollTop = 0; }
   else if (e.type === 'cc') $('pv-cc').innerHTML = `<div class="pv-cc-card"><div class="cc-h">개념 정리</div><div class="cc-t">${esc(e.cc.category)}</div>${conceptHtml(e.cc.body)}</div>`;
   else $('pv-blank').className = `pv-blank bg-${e.bg || 'line'}`;
-  $('pv-pg').textContent = n ? `${idx + 1} / ${n}${e.type === 'ex' ? ` · 예제 ${exNumOf(e.ex)}` : e.type === 'blank' ? ' · 빈 칠판' : e.type === 'cc' ? ' · 개념 정리' : e.type === 'lc' ? (e.slide.kind ? ` · ${e.slide.kind}` : '') : ''}` : '0 / 0';
+  if (w) $('pv-blank').className = 'pv-blank bg-plain';
+  $('pv-pg').textContent = n ? `${idx + 1} / ${n}${e.type === 'ex' ? ` · 예제 ${exNumOf(e.ex)}` : e.type === 'blank' ? ' · 빈 칠판' : e.type === 'cc' ? ' · 개념 정리' : e.type === 'lc' ? (e.slide.kind ? ` · ${e.slide.kind}` : '') : ''}${w ? ' · 빈 화면' : ''}` : '0 / 0';
   $('pv-prev').disabled = $('pv-sl').disabled = idx <= 0 && !(e?.type === 'lc' && e.shown > 0);
   $('pv-next').disabled = $('pv-sr').disabled = idx >= n - 1;
-  if (e) stageInk.bind(e.key, inkList(e.key));
+  if (e) { const k = w ? e.key + '~w' : e.key; stageInk.bind(k, inkList(k)); }
   inkbarUi();
   for (const k of [idx + 1, idx - 1]) if (seq[k]?.type === 'page') { const im = new Image(); im.src = deck.pages[seq[k].i]; }   // 앞뒤 장 미리 받기
 }
@@ -185,11 +189,19 @@ function miss(msg) {
 }
 $('pv-img').addEventListener('error', () => { if ($('pv-img').getAttribute('src')) miss('이 장 그림을 불러오지 못했어요.\n인터넷 연결을 확인하고 새로고침해 보세요.'); });
 // 064: 수업 흐름 장은 줄을 하나씩 나타낸 뒤 다음 장으로, 뒤로 갈 때는 줄을 하나씩 숨기고 앞 장은 다 보인 채로
+// 장이 화면보다 길면 글자를 조금씩 줄임(최소 70 %) — 숨긴 줄도 자리를 차지하므로 처음 그릴 때 한 번 재면 됨
+function fitLc() {
+  const box = $('pv-lc'), card = $('pv-lc-card');
+  card.style.fontSize = '';
+  let f = parseFloat(getComputedStyle(card).fontSize); const min = f * 0.7;
+  while (box.scrollHeight > box.clientHeight + 1 && f > min) { f *= 0.95; card.style.fontSize = f + 'px'; }
+}
+addEventListener('resize', () => { if (seq[idx]?.type === 'lc' && !$('pv-lc').classList.contains('hidden')) fitLc(); });
 const lcShow = (e) => { document.querySelectorAll('#pv-lc-card .lc-s').forEach((el, i) => el.classList.toggle('lc-hide', i >= (e.shown || 0))); };
 const go = (d) => {
   if (!deck) return;
   const e = seq[idx];
-  if (e?.type === 'lc') {
+  if (e?.type === 'lc' && !wipeKey) {
     const n = lessonSteps(e.slide), k = e.shown || 0;
     if ((d > 0 && k < n) || (d < 0 && k > 0)) { e.shown = k + d; lcShow(e); $('pv-prev').disabled = $('pv-sl').disabled = idx <= 0 && e.shown <= 0; return; }
   }
@@ -536,6 +548,10 @@ function inkbarUi() {
   const e = vis('pv-show') ? seq[idx] : null, blank = e?.type === 'blank';
   bar.querySelector('[data-ink="bg"]').classList.toggle('hidden', !blank);
   bar.querySelector('[data-ink="del"]').classList.toggle('hidden', !blank);
+  // 064: 빈 화면 · 빈 칠판 +는 슬라이드 화면에서만, 빈 화면이 켜져 있으면 '원래 화면'
+  const wb = bar.querySelector('[data-ink="wipe"]');
+  wb.classList.toggle('hidden', !e || e.type === 'blank'); wb.textContent = wipeKey ? '원래 화면' : '빈 화면'; wb.setAttribute('aria-pressed', String(!!wipeKey));
+  bar.querySelector('[data-ink="blankadd"]').classList.toggle('hidden', !e);
   if (blank) bar.querySelector('[data-ink="bg"]').textContent = `바탕: ${(BGS.find(([k]) => k === (e.bg || 'line')) || BGS[1])[1]}`;
 }
 for (const b of document.querySelectorAll('.pv-pen')) b.addEventListener('click', () => setPen(!penOn));
@@ -556,6 +572,10 @@ $('pv-inkbar').addEventListener('click', (ev) => {
     if (act === 'bg') { const i = BGS.findIndex(([k]) => k === (e.b.bg || 'line')); e.b.bg = BGS[(i + 1) % BGS.length][0]; }
     else { blanks = blanks.filter((x) => x !== e.b); delete inkStore[e.key]; idx = Math.max(0, idx - 1); }
     saveInk(); buildSeq(); draw(); return;
+  } else if (act === 'wipe') {
+    const e = seq[idx]; if (!e || !vis('pv-show')) return;
+    wipeKey = wipeKey ? null : e.key; draw(); return;
+  } else if (act === 'blankadd') { if (vis('pv-show')) addBlank(); return;
   } else if (act === 'all') {
     if (!confirm('이 수업 자료에 쓴 필기와 빈 칠판을 모두 지울까요?\n(다른 반 수업 전에 누르면 돼요)')) return;
     inkStore = {}; blanks = []; saveInk(); buildSeq(); draw();
@@ -566,14 +586,23 @@ $('pv-inkbar').addEventListener('click', (ev) => {
   inkbarUi();
 });
 // 빈 칠판: 지금 장 바로 뒤에 흰 판 (줄 · 모눈 · 민무늬)
-$('pv-blank-add').addEventListener('click', () => {
+function addBlank() {
   const e = seq[idx]; if (!e) return;
   const id = Date.now().toString(36);
   blanks.push({ id, after: e.key, bg: 'line' });
   saveInk(); buildSeq();
   idx = seq.findIndex((x) => x.key === 'b' + id); draw();
   if (!penOn) setPen(true);
+}
+// [⋯] 메뉴: 자료 바꾸기 · 가로로 보기 · 전체 화면 · 나가기 (누르면 닫힘)
+const menuClose = () => { $('pv-menu').classList.add('hidden'); $('pv-more').setAttribute('aria-expanded', 'false'); };
+$('pv-more').addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  const open = $('pv-menu').classList.toggle('hidden') === false; $('pv-more').setAttribute('aria-expanded', String(open));
+  if (open) { const r = $('pv-bar').getBoundingClientRect(); $('pv-menu').style.bottom = (innerHeight - r.top + 8) + 'px'; }   // 아래 줄은 옆으로 밀리는 칸이라 메뉴는 화면 기준(fixed)
 });
+$('pv-menu').addEventListener('click', () => setTimeout(menuClose, 0));
+document.addEventListener('click', (ev) => { if (!ev.target.closest('#pv-menu, #pv-more')) menuClose(); });
 
 // ── 결과 (이름 없이 숫자만)
 const ansText = (it, g) => (it.kind === 'choice' && /^\d+$/.test(g) ? `${CHOICE_MARKS[Number(g) - 1] ?? g} ${fracText(it.choices?.[Number(g) - 1] ?? '')}` : fracText(g));

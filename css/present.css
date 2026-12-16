@@ -457,3 +457,15 @@ body.pv-nocursor .pv-unfold { cursor: none; }
    → 카드는 위 제목 줄과 같은 폭(양옆 여백 같게), 공식 · 그림 상자는 내용 폭만큼 왼쪽 정렬해 글과 같은 왼쪽 선에 */
 .pv-lc-card { max-width: none; }
 .lc-f { width: fit-content; max-width: 100%; padding-left: 1.2em; padding-right: 1.2em; }
+
+/* 오른쪽 판서 칸 (2026-12 사용자와 고른 A안): 큰 화면에서 카드는 왼쪽 약 60 %, 오른쪽은 연한 줄이 있는 빈 칸(필기를 켜고 여기에 판서) */
+@media (min-width: 761px) {
+  .pv-lc { display: flex; align-items: stretch; gap: clamp(14px, 1.6vw, 28px); }   /* 카드와 판서 칸이 같은 높이(사용자: 판서 칸만 아래까지 있어 어색함) */
+  .pv-lc-card { flex: 0 0 60%; width: 60%; }
+  .pv-lc::after { content: ""; flex: 1; border: 2px dashed #e3d6c2; border-radius: 22px;
+    background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(2.6em - 1px), #efe5d5 calc(2.6em - 1px), #efe5d5 2.6em) #fffdf8; background-position: 0 1.3em; font-size: clamp(19px, 1.85vw, 32px); }
+}
+/* 새로 나온 줄 잠깐 강조 */
+@keyframes lcNew { 0% { background-color: #fff1b8; box-shadow: 0 0 0 .25em #fff1b8; } 100% { box-shadow: 0 0 0 .25em transparent; } }
+.lc-new { animation: lcNew 1.4s ease-out; border-radius: 8px; }
+@media (prefers-reduced-motion: reduce) { .lc-new { animation: none; } }

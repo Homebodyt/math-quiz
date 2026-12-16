@@ -205,13 +205,15 @@ function ltPad() {
   st.style.setProperty('--lt-b', Math.round(lt.getBoundingClientRect().bottom - (lt.offsetParent || st).getBoundingClientRect().top + Math.min(20, innerHeight * .025)) + 'px');
 }
 addEventListener('resize', () => { ltPad(); if (seq[idx]?.type === 'lc' && !$('pv-lc').classList.contains('hidden')) fitLc(); });
+// 새로 나온 줄을 잠깐 연한 노란색으로(사용자 승인 B안: 학생 눈이 방금 나온 줄로)
+const lcFlash = (i) => { const el = document.querySelectorAll('#pv-lc-card .lc-s')[i]; if (!el) return; el.classList.remove('lc-new'); void el.offsetWidth; el.classList.add('lc-new'); };
 const lcShow = (e) => { document.querySelectorAll('#pv-lc-card .lc-s').forEach((el, i) => el.classList.toggle('lc-hide', i >= (e.shown || 0))); };
 const go = (d) => {
   if (!deck) return;
   const e = seq[idx];
   if (e?.type === 'lc' && !wipeKey) {
     const n = lessonSteps(e.slide), k = e.shown || 0;
-    if ((d > 0 && k < n) || (d < 0 && k > 0)) { e.shown = k + d; lcShow(e); $('pv-prev').disabled = $('pv-sl').disabled = idx <= 0 && e.shown <= 0; return; }
+    if ((d > 0 && k < n) || (d < 0 && k > 0)) { e.shown = k + d; lcShow(e); if (d > 0) lcFlash(k); $('pv-prev').disabled = $('pv-sl').disabled = idx <= 0 && e.shown <= 0; return; }
   }
   if (idx + d < 0 || idx + d >= seq.length) return;
   idx += d;

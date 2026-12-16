@@ -3,10 +3,9 @@ body.rm { background: #f6f1e8; overflow: auto; height: auto; min-height: 100%; }
 .rm-code { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; background: #f1e9dc; }
 .rm-code h1 { margin: 0; font-size: 28px; }
 .rm-code p { margin: 0; color: #7a6a58; }
-#rm-form { display: flex; gap: 10px; margin: 14px 0 4px; }
-#rm-in { width: 7.2em; font-size: 34px; letter-spacing: .3em; text-indent: .3em; text-align: center; padding: .15em .2em; border: 3px solid #d8c8b0; border-radius: 18px; background: #fff; color: #3a2f25; outline: none; font-family: inherit; }
-#rm-in:focus { border-color: #8a5a2b; }
-#rm-go { background: #3a2f25; color: #fff; font-size: 18px; padding: 0 1.4em; }
+.rm-login { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.rm-login input { font: inherit; font-size: 17px; padding: 14px 16px; border: 2px solid #d8c8b0; border-radius: 14px; background: #fff; color: #3a2f25; outline: none; }
+.rm-login input:focus { border-color: #8a5a2b; }
 .rm-err { color: #b0402c !important; min-height: 1.4em; font-weight: 600; }
 .rm-small { font-size: 14px; }
 
@@ -79,5 +78,5 @@ body.rm { background: #f6f1e8; overflow: auto; height: auto; min-height: 100%; }
 #rm-prev { flex: 1; }
 #rm-fwd { flex: 1.6; }
 /* 로그인된 교사 폰: 오늘 코드 켜고 바로 연결 */
-.rm-mine { display: block; width: 100%; margin: 14px 0 0; height: 52px; border-radius: 16px; background: #fff; border: 1px solid #e2d3bd; box-shadow: 0 5px 0 #dccbb0, 0 8px 14px rgba(58,47,37,.14); transform: translateY(-3px); font: inherit; font-weight: 700; color: #3a2f25; }
+.rm-mine { display: block; width: 100%; max-width: 360px; margin: 14px 0 0; height: 52px; border-radius: 16px; background: #fff; border: 1px solid #e2d3bd; box-shadow: 0 5px 0 #dccbb0, 0 8px 14px rgba(58,47,37,.14); transform: translateY(-3px); font: inherit; font-weight: 700; color: #3a2f25; }
 .rm-mine:active { transform: translateY(1px); box-shadow: 0 1px 0 #dccbb0; }

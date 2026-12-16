@@ -564,7 +564,10 @@ function demoSolveAct(s, act) {
   else if (act === 'cancel' && ph === 'closing') s.solve_end_at = null;
   return { phase: demoPhase(s), end_in: demoEndIn(s) };
 }
-const demoDeckByCode = (db, code, deck) => (demoCodeOk(db, code) ? (db.decks || []).find((d) => d.id === deck) : null);
+// 062: 수업 자료(PDF)가 없는 문제지도 발표 화면에서 바로 고름(학습지 · 실전 점검, 단원 문제집 · 보충 빼고) → 슬라이드 없는 자료처럼
+const demoSetDecks = (db) => db.sets.filter((s) => !s.series_step && kindOf(s) !== '보충' && !(db.decks || []).some((d) => d.id === s.id))
+  .map((s) => ({ id: s.id, title: s.title.slice(0, 80), pages: [], set_id: s.id, ex_marks: {}, created_at: s.created_at || '2026-01-01T00:00:00Z', noslides: true, last_shown_at: (db.setShown || {})[s.id] || null }));
+const demoDeckByCode = (db, code, deck) => (demoCodeOk(db, code) ? ((db.decks || []).find((d) => d.id === deck) || demoSetDecks(db).find((d) => d.id === deck)) : null);
 const demoApi = {
   async listOpenSets() {
     const db = load();
@@ -997,9 +1000,10 @@ const demoApi = {
   async presentOpen(code) {
     const db = load(); demoDeckSeed(db);
     if (!demoCodeOk(db, code)) throw new Error('코드가 맞지 않거나 시간이 지났어요. 선생님 화면의 코드를 확인해 주세요.');
-    return delay({ code_until: db.presentCode.until, decks: [...db.decks].sort((a, b) => b.created_at.localeCompare(a.created_at)).map((d) => {
+    return delay({ code_until: db.presentCode.until, decks: [...db.decks, ...demoSetDecks(db)].sort((a, b) => b.created_at.localeCompare(a.created_at)).map((d) => {
       const s = db.sets.find((x) => x.id === d.set_id);
-      return { id: d.id, title: d.title, n: d.pages.length, thumb: d.pages[0] || null, subject: s ? (s.subject || '확률과 통계') : null, set_title: s?.title || null, last_shown_at: d.last_shown_at || null };
+      return { id: d.id, title: d.title, n: d.pages.length, thumb: d.pages[0] || null, subject: s ? (s.subject || '확률과 통계') : null, set_title: s?.title || null, last_shown_at: d.last_shown_at || null,
+        ...(d.noslides ? { noslides: true, n_ex: (s?.example_ids || []).length } : {}) };
     }) });
   },
   async presentDeck(code, deck) {
@@ -1007,7 +1011,8 @@ const demoApi = {
     if (!demoCodeOk(db, code)) throw new Error('코드 시간이 지났어요.');
     const d = demoDeckByCode(db, code, deck);
     if (!d) throw new Error('수업 자료를 찾을 수 없어요. 목록에서 다시 골라 주세요.');
-    d.last_shown_at = new Date().toISOString(); save(db);
+    if (d.noslides) (db.setShown ||= {})[d.id] = new Date().toISOString(); else d.last_shown_at = new Date().toISOString();
+    save(db);
     const s = db.sets.find((x) => x.id === d.set_id);
     const examples = (s?.example_ids || []).map((pid, i) => { const p = db.problems.find((x) => x.id === pid); return p && { id: p.id, label: p.label || `예제 ${i + 1}`, pos: i + 1, kind: p.kind, body: p.body, choices: p.choices, image_url: p.image_url, answer: p.answer, explanation: p.explanation }; }).filter(Boolean);
     return delay({ id: d.id, title: d.title, pages: d.pages, ex_marks: d.ex_marks || {}, set: s ? { id: s.id, title: s.title } : null, examples });

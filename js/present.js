@@ -5,7 +5,7 @@
 // - [열기]를 누르면 바로 전체 화면(사용자 요청: 화면 가득)
 // - 연결된 문제지가 있으면 수업 모드 시작/끝(사용자 선택: 교실 컴퓨터에서도 가능) · 상태(숫자만) · 결과(문항별 정답률, 이름 없음)
 // - 선생님이 코드를 끄거나 시간이 지나면 다음 확인(5초) 때 코드 화면으로 돌아감
-import { api } from './api.js?v=61';
+import { api } from './api.js?v=62';
 import { SUBJECTS, DEFAULT_THRESHOLD } from './config.js?v=28';
 import { esc, CHOICE_MARKS } from './grade.js';
 import { fracText, mathText, problemHtml } from './paper.js?v=14';
@@ -65,12 +65,14 @@ async function open(c, deckId = null) {
 const subjOf = (d) => d.subject || '기타';
 const byTitle = (a, b) => a.title.localeCompare(b.title, 'ko', { numeric: true });
 const safeImg = (u) => (u && /^(https?:\/\/|data:image\/)/i.test(u) ? `<img src="${esc(u)}" alt="" loading="lazy">` : '<span></span>');
+// 062: 슬라이드 없이 문제지만 고른 것(noslides)은 '슬라이드 없음 · 예제 N'
+const nText = (d) => (d.noslides || !d.n ? `슬라이드 없음${d.n_ex ? ` · 예제 ${d.n_ex}` : ''}` : `${d.n}장`);
 const cardHtml = (d, last) => `<button type="button" class="pv-card${last ? ' last' : ''}" data-id="${esc(d.id)}">${safeImg(d.thumb)}
-  ${last ? '<em>지난번에 띄움</em>' : ''}<b>${esc(d.title)}</b><small>${d.n}장${d.set_title ? ` · ${esc(d.set_title)}` : ''}</small></button>`;
+  ${last ? '<em>지난번에 띄움</em>' : ''}<b>${esc(d.title)}</b><small>${nText(d)}${d.set_title && d.set_title !== d.title ? ` · ${esc(d.set_title)}` : ''}</small></button>`;
 // 아래 목록은 그림 없는 제목 목록(사용자: 교실 컴퓨터에서 내리기 불편) — [전체]는 과목마다 세로 칸, 과목 필터는 여러 칸으로 흘림
 // 찾기 칸(띄어쓰기 · 대소문자 무시): 치면 바로 거르고 '최근에 띄운 자료'는 숨김, 맞는 게 하나면 Enter로 열기
 const norm = (t) => String(t || '').toLowerCase().replace(/\s+/g, '');
-const rowHtml = (d) => `<button type="button" class="pv-tl" data-id="${esc(d.id)}"><b>${esc(d.title)}</b><small>${d.n}장</small></button>`;
+const rowHtml = (d) => `<button type="button" class="pv-tl" data-id="${esc(d.id)}"><b>${esc(d.title)}</b><small>${nText(d)}</small></button>`;
 let found = [];
 function showPick() {
   clearInterval(poll); deck = null; status = null;
@@ -154,6 +156,7 @@ function draw() {
   $('pv-ex').classList.toggle('hidden', e?.type !== 'ex');
   $('pv-blank').classList.toggle('hidden', e?.type !== 'blank');
   $('pv-stage').classList.toggle('pv-board', !!e && e.type !== 'page');
+  $('pv-blank').innerHTML = e?.b?.cover ? `<p class="pv-cover">${esc(deck.title)}</p>` : '';
   if (!e) miss('이 수업 자료에 장이 없어요. 선생님 화면에서 PDF를 다시 올려 주세요.');
   else if (e.type === 'page') $('pv-img').src = deck.pages[e.i];
   else if (e.type === 'ex') drawEx(e.ex);
@@ -385,8 +388,11 @@ let seq = [], blanks = [], inkStore = {}, penOn = false;
 const INK_KEY = 'math-quiz-present-ink:';
 const exNumOf = (ex) => { const m = /(\d+)/.exec(ex.label || ''); return m ? Number(m[1]) : ex.pos; };
 function loadInk() {
-  try { const v = JSON.parse(sessionStorage.getItem(INK_KEY + deck.id)) || {}; inkStore = v.ink || {}; blanks = v.blanks || []; }
-  catch { inkStore = {}; blanks = []; }
+  let v = null;
+  try { v = JSON.parse(sessionStorage.getItem(INK_KEY + deck.id)); } catch { /* 무시 */ }
+  inkStore = v?.ink || {}; blanks = v?.blanks || [];
+  // 062: 슬라이드 없이 문제지로 열면 맨 앞에 제목만 쓴 빈 칠판(개념 판서) → 그다음 예제
+  if (!v && !(deck.pages || []).length) blanks = [{ id: 'cover', bg: 'line', cover: true }];
 }
 let inkSaveT = null;
 function saveInk() {
@@ -410,6 +416,8 @@ function buildSeq() {
     out.push(e);
     for (const b of blanks) if (b.after === e.key && !used.has(b.id)) { used.add(b.id); push({ type: 'blank', key: 'b' + b.id, bg: b.bg, b }); }
   };
+  const cover = blanks.find((b) => b.cover);
+  if (cover) { used.add(cover.id); push({ type: 'blank', key: 'b' + cover.id, bg: cover.bg, b: cover }); }
   // 예제를 다른 곳으로 옮겼으면 '예제 N'만 쓴 자리 표시 장은 건너뜀
   const skip = new Set(Object.values(marks).filter((m) => m && m.h != null && !(m.ph && m.p === m.h)).map((m) => m.h));
   for (let i = 0; i < n; i++) {

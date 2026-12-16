@@ -78,3 +78,6 @@ body.rm { background: #f6f1e8; overflow: auto; height: auto; min-height: 100%; }
 .rm-nav button:disabled { opacity: .4; }
 #rm-prev { flex: 1; }
 #rm-fwd { flex: 1.6; }
+/* 로그인된 교사 폰: 오늘 코드 켜고 바로 연결 */
+.rm-mine { display: block; width: 100%; margin: 14px 0 0; height: 52px; border-radius: 16px; background: #fff; border: 1px solid #e2d3bd; box-shadow: 0 5px 0 #dccbb0, 0 8px 14px rgba(58,47,37,.14); transform: translateY(-3px); font: inherit; font-weight: 700; color: #3a2f25; }
+.rm-mine:active { transform: translateY(1px); box-shadow: 0 1px 0 #dccbb0; }

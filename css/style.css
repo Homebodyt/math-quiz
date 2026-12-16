@@ -2224,4 +2224,11 @@ body:has(#view-home) main .nt-top .card-head + * { margin-top: 4px; }
 .pr-row + .pr-group { padding-top: 10px; color: var(--text-2); }
 
 /* 발표 코드 옆 폰 리모컨 링크 */
-a.rm-link { color: var(--accent); text-decoration: none; white-space: nowrap; font-weight: 600; padding: 4px 6px; }
+/* 2026-12 사용자: 코드를 켜면 옆에 리모컨 접속 버튼 → 눈에 띄는 버튼으로(코드 줄이 좁으면 아래 줄 꽉 차게) */
+a.rm-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; text-decoration: none; font-weight: 700; font-size: .9rem;
+  color: #fff; background: #3a2f25; border-radius: 999px; padding: 8px 16px; margin-left: auto; }
+a.rm-btn:active { transform: scale(.97); }
+@media (max-width: 520px) { .day-code:has(.rm-btn) { flex-wrap: wrap; } a.rm-btn { flex-basis: 100%; margin: 2px 0 0; padding: 10px 16px; } }
+/* 2026-12 맨 위 [리모컨]: 오늘 코드가 켜져 있을 때만, 어느 탭에서든 */
+.top-links a.top-rm { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 999px; background: rgba(255,255,255,.22); border: 1px solid rgba(255,255,255,.55); font-size: .82rem; font-weight: 600; text-decoration: none; }
+.top-links a.top-rm.hidden { display: none; }

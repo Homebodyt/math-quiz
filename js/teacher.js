@@ -1854,11 +1854,18 @@ async function renderDecks() {
   try { [decks] = await Promise.all([api.listDecks(), renderDayCode()]); } catch (e) { $('deck-list').innerHTML = `<li class="error small">${esc(e.message)}</li>`; return; }
   drawDecks();
 }
+// 2026-12 사용자: 리모컨 아이콘을 따로 만들지 않음 → 오늘 코드가 켜져 있으면 어느 탭에서든 맨 위 [리모컨]
+const rmUrl = (c) => new URL('remote.html' + (demoByUrl ? '?demo' : '') + '#c=' + c, location.href).href;
+function setTopRemote(pc) {
+  const a = $('top-rm'); a.classList.toggle('hidden', !pc?.code || isViewer());
+  if (pc?.code) a.href = rmUrl(pc.code);
+}
 async function renderDayCode(pc) {
   try { pc = pc || await api.presentDayCode(null); } catch { pc = {}; }
+  setTopRemote(pc);
   $('day-code').innerHTML = pc?.code
     ? `<span class="small muted">내 오늘 코드</span><span class="deck-code">${esc(pc.code.slice(0, 3))} ${esc(pc.code.slice(3))}</span><span class="small muted">밤 12시까지</span><button type="button" class="link small" data-day-off>끄기</button>`
-      + `<a class="link small rm-link" href="${esc(new URL('remote.html' + (demoByUrl ? '?demo' : '') + '#c=' + pc.code, location.href).href)}" target="_blank" rel="noopener">폰 리모컨 ↗</a>`
+      + `<a class="rm-btn" href="${esc(rmUrl(pc.code))}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.5 18.5h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>폰 리모컨 열기</a>`
     : `<button type="button" class="small-btn primary" data-day-on>오늘 발표 코드 받기</button>`;
 }
 $('day-code').addEventListener('click', async (e) => {
@@ -2004,6 +2011,7 @@ async function enter() {
   await loadAll();
   fillFilters();
   setTab(state.tab);
+  if (!isViewer()) api.presentDayCode(null).then(setTopRemote, () => {});
 }
 $('form-login').addEventListener('submit', async (e) => {
   e.preventDefault();

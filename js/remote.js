@@ -149,5 +149,24 @@ async function keepAwake() { try { if (!wake || wake.released) wake = await navi
   let c = /[#&]c=(\d{6})/.exec(location.hash)?.[1] || null;
   if (c) history.replaceState(null, '', location.pathname + location.search);
   else { try { c = sessionStorage.getItem(KEY); } catch { /* 무시 */ } }
-  if (c) start(c); else { show('rm-code'); $('rm-in').focus(); }
+  if (c) start(c); else mine();
 })();
+
+// 2026-12 사용자: 리모컨 아이콘을 따로 만들지 않음. 이 폰 브라우저에 교무실 로그인이 되어 있으면
+// 코드 입력 없이 내 오늘 코드로 바로 연결(꺼져 있으면 [오늘 코드 켜고 연결]). 로그인 안 됐으면 코드 입력
+async function mine() {
+  show('rm-code');
+  let pc = null;
+  try { pc = await api.presentDayCode(null); } catch { /* 로그인 안 됨 → 코드 입력 */ }
+  if (pc?.code) return start(pc.code);
+  if (pc) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'rm-mine'; b.textContent = '오늘 발표 코드 켜고 연결';
+    b.addEventListener('click', async () => {
+      b.disabled = true;
+      try { const r = await api.presentDayCode(true); if (r?.code) { b.remove(); start(r.code); } } catch (err) { $('rm-err').textContent = err.message; b.disabled = false; }
+    });
+    $('rm-form').after(b);
+  }
+  $('rm-in').focus();
+}

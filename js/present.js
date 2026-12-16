@@ -233,11 +233,15 @@ function rmLabel(e) {
   if (e.type === 'blank') return '빈 칠판';
   return `${seq.indexOf(e) + 1}장`;
 }
+let rmT0 = 0, rmDeck = null;
+const rmMin = (e) => { const t = (e?.notes || e?.slide?.notes || []).map((x) => /^시간\s*:\s*(\d+)/.exec(x)).find(Boolean); return t ? Number(t[1]) : 0; };
 function rmPos() {
   const e = seq[idx]; if (!e) return null;
+  if (rmDeck !== deck.id) { rmDeck = deck.id; rmT0 = Date.now(); }   // 수업 시간 재기: 칠판에서 이 자료를 연 때부터
   const p = { title: deck.title, pg: $('pv-pg').textContent, i: idx, n: seq.length, type: e.type, label: rmLabel(e), next: rmLabel(seq[idx + 1]) || null,
-    phase: (deck.pages || []).length ? null : phaseOf(idx), wipe: !!wipeKey };
-  if (e.type === 'lc') Object.assign(p, { slide: { h: e.slide.h, kind: e.slide.kind, lines: e.slide.lines }, notes: e.slide.notes || [], shown: e.shown || 0 });
+    phase: (deck.pages || []).length ? null : phaseOf(idx), wipe: !!wipeKey, notes: e.notes || e.slide?.notes || [], t0: rmT0,
+    map: seq.length <= 60 ? seq.map((x) => [rmLabel(x), rmMin(x)]) : null };
+  if (e.type === 'lc') Object.assign(p, { slide: { h: e.slide.h, kind: e.slide.kind, lines: e.slide.lines }, shown: e.shown || 0 });
   if (e.type === 'ex') { const x = e.ex; p.ex = { label: x.label, kind: x.kind, body: x.body, choices: x.choices, image_url: x.image_url, answer: x.answer, explanation: x.explanation }; }
   if (e.type === 'cc') p.cc = { category: e.cc.category, body: e.cc.body };
   if (e.type === 'page') p.img = deck.pages[e.i] || null;
@@ -539,12 +543,12 @@ function buildSeq() {
   // 064: 슬라이드가 없고 수업 흐름 글이 있으면 그 순서대로(장 · 예제 자리 · 요약 = 그 유형 개념 카드), 글에 없는 예제는 [풀기] 장 앞에
   if (!n && deck.lesson) {
     const slides = parseLesson(deck.lesson), used2 = new Set();
-    const exPush = (ex) => { used2.add(ex.id); push({ type: 'ex', key: 'e' + ex.id, ex, phase: '개념 · 예제' }); };
-    const rest = () => exs.filter((ex) => !used2.has(ex.id)).forEach(exPush);
+    const exPush = (ex, notes) => { used2.add(ex.id); push({ type: 'ex', key: 'e' + ex.id, ex, phase: '개념 · 예제', notes }); };
+    const rest = () => exs.filter((ex) => !used2.has(ex.id)).forEach((ex) => exPush(ex));
     slides.forEach((s, i) => {
-      if (s.ex != null) { const ex = exs.find((x) => exNumOf(x) === s.ex); if (ex && !used2.has(ex.id)) exPush(ex); return; }
+      if (s.ex != null) { const ex = exs.find((x) => exNumOf(x) === s.ex); if (ex && !used2.has(ex.id)) exPush(ex, s.notes); return; }
       if (s.kind === '풀기') rest();
-      if (s.kind === '요약') { const c = (deck.concepts || []).find((x) => x.category === s.h); if (c) push({ type: 'cc', key: 'c' + c.category, cc: c, phase: '개념 · 예제' }); return; }
+      if (s.kind === '요약') { const c = (deck.concepts || []).find((x) => x.category === s.h); if (c) push({ type: 'cc', key: 'c' + c.category, cc: c, phase: '개념 · 예제', notes: s.notes }); return; }
       push({ type: 'lc', key: 'l' + i, slide: s, phase: PHASE_OF[s.kind] || '개념 · 예제' });
     });
     rest();

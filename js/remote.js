@@ -51,27 +51,65 @@ const ansText = (it) => {
   const g = String(it.answer ?? '');
   return it.kind === 'choice' && /^\d+$/.test(g) ? `${CHOICE_MARKS[Number(g) - 1] ?? g} ${fracText(it.choices?.[Number(g) - 1] ?? '')}` : fracText(g);
 };
-const expHtml = (t) => String(t || '').split('\n').map((l) => (l.trim() ? `<p>${mathText(l)}</p>` : '')).join('');
+// 해설: 첫 줄 '핵심:'은 위에 굵게, '답:' 줄은 빼고(정답 칸에 있음), 나머지는 번호 단계
+function solHtml(t) {
+  const ls = String(t || '').split('\n').map((l) => l.trim()).filter(Boolean);
+  const key = ls.find((l) => /^핵심\s*:/.test(l));
+  const steps = ls.filter((l) => l !== key && !/^답\s*:/.test(l));
+  if (!key && !steps.length) return '';
+  return `<div class="rm-sol"><div class="rm-cap">풀이 요약</div>${key ? `<p class="rm-key">${mathText(key.replace(/^핵심\s*:\s*/, ''))}</p>` : ''}`
+    + (steps.length ? `<ol>${steps.map((l) => `<li>${mathText(l)}</li>`).join('')}</ol>` : '') + '</div>';
+}
+// 수업 메모(% 줄): '발문: …'처럼 앞 이름으로 색 칩, '시간: N분'은 카드 머리에
+const TAGS = { 발문: 'ask', 예상: 'exp', 판서: 'brd', 실수: 'err', 팁: 'tip', 확인: 'ask' };
+function notesHtml(notes) {
+  let min = '', rows = '';
+  for (const n of notes) {
+    const m = /^(시간|발문|예상|판서|실수|팁|확인)\s*:\s*(.+)$/.exec(n);
+    if (m && m[1] === '시간') { min = m[2]; continue; }
+    const tag = m ? m[1] : '메모', txt = m ? m[2] : n;
+    rows += `<li class="t-${TAGS[tag] || 'memo'}"><span class="rm-tag">${esc(tag === '예상' ? '예상 답' : tag)}</span><span>${mathText(txt)}</span></li>`;
+  }
+  if (!rows && !min) return '';
+  return `<div class="rm-notes"><div class="rm-cap">수업 메모${min ? `<span class="rm-min">이 장 ${esc(min)}</span>` : ''}</div>${rows ? `<ul>${rows}</ul>` : ''}</div>`;
+}
+// 수업 지도: 장마다 작은 칸(지금 장 진하게, 지난 장 흐리게), 시간: 칠판에서 연 뒤 지난 분 · 이 장까지 계획
+const short = (l) => String(l || '').replace(/^개념 정리 · /, '').replace(/^오늘의 수업$/, '시작');
+function mapHtml(p) {
+  if (!p.map || p.map.length < 2) return '';
+  return `<ol class="rm-map">${p.map.map(([l], i) => `<li class="${i < p.i ? 'done' : i === p.i ? 'cur' : ''}"><b>${i + 1}</b>${esc(short(l))}</li>`).join('')}</ol>`;
+}
+let lastPos = null;
+function clock() {
+  const p = lastPos, el = $('rm-clock');
+  if (!p?.t0 || !p.map) { el.textContent = ''; return; }
+  const run = Math.max(0, Math.floor((Date.now() - p.t0) / 60000));
+  const plan = p.map.slice(0, p.i + 1).reduce((a, [, m]) => a + (m || 0), 0);
+  el.innerHTML = `수업 <b>${run}분</b>` + (plan ? ` · 계획 ${plan}분까지` : '');
+  el.classList.toggle('late', !!plan && run > plan + 3);
+}
 
 function render(r) {
   const p = r?.pos;
-  if (!p) { state(true, '연결됨 · 칠판에서 수업 자료를 열면 여기에 나와요'); $('rm-title').textContent = ''; $('rm-pg').textContent = ''; $('rm-body').innerHTML = ''; $('rm-next').textContent = ''; return; }
+  if (!p) { lastPos = null; clock(); state(true, '연결됨 · 칠판에서 수업 자료를 열면 여기에 나와요'); $('rm-title').textContent = ''; $('rm-pg').textContent = ''; $('rm-map').innerHTML = ''; $('rm-body').innerHTML = ''; navText(null); return; }
   state(true, '칠판과 연결됨');
+  lastPos = p; clock();
   const s = JSON.stringify(p);
   if (s === last) return;
   last = s;
   $('rm-title').textContent = p.title || '';
   $('rm-pg').textContent = p.pg;
+  $('rm-map').innerHTML = mapHtml(p);
+  $('rm-map').querySelector('.cur')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   let h = '';
-  const notes = p.notes || [];
   if (p.wipe) h += '<div class="rm-flag">칠판은 지금 빈 화면이에요</div>';
+  h += notesHtml(p.notes || []);
   if (p.type === 'lc' && p.slide) {
-    if (notes.length) h += `<div class="rm-notes"><b>판서 메모</b>${notes.map((n) => `<p>${mathText(n)}</p>`).join('')}</div>`;
     h += `<div class="rm-slide pv-lc-card">${lessonSlideHtml(p.slide, esc)}</div>`;
   } else if (p.type === 'ex' && p.ex) {
     h += `<div class="rm-ans"><b>정답</b> ${ansText(p.ex)}</div>`;
-    h += `<div class="rm-prob pv-paper q">${problemHtml({ ...p.ex, id: 'rm' }, esc(p.ex.label || '예제'), null)}</div>`;
-    if (p.ex.explanation) h += `<details class="rm-exp"><summary>해설 보기</summary>${expHtml(p.ex.explanation)}</details>`;
+    h += solHtml(p.ex.explanation);
+    h += `<details class="rm-probd"><summary>문제 보기</summary><div class="rm-prob pv-paper q">${problemHtml({ ...p.ex, id: 'rm' }, esc(p.ex.label || '예제'), null)}</div></details>`;
   } else if (p.type === 'cc' && p.cc) {
     h += `<div class="rm-cc pv-cc-card"><div class="cc-h">개념 정리</div><div class="cc-t">${esc(p.cc.category)}</div>${conceptHtml(p.cc.body)}</div>`;
   } else if (p.type === 'page' && p.img && /^(https?:|data:image\/)/i.test(p.img)) {
@@ -83,10 +121,19 @@ function render(r) {
   for (const el of $('rm-body').querySelectorAll('button, input')) { el.tabIndex = -1; if (el.tagName === 'INPUT') el.readOnly = true; }
   // 수업 흐름 장: 칠판에 이미 나온 줄은 진하게, 아직 안 나온 줄은 흐리게(다음에 나올 줄은 점선 표시)
   $('rm-body').querySelectorAll('.rm-slide .lc-s').forEach((el, i) => { el.classList.toggle('rm-dim', i >= (p.shown || 0)); el.classList.toggle('rm-upnext', i === (p.shown || 0)); });
-  $('rm-next').innerHTML = p.next ? `다음 장 · <b>${esc(p.next)}</b>` : '마지막 장';
-  $('rm-prev').disabled = p.i <= 0 && !(p.type === 'lc' && p.shown > 0);
-  $('rm-fwd').disabled = p.i >= p.n - 1 && !(p.type === 'lc' && p.shown < (p.slide?.lines || []).filter((l) => l.step).length);
+  navText(p);
 }
+// 아래 버튼 밑줄 글: 누르면 무엇이 되는지(줄 보이기 / 다음 장 이름)
+function navText(p) {
+  if (!p) { $('rm-fwd-s').textContent = ''; $('rm-prev-s').textContent = ''; $('rm-prev').disabled = $('rm-fwd').disabled = true; return; }
+  const steps = p.type === 'lc' ? (p.slide?.lines || []).filter((l) => l.step).length : 0, shown = p.shown || 0;
+  const more = shown < steps, back = p.type === 'lc' && shown > 0;
+  $('rm-fwd-s').textContent = more ? `줄 보이기 ${shown + 1} / ${steps}` : p.next ? short(p.next) : '마지막 장';
+  $('rm-prev-s').textContent = back ? '줄 숨기기' : p.i > 0 ? short(p.map?.[p.i - 1]?.[0]) || '앞 장' : '처음 장';
+  $('rm-prev').disabled = p.i <= 0 && !back;
+  $('rm-fwd').disabled = p.i >= p.n - 1 && !more;
+}
+setInterval(clock, 20000);
 
 async function send(cmd) {
   if (!code) return;

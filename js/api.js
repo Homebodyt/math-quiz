@@ -1014,8 +1014,11 @@ const demoApi = {
     if (d.noslides) (db.setShown ||= {})[d.id] = new Date().toISOString(); else d.last_shown_at = new Date().toISOString();
     save(db);
     const s = db.sets.find((x) => x.id === d.set_id);
-    const examples = (s?.example_ids || []).map((pid, i) => { const p = db.problems.find((x) => x.id === pid); return p && { id: p.id, label: p.label || `예제 ${i + 1}`, pos: i + 1, kind: p.kind, body: p.body, choices: p.choices, image_url: p.image_url, answer: p.answer, explanation: p.explanation }; }).filter(Boolean);
-    return delay({ id: d.id, title: d.title, pages: d.pages, ex_marks: d.ex_marks || {}, set: s ? { id: s.id, title: s.title } : null, examples });
+    const examples = (s?.example_ids || []).map((pid, i) => { const p = db.problems.find((x) => x.id === pid); return p && { id: p.id, label: p.label || `예제 ${i + 1}`, pos: i + 1, kind: p.kind, body: p.body, choices: p.choices, image_url: p.image_url, answer: p.answer, explanation: p.explanation, category: p.category }; }).filter(Boolean);
+    // 063: 예제 · 학생 문제 유형마다 개념 카드(처음 나오는 순서)
+    const cats = [...new Set([...examples.map((e) => e.category), ...(s?.problem_ids || []).map((pid) => db.problems.find((x) => x.id === pid)?.category)].filter(Boolean))];
+    const concepts = cats.map((c) => ({ category: c, body: DEMO_CONCEPTS[c] })).filter((c) => c.body);
+    return delay({ id: d.id, title: d.title, pages: d.pages, ex_marks: d.ex_marks || {}, set: s ? { id: s.id, title: s.title } : null, examples, concepts });
   },
   async presentLive(code, deck, on) {
     const db = load(); if (!demoCodeOk(db, code)) throw new Error('코드 시간이 지났어요. 선생님 화면에서 코드를 다시 받아 주세요.');

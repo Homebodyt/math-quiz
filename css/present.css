@@ -377,3 +377,13 @@ body.pv-rot .pv-bar button { padding: 6px 10px; }
   .pv-prob .pv-side { position: static; width: auto; margin-top: 12px; }
   .pv-row.pv-pickable { grid-template-columns: 96px 1fr 60px; }
 }
+/* 063 개념 카드 (슬라이드 없이 문제지로 수업할 때): 칠판 왼쪽 위에 카드, 나머지는 판서 자리 */
+.pv-cc { position: absolute; inset: 0; background: #faf7f1; overflow: auto; padding: clamp(18px, 2.4vw, 36px) clamp(80px, 6vw, 110px); }
+.pv-cc-card { width: min(100%, 40em); background: #fff; border: 1px solid #e6dccb; border-radius: 16px; padding: 18px 24px 22px; font-size: clamp(17px, 1.45vw, 26px); color: #3a2f25; }
+.pv-cc-card .cc-h { font-size: .7em; }
+.pv-cc-card .cc-t { font-size: 1.25em; margin-bottom: 10px; }
+.pv-cc-card .cc-cap { font-size: .75em; }
+@media (max-width: 760px) { .pv-cc { padding: 14px; } .pv-cc-card { font-size: 15px; padding: 14px 16px; } }
+.pv-cc-card .paper-text { font-family: "STIX Two Text", "Noto Serif KR", "Nanum Myeongjo", "AppleMyungjo", "Batang", "Times New Roman", serif; color: #111; line-height: 1.8; word-break: keep-all; overflow-wrap: anywhere; }
+.pv-cc-card .paper-text i { font-family: "STIX Two Text", "Times New Roman", serif; font-style: italic; padding-right: .04em; }
+.pv-cc-card .up { font-family: "STIX Two Text", "Times New Roman", serif; }

@@ -5,11 +5,12 @@
 // - [열기]를 누르면 바로 전체 화면(사용자 요청: 화면 가득)
 // - 연결된 문제지가 있으면 수업 모드 시작/끝(사용자 선택: 교실 컴퓨터에서도 가능) · 상태(숫자만) · 결과(문항별 정답률, 이름 없음)
 // - 선생님이 코드를 끄거나 시간이 지나면 다음 확인(5초) 때 코드 화면으로 돌아감
-import { api } from './api.js?v=63';
+import { api } from './api.js?v=64';
 import { SUBJECTS, DEFAULT_THRESHOLD } from './config.js?v=28';
 import { esc, CHOICE_MARKS } from './grade.js';
 import { fracText, mathText, problemHtml } from './paper.js?v=14';
 import { Ink, inkTool, setInkWidth, INK_COLORS } from './ink.js?v=2';
+import { conceptHtml } from './concept.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'math-quiz-present-code', DKEY = 'math-quiz-present-deck';
@@ -155,13 +156,15 @@ function draw() {
   $('pv-img').classList.toggle('hidden', e?.type !== 'page');
   $('pv-ex').classList.toggle('hidden', e?.type !== 'ex');
   $('pv-blank').classList.toggle('hidden', e?.type !== 'blank');
+  $('pv-cc').classList.toggle('hidden', e?.type !== 'cc');
   $('pv-stage').classList.toggle('pv-board', !!e && e.type !== 'page');
   $('pv-blank').innerHTML = e?.b?.cover ? `<p class="pv-cover">${esc(deck.title)}</p>` : '';
   if (!e) miss('이 수업 자료에 장이 없어요. 선생님 화면에서 PDF를 다시 올려 주세요.');
   else if (e.type === 'page') $('pv-img').src = deck.pages[e.i];
   else if (e.type === 'ex') drawEx(e.ex);
+  else if (e.type === 'cc') $('pv-cc').innerHTML = `<div class="pv-cc-card"><div class="cc-h">개념 정리</div><div class="cc-t">${esc(e.cc.category)}</div>${conceptHtml(e.cc.body)}</div>`;
   else $('pv-blank').className = `pv-blank bg-${e.bg || 'line'}`;
-  $('pv-pg').textContent = n ? `${idx + 1} / ${n}${e.type === 'ex' ? ` · 예제 ${exNumOf(e.ex)}` : e.type === 'blank' ? ' · 빈 칠판' : ''}` : '0 / 0';
+  $('pv-pg').textContent = n ? `${idx + 1} / ${n}${e.type === 'ex' ? ` · 예제 ${exNumOf(e.ex)}` : e.type === 'blank' ? ' · 빈 칠판' : e.type === 'cc' ? ' · 개념 정리' : ''}` : '0 / 0';
   $('pv-prev').disabled = $('pv-sl').disabled = idx <= 0;
   $('pv-next').disabled = $('pv-sr').disabled = idx >= n - 1;
   if (e) stageInk.bind(e.key, inkList(e.key));
@@ -427,7 +430,11 @@ function buildSeq() {
     else push({ type: 'page', key: 'p' + i, i });
     a?.after.forEach((ex) => push({ type: 'ex', key: 'e' + ex.id, ex }));
   }
-  exs.filter((ex) => !placed.has(ex.id)).forEach((ex) => push({ type: 'ex', key: 'e' + ex.id, ex }));
+  // 063: 슬라이드가 없으면(문제지로 수업) 유형이 처음 나오는 예제 앞에 그 유형 개념 카드, 예제에 없는 유형(학생 문제에만)은 예제 뒤에
+  const ccs = n ? [] : (deck.concepts || []), ccDone = new Set();
+  const ccPush = (cat) => { const c = ccs.find((x) => x.category === cat); if (c && !ccDone.has(cat)) { ccDone.add(cat); push({ type: 'cc', key: 'c' + cat, cc: c }); } };
+  exs.filter((ex) => !placed.has(ex.id)).forEach((ex) => { ccPush(ex.category); push({ type: 'ex', key: 'e' + ex.id, ex }); });
+  ccs.forEach((c) => ccPush(c.category));
   for (const b of blanks) if (!used.has(b.id)) push({ type: 'blank', key: 'b' + b.id, bg: b.bg, b });   // 붙을 자리가 사라진 빈 칠판은 끝에
   seq = out;
 }

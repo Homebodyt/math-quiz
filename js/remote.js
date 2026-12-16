@@ -123,13 +123,11 @@ function render(r) {
   $('rm-body').querySelectorAll('.rm-slide .lc-s').forEach((el, i) => { el.classList.toggle('rm-dim', i >= (p.shown || 0)); el.classList.toggle('rm-upnext', i === (p.shown || 0)); });
   navText(p);
 }
-// 아래 버튼 밑줄 글: 누르면 무엇이 되는지(줄 보이기 / 다음 장 이름)
+// 아래 버튼: 더 넘길 것이 없으면 흐리게
 function navText(p) {
-  if (!p) { $('rm-fwd-s').textContent = ''; $('rm-prev-s').textContent = ''; $('rm-prev').disabled = $('rm-fwd').disabled = true; return; }
+  if (!p) { $('rm-prev').disabled = $('rm-fwd').disabled = true; return; }
   const steps = p.type === 'lc' ? (p.slide?.lines || []).filter((l) => l.step).length : 0, shown = p.shown || 0;
   const more = shown < steps, back = p.type === 'lc' && shown > 0;
-  $('rm-fwd-s').textContent = more ? `줄 보이기 ${shown + 1} / ${steps}` : p.next ? short(p.next) : '마지막 장';
-  $('rm-prev-s').textContent = back ? '줄 숨기기' : p.i > 0 ? short(p.map?.[p.i - 1]?.[0]) || '앞 장' : '처음 장';
   $('rm-prev').disabled = p.i <= 0 && !back;
   $('rm-fwd').disabled = p.i >= p.n - 1 && !more;
 }

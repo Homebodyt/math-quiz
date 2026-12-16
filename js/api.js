@@ -565,7 +565,7 @@ function demoSolveAct(s, act) {
   return { phase: demoPhase(s), end_in: demoEndIn(s) };
 }
 // 062: 수업 자료(PDF)가 없는 문제지도 발표 화면에서 바로 고름(학습지 · 실전 점검, 단원 문제집 · 보충 빼고) → 슬라이드 없는 자료처럼
-const demoSetDecks = (db) => db.sets.filter((s) => !s.series_step && kindOf(s) !== '보충' && !(db.decks || []).some((d) => d.id === s.id))
+const demoSetDecks = (db) => db.sets.filter((s) => !s.series_step && kindOf(s) !== '보충' && !(db.decks || []).some((d) => d.id === s.id || d.set_id === s.id))
   .map((s) => ({ id: s.id, title: s.title.slice(0, 80), pages: [], set_id: s.id, ex_marks: {}, created_at: s.created_at || '2026-01-01T00:00:00Z', noslides: true, last_shown_at: (db.setShown || {})[s.id] || null }));
 const demoDeckByCode = (db, code, deck) => (demoCodeOk(db, code) ? ((db.decks || []).find((d) => d.id === deck) || demoSetDecks(db).find((d) => d.id === deck)) : null);
 const demoApi = {

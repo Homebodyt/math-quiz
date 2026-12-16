@@ -249,7 +249,6 @@ body.pv-rot .pv-pg { min-width: 56px; }
 .pv-blank { position: absolute; inset: 0; background: #fff; }
 .pv-blank.bg-line { background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 63px, #e3e8ee 63px, #e3e8ee 64px); }
 .pv-blank.bg-grid { background-image: linear-gradient(#e6ebf0 1px, transparent 1px), linear-gradient(90deg, #e6ebf0 1px, transparent 1px); background-size: 48px 48px; }
-.pv-cover { margin: 0; padding: clamp(18px, 2.4vw, 36px) clamp(80px, 6vw, 110px); font-family: "Noto Serif KR", serif; font-weight: 700; font-size: clamp(22px, 2.4vw, 40px); color: #3a2f25; pointer-events: none; }
 /* 양옆 큰 ◀ ▶ (칠판 앞에 서서 손으로) */
 .pv-nav { position: absolute; top: 50%; transform: translateY(-50%); z-index: 4; width: clamp(52px, 4.4vw, 76px); height: clamp(110px, 22vh, 200px); padding: 0;
   border-radius: 18px; background: rgba(58, 47, 37, .32); color: #fff; font-size: 28px; opacity: .55; transition: opacity .2s; }
@@ -387,3 +386,39 @@ body.pv-rot .pv-bar button { padding: 6px 10px; }
 .pv-cc-card .paper-text { font-family: "STIX Two Text", "Noto Serif KR", "Nanum Myeongjo", "AppleMyungjo", "Batang", "Times New Roman", serif; color: #111; line-height: 1.8; word-break: keep-all; overflow-wrap: anywhere; }
 .pv-cc-card .paper-text i { font-family: "STIX Two Text", "Times New Roman", serif; font-style: italic; padding-right: .04em; }
 .pv-cc-card .up { font-family: "STIX Two Text", "Times New Roman", serif; }
+/* 064 슬라이드 없는 수업: 왼쪽 위 차시 제목 + 단계(도입 · 개념 · 예제 · 풀기 · 마무리) — 빈 칠판 · 개념 카드 · 예제 · 수업 흐름 장 모두 */
+.pv-lt { position: absolute; z-index: 3; top: clamp(10px, 1.4vw, 20px); left: clamp(80px, 6vw, 110px); right: clamp(80px, 6vw, 110px); display: flex; align-items: center; gap: 18px; flex-wrap: wrap; pointer-events: none; }
+.pv-lt b { font-family: "Noto Serif KR", serif; font-weight: 700; font-size: clamp(20px, 1.9vw, 32px); color: #3a2f25; }
+.pv-ph { display: flex; gap: 6px; }
+.pv-ph i { font-style: normal; font-family: "Pretendard", system-ui, sans-serif; font-size: clamp(12px, .95vw, 16px); padding: 3px 12px; border-radius: 999px; background: #efe6d8; color: #a8957c; }
+.pv-ph i.on { background: #8a5a2b; color: #fff; font-weight: 700; }
+.pv-stage.lt .pv-ex, .pv-stage.lt .pv-cc, .pv-stage.lt .pv-lc { padding-top: calc(clamp(18px, 2.4vw, 36px) + clamp(44px, 3.6vw, 60px)); }
+/* 064 수업 흐름 장 (지난번 수업 카드 견본 모양) */
+.pv-lc { position: absolute; inset: 0; background: #faf7f1; overflow: auto; padding: clamp(18px, 2.4vw, 36px) clamp(80px, 6vw, 110px); }
+.pv-lc-card { max-width: 1400px; background: #fffefb; border: 1px solid #e6dccb; border-radius: 22px; padding: clamp(20px, 2.6vw, 46px) clamp(24px, 3.4vw, 60px); font-size: clamp(19px, 1.85vw, 32px); color: #2b2520; }
+.lc-kind { display: inline-block; padding: .1em .7em; border-radius: 999px; background: #efe4d2; color: #8a5a2b; font-size: .62em; font-weight: 700; font-family: "Pretendard", system-ui, sans-serif; }
+.lc-h { margin: .25em 0 .6em; font-size: 1.3em; font-weight: 800; color: #3a2f25; font-family: "Pretendard", system-ui, sans-serif; }
+.lc-h i { font-family: "STIX Two Text", serif; }
+.pv-lc-card .paper-text { font-family: "STIX Two Text", "Noto Serif KR", "Nanum Myeongjo", serif; color: #111; line-height: 1.7; word-break: keep-all; overflow-wrap: anywhere; }
+.pv-lc-card .paper-text i { font-family: "STIX Two Text", "Times New Roman", serif; font-style: italic; padding-right: .04em; }
+.pv-lc-card .up { font-family: "STIX Two Text", "Times New Roman", serif; }
+.lc-body > * { margin: 0 0 .55em; }
+.lc-body .nw { white-space: nowrap; }
+.lc-q { font-size: 1.06em; font-weight: 600; line-height: 1.6; padding: .5em .8em; border-left: 6px solid #e0b77a; background: #fbf5ea; border-radius: 0 12px 12px 0; }
+.lc-l::before { content: "·"; color: #b59a75; margin-right: .5em; font-weight: 700; }
+.lc-f { background: #f6efe2; border-radius: 16px; padding: .5em 1em; text-align: center; font-size: 1.15em; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: .3em; }
+.lc-f small { font-size: .68em; font-weight: 400; color: #7a6a58; }
+.lc-f .cc-dia { font-size: .9em; font-weight: 400; }
+.lc-f .cc-cap { font-size: .7em; }
+.lc-pt b, .lc-ex b { display: inline-block; margin-right: .55em; padding: 0 .6em; border-radius: 999px; font-size: .76em; font-weight: 700; vertical-align: .1em; font-family: "Pretendard", system-ui, sans-serif; color: #8a5a2b; }
+.lc-pt b { background: #efe4d2; }
+.lc-ex { padding-top: .45em; border-top: 2px dashed #e0d3bf; }
+.lc-ex b { border: 2px solid #c9b394; }
+.lc-key { font-family: "Pretendard", system-ui, sans-serif; font-weight: 800; color: #9a3d22; background: #fcebe3; border-radius: 12px; padding: .4em .8em; line-height: 1.5; }
+.lc-key i { font-family: "STIX Two Text", serif; }
+.lc-img { text-align: center; } .lc-img img { max-width: 100%; height: auto; width: 26em; }
+.lc-tbl { border-collapse: collapse; margin: .2em 0 .7em; font-size: .9em; }
+.lc-tbl td, .lc-tbl th { border: 2px solid #cdbda4; padding: .25em 1em; text-align: center; }
+.lc-tbl th { background: #f6efe2; font-weight: 600; }
+.lc-hide { visibility: hidden; }
+@media (max-width: 760px) { .pv-lt { left: 14px; right: 14px; } .pv-lc { padding: 60px 12px 12px; } .pv-lc-card { font-size: 16px; padding: 16px; } }

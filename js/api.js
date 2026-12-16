@@ -1003,7 +1003,7 @@ const demoApi = {
     return delay({ code_until: db.presentCode.until, decks: [...db.decks, ...demoSetDecks(db)].sort((a, b) => b.created_at.localeCompare(a.created_at)).map((d) => {
       const s = db.sets.find((x) => x.id === d.set_id);
       return { id: d.id, title: d.title, n: d.pages.length, thumb: d.pages[0] || null, subject: s ? (s.subject || '확률과 통계') : null, set_title: s?.title || null, last_shown_at: d.last_shown_at || null,
-        ...(d.noslides ? { noslides: true, n_ex: (s?.example_ids || []).length } : {}) };
+        ...(d.noslides ? { noslides: true, n_ex: (s?.example_ids || []).length, lesson: !!(db.lessons || {})[d.id] } : {}) };
     }) });
   },
   async presentDeck(code, deck) {
@@ -1018,7 +1018,7 @@ const demoApi = {
     // 063: 예제 · 학생 문제 유형마다 개념 카드(처음 나오는 순서)
     const cats = [...new Set([...examples.map((e) => e.category), ...(s?.problem_ids || []).map((pid) => db.problems.find((x) => x.id === pid)?.category)].filter(Boolean))];
     const concepts = cats.map((c) => ({ category: c, body: DEMO_CONCEPTS[c] })).filter((c) => c.body);
-    return delay({ id: d.id, title: d.title, pages: d.pages, ex_marks: d.ex_marks || {}, set: s ? { id: s.id, title: s.title } : null, examples, concepts });
+    return delay({ id: d.id, title: d.title, pages: d.pages, ex_marks: d.ex_marks || {}, set: s ? { id: s.id, title: s.title } : null, examples, concepts, lesson: (s && (db.lessons || {})[s.id]) || null });   // 064 수업 흐름
   },
   async presentLive(code, deck, on) {
     const db = load(); if (!demoCodeOk(db, code)) throw new Error('코드 시간이 지났어요. 선생님 화면에서 코드를 다시 받아 주세요.');

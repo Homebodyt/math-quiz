@@ -5,12 +5,12 @@
 // - [열기]를 누르면 바로 전체 화면(사용자 요청: 화면 가득)
 // - 연결된 문제지가 있으면 수업 모드 시작/끝(사용자 선택: 교실 컴퓨터에서도 가능) · 상태(숫자만) · 결과(문항별 정답률, 이름 없음)
 // - 선생님이 코드를 끄거나 시간이 지나면 다음 확인(5초) 때 코드 화면으로 돌아감
-import { api } from './api.js?v=64';
+import { api } from './api.js?v=65';
 import { SUBJECTS, DEFAULT_THRESHOLD } from './config.js?v=28';
 import { esc, CHOICE_MARKS } from './grade.js';
 import { fracText, mathText, problemHtml } from './paper.js?v=14';
 import { Ink, inkTool, setInkWidth, INK_COLORS } from './ink.js?v=2';
-import { conceptHtml } from './concept.js?v=1';
+import { conceptHtml, parseLesson, lessonSteps, lessonSlideHtml } from './concept.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'math-quiz-present-code', DKEY = 'math-quiz-present-deck';
@@ -67,7 +67,7 @@ const subjOf = (d) => d.subject || '기타';
 const byTitle = (a, b) => a.title.localeCompare(b.title, 'ko', { numeric: true });
 const safeImg = (u) => (u && /^(https?:\/\/|data:image\/)/i.test(u) ? `<img src="${esc(u)}" alt="" loading="lazy">` : '<span></span>');
 // 062: 슬라이드 없이 문제지만 고른 것(noslides)은 '슬라이드 없음 · 예제 N'
-const nText = (d) => (d.noslides || !d.n ? `슬라이드 없음${d.n_ex ? ` · 예제 ${d.n_ex}` : ''}` : `${d.n}장`);
+const nText = (d) => (d.noslides || !d.n ? `${d.lesson ? '수업 흐름' : '슬라이드 없음'}${d.n_ex ? ` · 예제 ${d.n_ex}` : ''}` : `${d.n}장`);
 const cardHtml = (d, last) => `<button type="button" class="pv-card${last ? ' last' : ''}" data-id="${esc(d.id)}">${safeImg(d.thumb)}
   ${last ? '<em>지난번에 띄움</em>' : ''}<b>${esc(d.title)}</b><small>${nText(d)}${d.set_title && d.set_title !== d.title ? ` · ${esc(d.set_title)}` : ''}</small></button>`;
 // 아래 목록은 그림 없는 제목 목록(사용자: 교실 컴퓨터에서 내리기 불편) — [전체]는 과목마다 세로 칸, 과목 필터는 여러 칸으로 흘림
@@ -157,15 +157,21 @@ function draw() {
   $('pv-ex').classList.toggle('hidden', e?.type !== 'ex');
   $('pv-blank').classList.toggle('hidden', e?.type !== 'blank');
   $('pv-cc').classList.toggle('hidden', e?.type !== 'cc');
+  $('pv-lc').classList.toggle('hidden', e?.type !== 'lc');
+  // 064: 슬라이드 없는 수업(문제지 · 수업 흐름)은 왼쪽 위에 차시 제목 + 지금 단계가 늘 보임
+  const lt = !!e && !(deck.pages || []).length;
+  $('pv-stage').classList.toggle('lt', lt);
+  $('pv-lt').classList.toggle('hidden', !lt);
+  if (lt) { const ph = phaseOf(idx); $('pv-lt').innerHTML = `<b>${esc(deck.title)}</b><span class="pv-ph">${PHASES.map((p) => `<i class="${p === ph ? 'on' : ''}">${p}</i>`).join('')}</span>`; }
   $('pv-stage').classList.toggle('pv-board', !!e && e.type !== 'page');
-  $('pv-blank').innerHTML = e?.b?.cover ? `<p class="pv-cover">${esc(deck.title)}</p>` : '';
   if (!e) miss('이 수업 자료에 장이 없어요. 선생님 화면에서 PDF를 다시 올려 주세요.');
   else if (e.type === 'page') $('pv-img').src = deck.pages[e.i];
   else if (e.type === 'ex') drawEx(e.ex);
+  else if (e.type === 'lc') { $('pv-lc-card').innerHTML = lessonSlideHtml(e.slide, esc); lcShow(e); $('pv-lc').scrollTop = 0; }
   else if (e.type === 'cc') $('pv-cc').innerHTML = `<div class="pv-cc-card"><div class="cc-h">개념 정리</div><div class="cc-t">${esc(e.cc.category)}</div>${conceptHtml(e.cc.body)}</div>`;
   else $('pv-blank').className = `pv-blank bg-${e.bg || 'line'}`;
-  $('pv-pg').textContent = n ? `${idx + 1} / ${n}${e.type === 'ex' ? ` · 예제 ${exNumOf(e.ex)}` : e.type === 'blank' ? ' · 빈 칠판' : e.type === 'cc' ? ' · 개념 정리' : ''}` : '0 / 0';
-  $('pv-prev').disabled = $('pv-sl').disabled = idx <= 0;
+  $('pv-pg').textContent = n ? `${idx + 1} / ${n}${e.type === 'ex' ? ` · 예제 ${exNumOf(e.ex)}` : e.type === 'blank' ? ' · 빈 칠판' : e.type === 'cc' ? ' · 개념 정리' : e.type === 'lc' ? (e.slide.kind ? ` · ${e.slide.kind}` : '') : ''}` : '0 / 0';
+  $('pv-prev').disabled = $('pv-sl').disabled = idx <= 0 && !(e?.type === 'lc' && e.shown > 0);
   $('pv-next').disabled = $('pv-sr').disabled = idx >= n - 1;
   if (e) stageInk.bind(e.key, inkList(e.key));
   inkbarUi();
@@ -178,7 +184,21 @@ function miss(msg) {
   $('pv-miss').textContent = msg;
 }
 $('pv-img').addEventListener('error', () => { if ($('pv-img').getAttribute('src')) miss('이 장 그림을 불러오지 못했어요.\n인터넷 연결을 확인하고 새로고침해 보세요.'); });
-const go = (d) => { if (deck) { idx += d; draw(); } };
+// 064: 수업 흐름 장은 줄을 하나씩 나타낸 뒤 다음 장으로, 뒤로 갈 때는 줄을 하나씩 숨기고 앞 장은 다 보인 채로
+const lcShow = (e) => { document.querySelectorAll('#pv-lc-card .lc-s').forEach((el, i) => el.classList.toggle('lc-hide', i >= (e.shown || 0))); };
+const go = (d) => {
+  if (!deck) return;
+  const e = seq[idx];
+  if (e?.type === 'lc') {
+    const n = lessonSteps(e.slide), k = e.shown || 0;
+    if ((d > 0 && k < n) || (d < 0 && k > 0)) { e.shown = k + d; lcShow(e); $('pv-prev').disabled = $('pv-sl').disabled = idx <= 0 && e.shown <= 0; return; }
+  }
+  if (idx + d < 0 || idx + d >= seq.length) return;
+  idx += d;
+  const ne = seq[idx];
+  if (d < 0 && ne?.type === 'lc') ne.shown = lessonSteps(ne.slide);
+  draw();
+};
 $('pv-sl').addEventListener('click', () => go(-1));
 $('pv-sr').addEventListener('click', () => go(1));
 $('pv-prev').addEventListener('click', () => go(-1));
@@ -395,7 +415,7 @@ function loadInk() {
   try { v = JSON.parse(sessionStorage.getItem(INK_KEY + deck.id)); } catch { /* 무시 */ }
   inkStore = v?.ink || {}; blanks = v?.blanks || [];
   // 062: 슬라이드 없이 문제지로 열면 맨 앞에 제목만 쓴 빈 칠판(개념 판서) → 그다음 예제
-  if (!v && !(deck.pages || []).length) blanks = [{ id: 'cover', bg: 'line', cover: true }];
+  if (!v && !(deck.pages || []).length && !deck.lesson) blanks = [{ id: 'cover', bg: 'line', cover: true }];
 }
 let inkSaveT = null;
 function saveInk() {
@@ -407,6 +427,14 @@ const inkList = (k) => (inkStore[k] ||= []);
 stageInk = new Ink($('pv-stage'), saveInk);
 probInk = new Ink(document.querySelector('.pv-prob-main'), saveInk);
 // 보여 줄 차례: 장 · 예제 · 빈 칠판
+// 064: 왼쪽 위 단계 표시 — 개념과 예제는 번갈아 나오므로 한 단계로
+const PHASES = ['도입', '개념 · 예제', '풀기', '마무리'];
+const PHASE_OF = { 시작: '도입', 도입: '도입', 개념: '개념 · 예제', 확인: '개념 · 예제', 요약: '개념 · 예제', 풀기: '풀기', 마무리: '마무리' };
+// 빈 칠판처럼 단계가 없는 장은 바로 앞 장의 단계를 따름, 문제지만으로 띄운 수업은 개념 카드 · 예제가 '개념 · 예제'
+function phaseOf(i) {
+  for (let k = i; k >= 0; k--) { const e = seq[k]; if (e.phase) return e.phase; if (e.type === 'cc' || e.type === 'ex') return '개념 · 예제'; }
+  return '도입';
+}
 function buildSeq() {
   const n = (deck.pages || []).length, marks = deck.ex_marks || {}, exs = deck.examples || [];
   const at = new Map(), placed = new Set();
@@ -419,8 +447,24 @@ function buildSeq() {
     out.push(e);
     for (const b of blanks) if (b.after === e.key && !used.has(b.id)) { used.add(b.id); push({ type: 'blank', key: 'b' + b.id, bg: b.bg, b }); }
   };
+  // 064: 슬라이드가 없고 수업 흐름 글이 있으면 그 순서대로(장 · 예제 자리 · 요약 = 그 유형 개념 카드), 글에 없는 예제는 [풀기] 장 앞에
+  if (!n && deck.lesson) {
+    const slides = parseLesson(deck.lesson), used2 = new Set();
+    const exPush = (ex) => { used2.add(ex.id); push({ type: 'ex', key: 'e' + ex.id, ex, phase: '개념 · 예제' }); };
+    const rest = () => exs.filter((ex) => !used2.has(ex.id)).forEach(exPush);
+    slides.forEach((s, i) => {
+      if (s.ex != null) { const ex = exs.find((x) => exNumOf(x) === s.ex); if (ex && !used2.has(ex.id)) exPush(ex); return; }
+      if (s.kind === '풀기') rest();
+      if (s.kind === '요약') { const c = (deck.concepts || []).find((x) => x.category === s.h); if (c) push({ type: 'cc', key: 'c' + c.category, cc: c, phase: '개념 · 예제' }); return; }
+      push({ type: 'lc', key: 'l' + i, slide: s, phase: PHASE_OF[s.kind] || '개념 · 예제' });
+    });
+    rest();
+    for (const b of blanks) if (!used.has(b.id)) push({ type: 'blank', key: 'b' + b.id, bg: b.bg, b });
+    seq = out;
+    return;
+  }
   const cover = blanks.find((b) => b.cover);
-  if (cover) { used.add(cover.id); push({ type: 'blank', key: 'b' + cover.id, bg: cover.bg, b: cover }); }
+  if (cover) { used.add(cover.id); push({ type: 'blank', key: 'b' + cover.id, bg: cover.bg, b: cover, phase: '도입' }); }
   // 예제를 다른 곳으로 옮겼으면 '예제 N'만 쓴 자리 표시 장은 건너뜀
   const skip = new Set(Object.values(marks).filter((m) => m && m.h != null && !(m.ph && m.p === m.h)).map((m) => m.h));
   for (let i = 0; i < n; i++) {

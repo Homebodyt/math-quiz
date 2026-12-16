@@ -59,3 +59,53 @@ export function conceptHtml(body) {
   close();
   return `<div class="paper-text cc-body">${out}</div>`;
 }
+
+// ── 064 차시 수업 흐름 (수업 카드 글) — 발표 화면
+// '## 제목 [종류]'로 장을 나눔. 종류: 시작 · 도입 · 개념 · 확인 · 요약(그 유형 개념 카드) · 풀기 · 마무리, '## 예제 N'은 예제 자리
+// 줄: '? 질문' · '= 공식 :: 덧붙임' · '> 그림 줄' · '! 핵심' · '- 이름: 요점' · '예: 예시' · '| 표 | 칸' · '@ 그림 주소', '+'로 시작하면 누를 때 한 줄씩
+export function parseLesson(src) {
+  const slides = [];
+  for (const raw of String(src || '').split('\n')) {
+    const l = raw.trim(); if (!l) continue;
+    let m;
+    if ((m = /^##\s*(.+?)\s*(?:\[(.+?)\])?$/.exec(l))) {
+      const ex = /^예제\s*(\d+)$/.exec(m[1]);
+      slides.push(ex ? { ex: Number(ex[1]), lines: [] } : { h: m[1], kind: (m[2] || '').trim(), lines: [] });
+      continue;
+    }
+    const s = slides[slides.length - 1]; if (!s) continue;
+    const step = l.startsWith('+');
+    s.lines.push({ step, t: step ? l.slice(1).trim() : l });
+  }
+  return slides;
+}
+export const lessonSteps = (s) => s.lines.filter((l) => l.step).length;
+const safeSrc = (u) => (/^(https?:\/\/|img\/)[^"'<>\s]+$/i.test(u) ? u : '');
+function lcLine(t) {
+  let m;
+  if (t.startsWith('? ')) return `<div class="lc-q">${ccMath(t.slice(2))}</div>`;
+  if (t.startsWith('= ')) { const [a, b] = t.slice(2).split(' :: '); return `<div class="lc-f">${ccFormula(a)}${b ? `<small>(${mathText(b)})</small>` : ''}</div>`; }
+  if (t.startsWith('> ')) return `<div class="lc-f">${ccDiagram(t.slice(2))}</div>`;
+  if (t.startsWith('! ')) return `<div class="lc-key">${ccMath(t.slice(2))}</div>`;
+  if (t.startsWith('@ ')) { const u = safeSrc(t.slice(2).trim()); return u ? `<div class="lc-img"><img src="${u}" alt=""></div>` : ''; }
+  if ((m = /^-\s*([^:]{1,14}):\s*(.+)$/.exec(t))) return `<div class="lc-pt"><b>${mathText(m[1])}</b>${ccMath(m[2])}</div>`;
+  if ((m = /^예\s*:\s*(.+)$/.exec(t))) return `<div class="lc-ex"><b>예</b>${ccMath(m[1])}</div>`;
+  return `<div class="lc-l">${ccMath(t)}</div>`;
+}
+// 장 하나: 표 줄은 모아 표로, 누를 때 나타나는 줄은 .lc-s (보이는 개수는 화면이 정함)
+export function lessonSlideHtml(s, esc) {
+  let out = '', tbl = null;
+  const flush = () => {
+    if (!tbl) return;
+    out += `<table class="lc-tbl${tbl.step ? ' lc-s' : ''}">${tbl.rows.map((r, i) => `<tr>${r.map((c, j) => (i === 0 || j === 0 ? `<th>${mathText(c)}</th>` : `<td>${mathText(c)}</td>`)).join('')}</tr>`).join('')}</table>`;
+    tbl = null;
+  };
+  for (const ln of s.lines) {
+    if (ln.t.startsWith('|')) { (tbl ||= { step: ln.step, rows: [] }).rows.push(ln.t.slice(1).split('|').map((c) => c.trim())); continue; }
+    flush();
+    const h = lcLine(ln.t);
+    out += ln.step ? h.replace('class="', 'class="lc-s ') : h;
+  }
+  flush();
+  return `${s.kind ? `<span class="lc-kind">${esc(s.kind)}</span>` : ''}<div class="lc-h">${mathText(s.h)}</div><div class="lc-body paper-text">${out}</div>`;
+}

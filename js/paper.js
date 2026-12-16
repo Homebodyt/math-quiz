@@ -101,7 +101,9 @@ function plainMath(str) {
     const upright = letters.length > 1                                   // log, sin, cm …
       || (/^[CHP]$/.test(letters) && afterSub)                           // ₙCᵣ, ₙHᵣ, ₙPᵣ
       || (/^[PEV]$/.test(letters) && next.startsWith('('));              // P(A), E(X), V(X)
-    out += upright ? `<span class="up">${esc(t)}</span>` : `<i>${esc(t)}</i>`;
+    // X̄ · x̄: 글꼴의 윗줄(U+0304)은 짧아서 글자 폭만큼 선을 따로 그림 (2026-12 사용자: X 위 바가 너무 짧음)
+    const inner = esc(t).replace(/([A-Za-z])\u0304/g, (_, c) => `<span class="ovl${/[a-z]/.test(c) && !/[bdfhklt]/.test(c) ? ' lo' : ''}">${c}</span>`);
+    out += upright ? `<span class="up">${inner}</span>` : `<i>${inner}</i>`;
   }
   return out;
 }

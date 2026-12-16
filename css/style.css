@@ -2230,3 +2230,7 @@ body:has(#view-home) #set-list > li.set-row { padding-top: 10px; padding-bottom:
 .rad.tall > .rb { padding-top: .26em; }
 .rad.tall > .rs { width: .62em; }
 .rad.tall { vertical-align: middle; }
+/* X̄ · x̄ 윗줄: 글자 폭만큼 (기울임이라 오른쪽으로 조금) */
+.ovl { position: relative; display: inline-block; line-height: 1; }
+.ovl::after { content: ''; position: absolute; left: .16em; right: -.06em; top: -.05em; border-top: .065em solid currentColor; }
+.ovl.lo::after { top: .17em; left: .08em; right: -.02em; }

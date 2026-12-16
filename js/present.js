@@ -164,6 +164,8 @@ function draw() {
   // 064: 슬라이드 없는 수업(문제지 · 수업 흐름)은 왼쪽 위에 차시 제목 + 지금 단계가 늘 보임
   const lt = !!e && !(deck.pages || []).length;
   $('pv-stage').classList.toggle('lt', lt);
+  // 풀이 공간 넓게(2026-12 사용자: 개념 · 교과서 칩 때문에 풀 공간이 좁음): 예제 · 빈 칠판 · 빈 화면에서는 제목만 작게 한 줄
+  $('pv-stage').classList.toggle('lt-min', lt && (w || e.type === 'ex' || e.type === 'blank'));
   $('pv-lt').classList.toggle('hidden', !lt);
   if (lt) { const ph = phaseOf(idx); const tag = deck.lesson ? parseLesson(deck.lesson).tag : ''; $('pv-lt').innerHTML = `<b>${esc(deck.title)}</b>${tag ? `<span class="pv-tag">${esc(tag)}</span>` : ''}<span class="pv-ph">${PHASES.map((p) => `<i class="${p === ph ? 'on' : ''}">${p}</i>`).join('')}</span>`; ltPad(); }
   $('pv-stage').classList.toggle('pv-board', !!e && (e.type !== 'page' || w));
@@ -283,12 +285,30 @@ document.addEventListener('touchstart', () => { if (!penOn) barWake(); }, { pass
 rotUi();
 $('pv-out').addEventListener('click', () => { if (confirm('발표 화면을 나갈까요? 다시 열려면 코드를 넣어야 해요.')) toCode(); });
 
-// 전체 화면에서는 마우스를 3초 안 움직이면 아래 줄을 숨김
+// 아래 줄: 저절로 숨지 않음(2026-12 사용자: 언제 생기고 없어지는지 모르겠음 → 예전엔 전체 화면에서 3초 뒤 숨고 화면을 만지면 다시 뜸).
+// 줄 끝 [⌄]로 접고, 접으면 오른쪽 아래 작은 손잡이(장 번호 ⌃)를 눌러 펼침. 기기에 기억. 전체 화면에서 마우스 커서만 3초 뒤 숨김
+const BAR_FOLD_KEY = 'math-quiz-present-bar-fold';
+let barFold = false;
+try { barFold = localStorage.getItem(BAR_FOLD_KEY) === '1'; } catch { /* 무시 */ }
+function barUi() {
+  $('pv-bar').classList.toggle('pv-hide', barFold);
+  $('pv-unfold').classList.toggle('hidden', !barFold);
+  $('pv-unfold-pg').textContent = $('pv-pg').textContent;
+}
+function setBarFold(v) {
+  barFold = v; try { localStorage.setItem(BAR_FOLD_KEY, v ? '1' : '0'); } catch { /* 무시 */ }
+  menuClose(); barUi();
+  setTimeout(() => { if (seq[idx]?.type === 'lc' && !$('pv-lc').classList.contains('hidden')) fitLc(); if (penOn) inkbarUi(); }, 350);
+}
+$('pv-fold').addEventListener('click', (ev) => { ev.stopPropagation(); setBarFold(true); });
+$('pv-unfold').addEventListener('click', (ev) => { ev.stopPropagation(); setBarFold(false); });
+new MutationObserver(() => { $('pv-unfold-pg').textContent = $('pv-pg').textContent; }).observe($('pv-pg'), { childList: true, characterData: true, subtree: true });
+barUi();
 let barT = null;
 function barWake() {
-  $('pv-bar').classList.remove('pv-hide'); document.body.classList.remove('pv-nocursor');
+  document.body.classList.remove('pv-nocursor');
   clearTimeout(barT);
-  if (document.fullscreenElement) barT = setTimeout(() => { $('pv-bar').classList.add('pv-hide'); document.body.classList.add('pv-nocursor'); }, 3000);
+  if (document.fullscreenElement) barT = setTimeout(() => document.body.classList.add('pv-nocursor'), 3000);
 }
 document.addEventListener('mousemove', (e) => { if (!(penOn && e.buttons)) barWake(); });   // 마우스로 쓰는 동안은 아래 줄을 띄우지 않음
 

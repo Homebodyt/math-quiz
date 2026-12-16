@@ -2238,3 +2238,8 @@ body:has(#view-home) #set-list > li.set-row { padding-top: 10px; padding-bottom:
 body:has(#view-home) main .card-head > :is(h1, h2) { margin-bottom: 0; }
 body:has(#view-home) main .nt-top .card-head { align-items: center; }
 body:has(#view-home) main .nt-top .card-head + * { margin-top: 4px; }
+/* 유형별 연습: 과목 → 단원 → 유형 + 처음 낸 답 · 시간 (2026-12) */
+.su-name .pr-bar { display: block; width: 100%; margin: 4px 0 2px; }
+.pr-first { display: block; margin-top: 2px; color: var(--text-2); }
+.pr-first .fast { color: #4f7d5c; }
+.pr-first .slow { color: #8a5a2b; }

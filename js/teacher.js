@@ -1,10 +1,10 @@
-import { api, isDemo, demoByUrl } from './api.js?v=60';
+import { api, isDemo, demoByUrl } from './api.js?v=61';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
 import { fracText } from './paper.js?v=14';
-import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars, DEFAULT_TARGET_GRADE, SUPABASE_URL, SUPABASE_ANON_KEY, classPoints, addBin, accBin, wAcc, ACC_NOTE, setSort, seriesLabel } from './config.js?v=27';
+import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars, DEFAULT_TARGET_GRADE, SUPABASE_URL, SUPABASE_ANON_KEY, classPoints, addBin, accBin, wAcc, ACC_NOTE, setSort, seriesLabel } from './config.js?v=28';
 
 const $ = (id) => document.getElementById(id);
 const state = { problems: [], sets: [], summary: [], tab: 'dash', last: null };

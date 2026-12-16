@@ -8,9 +8,9 @@
 import { api } from './api.js?v=66';
 import { SUBJECTS, DEFAULT_THRESHOLD } from './config.js?v=29';
 import { esc, CHOICE_MARKS } from './grade.js';
-import { fracText, mathText, problemHtml } from './paper.js?v=14';
+import { fracText, mathText, problemHtml } from './paper.js?v=15';
 import { Ink, inkTool, setInkWidth, INK_COLORS } from './ink.js?v=2';
-import { conceptHtml, parseLesson, lessonSteps, lessonSlideHtml } from './concept.js?v=5';
+import { conceptHtml, parseLesson, lessonSteps, lessonSlideHtml } from './concept.js?v=7';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'math-quiz-present-code', DKEY = 'math-quiz-present-deck';
@@ -556,7 +556,7 @@ function buildSeq() {
     const exPush = (ex, notes) => { used2.add(ex.id); push({ type: 'ex', key: 'e' + ex.id, ex, phase: '개념 · 예제', notes }); };
     const rest = () => exs.filter((ex) => !used2.has(ex.id)).forEach((ex) => exPush(ex));
     slides.forEach((s, i) => {
-      if (s.ex != null) { const ex = exs.find((x) => exNumOf(x) === s.ex); if (ex && !used2.has(ex.id)) exPush(ex, s.notes); return; }
+      if (s.ex != null) { exs.filter((x) => !used2.has(x.id) && (s.sub ? exName(x) === s.ex + s.sub : exNumOf(x) === s.ex)).forEach((ex, j) => exPush(ex, j ? undefined : s.notes)); return; }
       if (s.kind === '풀기') rest();
       if (s.kind === '요약') { const c = (deck.concepts || []).find((x) => x.category === s.h); if (c) push({ type: 'cc', key: 'c' + c.category, cc: c, phase: '개념 · 예제', notes: s.notes }); return; }
       push({ type: 'lc', key: 'l' + i, slide: s, phase: PHASE_OF[s.kind] || '개념 · 예제' });

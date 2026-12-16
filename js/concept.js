@@ -1,5 +1,5 @@
 // 개념 카드 글 꾸미기 (059) — 학생 풀기 화면 · 발표 화면(063)이 같이 씀
-import { mathText } from './paper.js?v=14';
+import { mathText } from './paper.js?v=15';
 
 // 개념 글 꾸미기 (2026-12 사용자: 글만 이어져 눈에 안 들어옴 → 공식 칸 · 그림 줄 · 요점 · 예시)
 // 줄 머리 '= ' 공식 칸(크게) · '> ' 그림 줄(바로 위 공식 칸 안, [묶음] · ∨ 끼울 자리 · | 칸막이 · ○ 공 · 나머지 상자, ' :: ' 뒤는 설명)
@@ -69,8 +69,8 @@ export function parseLesson(src) {
     const l = raw.trim(); if (!l) continue;
     let m;
     if ((m = /^##\s*(.+?)\s*(?:\[(.+?)\])?$/.exec(l))) {
-      const ex = /^예제\s*(\d+)$/.exec(m[1]);
-      slides.push(ex ? { ex: Number(ex[1]), lines: [] } : { h: m[1], kind: (m[2] || '').trim(), lines: [] });
+      const ex = /^예제\s*(\d+)(\(\d+\))?$/.exec(m[1]);   // '## 예제 2'는 2번 예제 모두, '## 예제 2(1)'은 그것만
+      slides.push(ex ? { ex: Number(ex[1]), sub: ex[2] || '', lines: [] } : { h: m[1], kind: (m[2] || '').trim(), lines: [] });
       continue;
     }
     const s = slides[slides.length - 1];

@@ -2,8 +2,8 @@
 // ◀ ▶를 누르면 칠판이 넘어감(서버 명령 번호). 판서 메모(수업 흐름의 % 줄) · 예제 정답 · 해설은 이 폰에만.
 import { api } from './api.js?v=66';
 import { esc, CHOICE_MARKS } from './grade.js';
-import { mathText, fracText, problemHtml } from './paper.js?v=14';
-import { conceptHtml, lessonSlideHtml } from './concept.js?v=5';
+import { mathText, fracText, problemHtml } from './paper.js?v=15';
+import { conceptHtml, lessonSlideHtml } from './concept.js?v=7';
 
 const $ = (id) => document.getElementById(id);
 let code = null, timer = null, last = '', fails = 0, wake = null;

@@ -301,7 +301,15 @@ function fullscreen() {
   else document.documentElement.requestFullscreen?.().catch(() => toast('이 브라우저는 전체 화면을 못 해요. F11 키를 눌러 보세요.'));
 }
 $('pv-full').addEventListener('click', fullscreen);
-document.addEventListener('fullscreenchange', () => { document.body.classList.toggle('pv-fs', !!document.fullscreenElement); $('pv-full').textContent = document.fullscreenElement ? '전체 화면 끝' : '전체 화면'; barWake(); rotUi(); });
+document.addEventListener('fullscreenchange', () => {
+  document.body.classList.toggle('pv-fs', !!document.fullscreenElement); $('pv-full').textContent = document.fullscreenElement ? '전체 화면 끝' : '전체 화면';
+  // 2026-12 사용자 폰: 가로로 보기 → [전체 화면 끝]이면 돌린 화면이 남아 내용이 사라지고 먹통 → 폰에서 전체 화면이 끝나면 원래 세로 화면으로
+  if (!document.fullscreenElement && isPhone()) document.body.classList.remove('pv-rot');
+  barWake(); rotUi(); relayout();
+});
+// 화면 크기 · 방향이 바뀐 뒤(브라우저 막대가 다시 생기는 등) 지금 장을 다시 그림
+let relayT = null;
+function relayout() { clearTimeout(relayT); relayT = setTimeout(() => { if (deck && seq.length && !$('pv-show').classList.contains('hidden')) { draw(); if (penOn) inkbarUi(); } }, 400); }
 
 // ── 폰: 가로로 보기 (2026-12 사용자 요청: 폰을 돌리면 가로 화면, 버튼으로도)
 // 폰을 돌리면 화면이 저절로 가로 배치가 됨(css). 버튼은 전체 화면 + 가로 고정(screen.orientation.lock),
@@ -315,7 +323,7 @@ function rotUi() {
   $('pv-rotate').textContent = isLand() ? '세로로 보기' : '가로로 보기';
 }
 async function rotate() {
-  if (document.body.classList.contains('pv-rot')) { document.body.classList.remove('pv-rot'); rotUi(); return; }
+  if (document.body.classList.contains('pv-rot')) { document.body.classList.remove('pv-rot'); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); rotUi(); relayout(); return; }
   if (isLand()) {   // 가로 → 세로
     try { if (rotLocked) await screen.orientation.lock('portrait'); else screen.orientation?.unlock?.(); } catch { /* 무시 */ }
     rotLocked = false; setTimeout(rotUi, 300); return;
@@ -331,11 +339,11 @@ async function rotate() {
     rotLocked = false;
     document.body.classList.add('pv-rot');   // 고정이 안 되면 화면을 돌려서
   }
-  rotUi(); barWake();
+  rotUi(); barWake(); relayout();
 }
 $('pv-rotate').addEventListener('click', rotate);
 addEventListener('resize', rotUi);
-screen.orientation?.addEventListener?.('change', rotUi);
+screen.orientation?.addEventListener?.('change', () => { rotUi(); relayout(); });
 document.addEventListener('touchstart', () => { if (!penOn) barWake(); }, { passive: true });
 rotUi();
 $('pv-out').addEventListener('click', () => { if (confirm('발표 화면을 나갈까요? 다시 열려면 코드를 넣어야 해요.')) toCode(); });

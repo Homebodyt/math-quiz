@@ -6,11 +6,11 @@
 // - 연결된 문제지가 있으면 수업 모드 시작/끝(사용자 선택: 교실 컴퓨터에서도 가능) · 상태(숫자만) · 결과(문항별 정답률, 이름 없음)
 // - 선생님이 코드를 끄거나 시간이 지나면 다음 확인(5초) 때 코드 화면으로 돌아감
 import { api } from './api.js?v=65';
-import { SUBJECTS, DEFAULT_THRESHOLD } from './config.js?v=28';
+import { SUBJECTS, DEFAULT_THRESHOLD } from './config.js?v=29';
 import { esc, CHOICE_MARKS } from './grade.js';
 import { fracText, mathText, problemHtml } from './paper.js?v=14';
 import { Ink, inkTool, setInkWidth, INK_COLORS } from './ink.js?v=2';
-import { conceptHtml, parseLesson, lessonSteps, lessonSlideHtml } from './concept.js?v=3';
+import { conceptHtml, parseLesson, lessonSteps, lessonSlideHtml } from './concept.js?v=4';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'math-quiz-present-code', DKEY = 'math-quiz-present-deck';
@@ -165,7 +165,7 @@ function draw() {
   const lt = !!e && !(deck.pages || []).length;
   $('pv-stage').classList.toggle('lt', lt);
   $('pv-lt').classList.toggle('hidden', !lt);
-  if (lt) { const ph = phaseOf(idx); $('pv-lt').innerHTML = `<b>${esc(deck.title)}</b><span class="pv-ph">${PHASES.map((p) => `<i class="${p === ph ? 'on' : ''}">${p}</i>`).join('')}</span>`; }
+  if (lt) { const ph = phaseOf(idx); const tag = deck.lesson ? parseLesson(deck.lesson).tag : ''; $('pv-lt').innerHTML = `<b>${esc(deck.title)}</b>${tag ? `<span class="pv-tag">${esc(tag)}</span>` : ''}<span class="pv-ph">${PHASES.map((p) => `<i class="${p === ph ? 'on' : ''}">${p}</i>`).join('')}</span>`; }
   $('pv-stage').classList.toggle('pv-board', !!e && (e.type !== 'page' || w));
   if (!e) miss('이 수업 자료에 장이 없어요. 선생님 화면에서 PDF를 다시 올려 주세요.');
   else if (e.type === 'page') $('pv-img').src = deck.pages[e.i];

@@ -2,10 +2,10 @@ import { api, isDemo, demoByUrl } from './api.js?v=65';
 import { problemHtml, bodyHtml, mathText, fracText } from './paper.js?v=14';
 import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
-import { conceptHtml } from './concept.js?v=1';
+import { conceptHtml } from './concept.js?v=4';
 import { resizeImage } from './image.js?v=2';
 import { esc, imgHtml, easyPinReason, CHOICE_MARKS } from './grade.js';
-import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay, GRADE_CUTS, DEFAULT_TARGET_GRADE, TIME_MIN_TAKERS, timeRatio, classPoints, CONSENT_VER, addBin, wAcc, wAccParts, ACC_NAMES, setSort, SERIES, SERIES_PASS, UNIT_TYPES, unitOf, timeEst, blendTargets } from './config.js?v=28';
+import { DEFAULT_THRESHOLD, SUBJECTS, MAX_TRIES, KINDS, kindOf, RETRY_DAYS, kstDay, GRADE_CUTS, DEFAULT_TARGET_GRADE, TIME_MIN_TAKERS, timeRatio, classPoints, CONSENT_VER, addBin, wAcc, wAccParts, ACC_NAMES, setSort, SERIES, SERIES_PASS, UNIT_TYPES, unitOf, timeEst, blendTargets } from './config.js?v=29';
 
 const $ = (id) => document.getElementById(id);
 // 데모(?demo)는 다른 이름으로 저장 → 실제 로그인 정보와 섞이지 않음

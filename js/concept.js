@@ -73,7 +73,8 @@ export function parseLesson(src) {
       slides.push(ex ? { ex: Number(ex[1]), lines: [] } : { h: m[1], kind: (m[2] || '').trim(), lines: [] });
       continue;
     }
-    const s = slides[slides.length - 1]; if (!s) continue;
+    const s = slides[slides.length - 1];
+    if (!s) { if ((m = /^#\s+(.+)$/.exec(l))) slides.tag = m[1]; continue; }   // 첫 장 앞 '# 교과서 10~14쪽' = 왼쪽 위 칩
     const step = l.startsWith('+');
     s.lines.push({ step, t: step ? l.slice(1).trim() : l });
   }

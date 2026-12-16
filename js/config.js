@@ -35,7 +35,7 @@ export function wAccParts(b) {
   [...out].sort((x, y) => (y.raw - y.w) - (x.raw - x.w)).forEach((x) => { if (left > 0) { x.w++; left--; } });
   return out;
 }
-export const KINDS = ['학습지', '실전 점검', '보충'];
+export const KINDS = ['교과서', '학습지', '실전 점검', '보충'];
 // 문제지 순서 (2026-12 사용자: 차시가 섞여 보임): 종류(KINDS 순서, 새 종류는 뒤) → 과목 → 제목(숫자는 크기대로: 2차시 → 10차시)
 export const setSort = (a, b) => {
   const ki = (s) => { const i = KINDS.indexOf(kindOf(s)); return i < 0 ? 99 : i; };

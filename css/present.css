@@ -390,6 +390,7 @@ body.pv-rot .pv-bar button { padding: 6px 10px; }
 .pv-lt { position: absolute; z-index: 3; top: clamp(10px, 1.4vw, 20px); left: clamp(80px, 6vw, 110px); right: clamp(80px, 6vw, 110px); display: flex; align-items: center; gap: 18px; flex-wrap: wrap; pointer-events: none; }
 .pv-lt b { font-family: "Noto Serif KR", serif; font-weight: 700; font-size: clamp(20px, 1.9vw, 32px); color: #3a2f25; }
 .pv-ph { display: flex; gap: 6px; }
+.pv-tag { font-family: "Pretendard", system-ui, sans-serif; font-size: clamp(12px, .95vw, 16px); font-weight: 700; padding: 3px 12px; border-radius: 6px; border: 1.5px solid #b9895a; color: #8a5a2b; background: #fffaf2; margin-left: -8px; }
 .pv-ph i { font-style: normal; font-family: "Pretendard", system-ui, sans-serif; font-size: clamp(12px, .95vw, 16px); padding: 3px 12px; border-radius: 999px; background: #efe6d8; color: #a8957c; }
 .pv-ph i.on { background: #8a5a2b; color: #fff; font-weight: 700; }
 .pv-stage.lt .pv-ex, .pv-stage.lt .pv-cc, .pv-stage.lt .pv-lc { padding-top: calc(clamp(18px, 2.4vw, 36px) + clamp(44px, 3.6vw, 60px)); }
@@ -422,6 +423,8 @@ body.pv-rot .pv-bar button { padding: 6px 10px; }
 .lc-tbl th { background: #f6efe2; font-weight: 600; }
 .lc-hide { visibility: hidden; }
 @media (max-width: 760px) { .pv-lt { left: 14px; right: 14px; } .pv-lc { padding: 60px 12px 12px; } .pv-lc-card { font-size: 16px; padding: 16px; } }
+/* 폰: 제목 · 쪽수 칩 · 단계 칩이 두 줄이 되므로 내용을 그만큼 내림 */
+@media (max-width: 760px) { .pv-lt { row-gap: 8px; } .pv-stage.lt .pv-lc, .pv-stage.lt .pv-ex, .pv-stage.lt .pv-cc { padding-top: 100px; } }
 /* 064 [⋯] 메뉴 (자료 바꾸기 · 가로로 보기 · 전체 화면 · 나가기) — 아래 줄 오른쪽 위로 펼침 */
 .pv-more { font-size: 22px; line-height: 1; padding: 6px 14px; letter-spacing: .05em; }
 .pv-menu { position: fixed; right: 12px; bottom: 70px; z-index: 30; display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 14px; background: #2b2520; box-shadow: 0 8px 24px rgba(0,0,0,.35); }

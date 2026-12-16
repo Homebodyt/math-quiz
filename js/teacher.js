@@ -4,7 +4,7 @@ import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
 import { fracText } from './paper.js?v=14';
-import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars, DEFAULT_TARGET_GRADE, SUPABASE_URL, SUPABASE_ANON_KEY, classPoints, addBin, accBin, wAcc, ACC_NOTE, setSort, seriesLabel } from './config.js?v=28';
+import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars, DEFAULT_TARGET_GRADE, SUPABASE_URL, SUPABASE_ANON_KEY, classPoints, addBin, accBin, wAcc, ACC_NOTE, setSort, seriesLabel } from './config.js?v=29';
 
 const $ = (id) => document.getElementById(id);
 const state = { problems: [], sets: [], summary: [], tab: 'dash', last: null };
@@ -1040,32 +1040,34 @@ function renderSets() {
       ${open ? `<ul class="tstep-list tsubj-list">${units.map(unitBlock).join('')}</ul>` : ''}</li>`;
   };
   // 학습지도 과목마다 한 줄(그 과목 학습지 모두 공개/비공개) → 펼치면 문제지 두 줄씩
-  const lessonBlock = (k, sj) => {
-    const g = list.filter((x) => !x.series_step && kindOf(x) === LESSON && subj(x) === sj), on = g.filter((x) => x.is_open).length, open = opened.has(k);
+  const lessonBlock = (k, kd, sj) => {
+    const g = list.filter((x) => !x.series_step && kindOf(x) === kd && subj(x) === sj), on = g.filter((x) => x.is_open).length, open = opened.has(k);
     return `<li class="tstep tsubj${open ? ' open' : ''}">
       <div class="tstep-1"><button class="tstep-head" data-step="${esc(k)}" aria-expanded="${open}">${CAR}
-        <span class="tstep-t"><strong>${esc(sj)}</strong><span class="muted small">학습지 ${g.length}개${g.some((x) => x.live_on) ? ' · 수업 중' : ''}</span></span></button>
+        <span class="tstep-t"><strong>${esc(sj)}</strong><span class="muted small">${esc(kd)} ${g.length}개${g.some((x) => x.live_on) ? ' · 수업 중' : ''}</span></span></button>
         ${bulkSw(k, on, g.length)}</div>
       ${open ? `<ul class="tstep-list tsubj-list tles-list">${g.map((x) => row(x, true)).join('')}</ul>` : ''}</li>`;
   };
   const done = new Set();
   $('set-list').innerHTML = list.map((s, i) => {
     const head = grouped && (i === 0 || kindOf(list[i - 1]) !== kindOf(s)) ? `<li class="set-group">${esc(kindOf(s))}<span>${list.filter((x) => kindOf(x) === kindOf(s)).length}</span></li>` : '';
-    const lesson = !s.series_step && kindOf(s) === LESSON;
+    const lesson = !s.series_step && LESSON.has(kindOf(s));
     if (!s.series_step && !lesson) return head + row(s);
-    const k = (lesson ? 'L|' : 'S|') + subj(s);
+    const k = lesson ? lessonKey(kindOf(s), subj(s)) : 'S|' + subj(s);
     if (done.has(k)) return head;
     done.add(k);
-    return head + (lesson ? lessonBlock : subjBlock)(k, subj(s));
+    return head + (lesson ? lessonBlock(k, kindOf(s), subj(s)) : subjBlock(k, subj(s)));
   }).join('')
     || `<li class="muted">${state.sets.length ? '조건에 맞는 문제지가 없습니다.' : '문제지가 없습니다.'}</li>`;
 }
-const LESSON = '학습지';
+// 과목마다 한 줄로 접는 종류(교과서 · 학습지), 키 L|과목(학습지 — 예전 그대로) · L|교과서|과목
+const LESSON = new Set(['교과서', '학습지']);
+const lessonKey = (kd, sj) => (kd === '학습지' ? 'L|' : `L|${kd}|`) + sj;
 // 한꺼번에 공개/비공개할 문제지: S|과목 = 그 과목 단원 문제집 · L|과목 = 그 과목 학습지 · U|과목|단원 · 과목|단원|STEP
 const bulkSets = (k) => {
   const sj = (x) => x.subject || '확률과 통계';
   if (k.startsWith('S|')) return { g: state.sets.filter((x) => x.series_step && sj(x) === k.slice(2)), name: `${k.slice(2)} 단원 문제집`, unit: '회' };
-  if (k.startsWith('L|')) return { g: state.sets.filter((x) => !x.series_step && kindOf(x) === LESSON && sj(x) === k.slice(2)), name: `${k.slice(2)} 학습지`, unit: '개' };
+  if (k.startsWith('L|')) { const g = state.sets.filter((x) => !x.series_step && LESSON.has(kindOf(x)) && lessonKey(kindOf(x), sj(x)) === k); return { g, name: `${sj(g[0] || {})} ${g[0] ? kindOf(g[0]) : ''}`, unit: '개' }; }
   if (k.startsWith('U|')) { const [, s0, u] = k.split('|'); return { g: state.sets.filter((x) => x.series_step && unitKey(x) === k), name: `${s0} ${u}`, unit: '회' }; }
   const [, u, st] = k.split('|');
   return { g: state.sets.filter((x) => x.series_step && stepKey(x) === k), name: `${u} · STEP ${st}`, unit: '회' };

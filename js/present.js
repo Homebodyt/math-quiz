@@ -8,7 +8,7 @@
 import { api } from './api.js?v=60';
 import { SUBJECTS, DEFAULT_THRESHOLD } from './config.js?v=27';
 import { esc, CHOICE_MARKS } from './grade.js';
-import { fracText, mathText, problemHtml } from './paper.js?v=12';
+import { fracText, mathText, problemHtml } from './paper.js?v=13';
 import { Ink, inkTool, setInkWidth, INK_COLORS } from './ink.js?v=2';
 
 const $ = (id) => document.getElementById(id);

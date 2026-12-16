@@ -29,8 +29,26 @@ const conv = (s, map, italic) => [...s].map((c) => {
 const ATOM = String.raw`(?:\([^()]*\)!?|[√−-]?[0-9A-Za-zσμπ.\u0304\u0302\u202f⁰¹²³⁴⁵⁶⁷⁸⁹ⁿₙᵣₖ₀₁₂₃₄₅₆₇₈₉ₘₚ₊₋]+!?)`;   // 059: 5!/(2! × 2!) · n!/(n − r)! 도 분수로
 const FRAC = new RegExp(`(${ATOM})/(${ATOM})`, 'g');
 const unwrap = (t) => (/^\(.*\)$/.test(t) ? t.slice(1, -1) : t);
+// 근호 (2026-12 사용자 요청: 루트 기호를 교과서처럼) √n · √100 → 윗줄 아래에 n
+// √(…) → 괄호를 벗기고 윗줄 아래에. 안에 분수가 있으면 근호도 그만큼 길게 (근호 모양은 늘어나는 선 그림)
+const RAD_SVG = '<svg viewBox="0 0 10 20" preserveAspectRatio="none" aria-hidden="true"><path d="M.6 12.2 2.8 10.6 5.6 19.4 9.9.5" fill="none" stroke="currentColor" stroke-width="1.1" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>';
+const radHtml = (body, tall) => `<span class="rad${tall ? ' tall' : ''}"><span class="rs">${RAD_SVG}<span class="sr">√</span></span><span class="rb">${body}</span></span>`;
+const RAD_ATOM = /(√[0-9A-Za-zσμπ.\u0304\u0302\u202f]+)/;
+const radAtoms = (s, inner) => s.split(RAD_ATOM).map((t, k) => (k % 2 ? radHtml(inner(t.slice(1))) : inner(t))).join('');
 function fracWith(str, inner) {
   const s = String(str ?? '');
+  const i = s.indexOf('√(');
+  if (i >= 0) {   // √( … ) 짝 괄호 찾기
+    let depth = 0, j = i + 1;
+    for (; j < s.length; j++) { if (s[j] === '(') depth++; else if (s[j] === ')' && --depth === 0) break; }
+    if (j < s.length) {
+      const body = fracWith(s.slice(i + 2, j), inner);
+      return fracWith(s.slice(0, i), inner) + radHtml(body, body.includes('class="frac"')) + fracWith(s.slice(j + 1), inner);
+    }
+  }
+  return fracOnly(s, (x) => radAtoms(x, inner));
+}
+function fracOnly(s, inner) {
   let out = '', at = 0;
   for (const m of s.matchAll(FRAC)) {
     if (!/[0-9A-Za-zσμπ]/.test(m[1]) || !/[0-9A-Za-zσμπ]/.test(m[2])) continue;   // 숫자나 문자가 있어야 분수

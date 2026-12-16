@@ -7,13 +7,14 @@ import { conceptHtml, lessonSlideHtml } from './concept.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'math-quiz-remote-code';
-let code = null, timer = null, last = '', fails = 0, wake = null;
+let code = null, timer = null, last = '', fails = 0, wake = null, teacher = false;
 
 function show(id) { for (const v of ['rm-code', 'rm-main']) $(v).classList.toggle('hidden', v !== id); }
 function toCode(msg = '') {
   code = null; clearTimeout(timer); last = '';
   try { sessionStorage.removeItem(KEY); } catch { /* 무시 */ }
   $('rm-in').value = ''; $('rm-err').textContent = msg; show('rm-code');
+  if (teacher) mine(false);
 }
 $('rm-in').addEventListener('input', () => { $('rm-in').value = $('rm-in').value.replace(/\D/g, '').slice(0, 6); $('rm-err').textContent = ''; });
 $('rm-form').addEventListener('submit', (e) => { e.preventDefault(); start($('rm-in').value); });
@@ -144,6 +145,28 @@ $('rm-fwd').addEventListener('click', () => send('next'));
 // 수업 중 폰 화면이 꺼지지 않게(되는 브라우저만)
 async function keepAwake() { try { if (!wake || wake.released) wake = await navigator.wakeLock?.request('screen'); } catch { /* 무시 */ } }
 
+// 2026-12 사용자: 리모컨 아이콘을 따로 만들지 않음. 이 폰 브라우저에 교무실 로그인이 되어 있으면 코드 입력창 없이
+// 내 오늘 코드로 바로 연결(꺼져 있으면 [오늘 발표 코드 켜고 연결] 버튼만). 로그인 안 됐으면(학생 등) 코드 입력
+const DEF_MSG = $('rm-msg').innerHTML;
+function codeForm(on) { $('rm-form').classList.toggle('hidden', !on); $('rm-mine').classList.toggle('hidden', on); }
+async function mine(auto = true) {
+  show('rm-code'); codeForm(false); $('rm-msg').textContent = '확인 중…';
+  let pc = null;
+  try { pc = await api.presentDayCode(null); } catch { /* 로그인 안 됨 */ }
+  if (!pc) { teacher = false; $('rm-msg').innerHTML = DEF_MSG; codeForm(true); $('rm-in').focus(); return; }
+  teacher = true;
+  if (pc.code && auto) return start(pc.code);
+  $('rm-msg').innerHTML = pc.code ? '오늘 발표 코드 <b>' + pc.code.slice(0, 3) + ' ' + pc.code.slice(3) + '</b>' : '오늘 발표 코드가 꺼져 있어요';
+  $('rm-mine').textContent = pc.code ? '연결' : '오늘 발표 코드 켜고 연결';
+  $('rm-mine').dataset.c = pc.code || '';
+}
+$('rm-mine').addEventListener('click', async () => {
+  const b = $('rm-mine'); b.disabled = true;
+  try { const c = b.dataset.c || (await api.presentDayCode(true))?.code; if (c) await start(c); }
+  catch (err) { $('rm-err').textContent = err.message; }
+  finally { b.disabled = false; }
+});
+
 // 시작: 교사 화면 [폰 리모컨] 링크는 #c=코드로 열어 줌(주소에서 바로 지움), 아니면 이 탭에 기억한 코드
 (() => {
   let c = /[#&]c=(\d{6})/.exec(location.hash)?.[1] || null;
@@ -151,22 +174,3 @@ async function keepAwake() { try { if (!wake || wake.released) wake = await navi
   else { try { c = sessionStorage.getItem(KEY); } catch { /* 무시 */ } }
   if (c) start(c); else mine();
 })();
-
-// 2026-12 사용자: 리모컨 아이콘을 따로 만들지 않음. 이 폰 브라우저에 교무실 로그인이 되어 있으면
-// 코드 입력 없이 내 오늘 코드로 바로 연결(꺼져 있으면 [오늘 코드 켜고 연결]). 로그인 안 됐으면 코드 입력
-async function mine() {
-  show('rm-code');
-  let pc = null;
-  try { pc = await api.presentDayCode(null); } catch { /* 로그인 안 됨 → 코드 입력 */ }
-  if (pc?.code) return start(pc.code);
-  if (pc) {
-    const b = document.createElement('button');
-    b.type = 'button'; b.className = 'rm-mine'; b.textContent = '오늘 발표 코드 켜고 연결';
-    b.addEventListener('click', async () => {
-      b.disabled = true;
-      try { const r = await api.presentDayCode(true); if (r?.code) { b.remove(); start(r.code); } } catch (err) { $('rm-err').textContent = err.message; b.disabled = false; }
-    });
-    $('rm-form').after(b);
-  }
-  $('rm-in').focus();
-}

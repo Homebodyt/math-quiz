@@ -452,3 +452,8 @@ body.pv-nocursor .pv-unfold { cursor: none; }
 .pv-stage.lt-min .pv-lt { top: clamp(6px, .8vw, 12px); }
 .pv-stage.lt-min .pv-lt b { font-size: clamp(14px, 1.15vw, 20px); color: #8a7560; }
 .pv-ex .q-src { display: none; }
+
+/* 수업 흐름 장 정렬 (2026-12 사용자: '숫자 코드는 몇 개일까?' 장 정렬이 이상함 — 카드가 왼쪽에 붙고 오른쪽이 비어 있고, 글은 왼쪽 · 공식 상자는 가운데라 섞여 보임)
+   → 카드는 위 제목 줄과 같은 폭(양옆 여백 같게), 공식 · 그림 상자는 내용 폭만큼 왼쪽 정렬해 글과 같은 왼쪽 선에 */
+.pv-lc-card { max-width: none; }
+.lc-f { width: fit-content; max-width: 100%; padding-left: 1.2em; padding-right: 1.2em; }

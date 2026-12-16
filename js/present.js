@@ -176,7 +176,7 @@ function draw() {
   else if (e.type === 'cc') $('pv-cc').innerHTML = `<div class="pv-cc-card"><div class="cc-h">개념 정리</div><div class="cc-t">${esc(e.cc.category)}</div>${conceptHtml(e.cc.body)}</div>`;
   else $('pv-blank').className = `pv-blank bg-${e.bg || 'line'}`;
   if (w) $('pv-blank').className = 'pv-blank bg-plain';
-  $('pv-pg').textContent = n ? `${idx + 1} / ${n}${e.type === 'ex' ? ` · 예제 ${exNumOf(e.ex)}` : e.type === 'blank' ? ' · 빈 칠판' : e.type === 'cc' ? ' · 개념 정리' : e.type === 'lc' ? (e.slide.kind ? ` · ${e.slide.kind}` : '') : ''}${w ? ' · 빈 화면' : ''}` : '0 / 0';
+  $('pv-pg').textContent = n ? `${idx + 1} / ${n}${e.type === 'ex' ? ` · 예제 ${exName(e.ex)}` : e.type === 'blank' ? ' · 빈 칠판' : e.type === 'cc' ? ' · 개념 정리' : e.type === 'lc' ? (e.slide.kind ? ` · ${e.slide.kind}` : '') : ''}${w ? ' · 빈 화면' : ''}` : '0 / 0';
   $('pv-prev').disabled = $('pv-sl').disabled = idx <= 0 && !(e?.type === 'lc' && e.shown > 0);
   $('pv-next').disabled = $('pv-sr').disabled = idx >= n - 1;
   if (e) { const k = w ? e.key + '~w' : e.key; stageInk.bind(k, inkList(k)); }
@@ -228,7 +228,7 @@ let rmLast = '', rmT = null, rmN = null, rmOn = false, rmPollT = null;
 function rmLabel(e) {
   if (!e) return '';
   if (e.type === 'lc') return e.slide.h;
-  if (e.type === 'ex') return `예제 ${exNumOf(e.ex)}`;
+  if (e.type === 'ex') return `예제 ${exName(e.ex)}`;
   if (e.type === 'cc') return `개념 정리 · ${e.cc.category}`;
   if (e.type === 'blank') return '빈 칠판';
   return `${seq.indexOf(e) + 1}장`;
@@ -511,6 +511,8 @@ $('pv-cd-cancel').addEventListener('click', () => { if (!busy) { cdFired = true;
 let seq = [], blanks = [], inkStore = {}, penOn = false;
 const INK_KEY = 'math-quiz-present-ink:';
 const exNumOf = (ex) => { const m = /(\d+)/.exec(ex.label || ''); return m ? Number(m[1]) : ex.pos; };
+// 화면 글자: '예제 2(1)'처럼 소문항까지(2026-12, 3차시 예제 2(1) · 2(2)가 둘 다 '예제 2'로 보였음)
+const exName = (ex) => /^예제\s*(\S.*)$/.exec(ex.label || '')?.[1] || exNumOf(ex);
 function loadInk() {
   let v = null;
   try { v = JSON.parse(sessionStorage.getItem(INK_KEY + deck.id)); } catch { /* 무시 */ }

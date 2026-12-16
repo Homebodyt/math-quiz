@@ -415,7 +415,7 @@ body.pv-rot .pv-bar button { padding: 6px 10px; }
 .lc-pt b { background: #efe4d2; }
 .lc-ex { padding-top: .45em; border-top: 2px dashed #e0d3bf; }
 .lc-ex b { border: 2px solid #c9b394; }
-.lc-key { font-family: "Pretendard", system-ui, sans-serif; font-weight: 800; color: #9a3d22; background: #fcebe3; border-radius: 12px; padding: .4em .8em; line-height: 1.5; }
+.lc-key { font-family: "STIX Two Text", "Pretendard", system-ui, sans-serif; /* 2026-12 사용자: 핵심 줄 Π가 고딕 글꼴(П 모양)으로 보임 → 숫자 · 기호 · 첨자는 수식 글꼴, 한글은 Pretendard */ font-weight: 800; color: #9a3d22; background: #fcebe3; border-radius: 12px; padding: .4em .8em; line-height: 1.5; }
 .lc-key i { font-family: "STIX Two Text", serif; }
 .lc-img { text-align: center; } .lc-img img { max-width: 100%; height: auto; width: 26em; }
 .lc-tbl { border-collapse: collapse; margin: .2em 0 .7em; font-size: .9em; }

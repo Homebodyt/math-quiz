@@ -2,16 +2,16 @@
 // pdf.js(vendor/pdfjs, Apache-2.0)는 이 기능을 쓸 때만 불러옴
 const MAX_PAGES = 80;
 
-// 한 장 그림: 가로 maxW px(1600: 교실 화면에서 1920과 거의 같고 약 40% 작음), webp(안 되는 브라우저는 jpeg)
+// 한 장 그림: 가로 maxW px(2560: 4K 전자칠판에서도 선명, 2026-12 사용자 요청 — 예전 1600), webp 0.8(안 되는 브라우저는 jpeg 0.82)
 function canvasBlob(canvas) {
   return new Promise((res) => canvas.toBlob((b) => {
     if (b && b.type === 'image/webp') res(b);
-    else canvas.toBlob((j) => res(j), 'image/jpeg', 0.75);
-  }, 'image/webp', 0.7));
+    else canvas.toBlob((j) => res(j), 'image/jpeg', 0.82);
+  }, 'image/webp', 0.8));
 }
 
 // onProgress(i, n): 바꾼 장 수. 돌려주는 배열의 .marks = 찾은 예제 자리
-export async function pdfToImages(file, onProgress, maxW = 1600) {
+export async function pdfToImages(file, onProgress, maxW = 2560) {
   if (!/pdf$/i.test(file.type) && !/\.pdf$/i.test(file.name)) throw new Error('PDF 파일만 올릴 수 있어요. PowerPoint에서 [파일 → 다른 이름으로 저장 → PDF]로 저장해 주세요.');
   const base = new URL('../vendor/pdfjs/', import.meta.url).href;
   const pdfjs = await import('../vendor/pdfjs/pdf.min.mjs');

@@ -2572,3 +2572,18 @@ main.wrap > #view-login.card { width: 100%; margin: 40px auto 0; flex: none; }
 #climb.climb-card { padding-top: 9px; }
 #climb .climb-head { line-height: 1.25; }
 #climb .climb-total b { line-height: 1; }
+/* 다가오는 일정 다듬기 (2026-12 사용자: 양옆 여백을 아래 카드와 같게(16px) · 세로 줄이기) */
+#events.ev-card { padding: 10px 16px 8px; }
+#events .ev-h { margin-bottom: 0; }
+#events .ev-row { padding: 6px 0; gap: 10px; }
+#events .ev-d { width: 50px; height: 38px; border-radius: 11px; }
+#events .ev-d b { font-size: .92rem; }
+#events .ev-tx { gap: 0; }
+#events .ev-tx b { font-size: .92rem; }
+#events .ev-tx > span { font-size: .78rem; line-height: 1.4; }
+#events .ev-acts { margin-top: 2px; padding-top: 6px; gap: 5px; }
+#events .ev-tys { display: flex; flex-wrap: wrap; gap: 6px; }
+#events .ev-ty { width: auto; flex: 0 1 auto; gap: 5px; padding: 5px 11px; border-radius: 999px; font-size: .82rem; font-weight: 700; color: #8a5a2b; }
+#events .ev-ty span { font-size: .82rem; font-weight: 700; color: var(--text); }
+#events .ev-ty em { font-size: .74rem; }
+#events .ev-ser { align-self: flex-start; background: none; border: 0; padding: 2px 0; font: inherit; font-size: .8rem; font-weight: 700; color: #8a5a2b; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

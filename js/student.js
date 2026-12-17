@@ -1476,12 +1476,12 @@ function renderEvents() {
   if (!list.length) return;
   const row = (e) => `<div class="ev-row${e.n <= 7 ? ' soon' : ''}"><div class="ev-d"><b>${ddLabel(e.n)}</b></div>
     <div class="ev-tx"><b><span class="ev-k ev-${e.kind}">${EV_KIND[e.kind]}</span>${esc(e.title)}</b>
-    <span>${e.when}${e.kind === 'exam' && (e.units || []).length ? ` · ${esc(e.units.join(', '))}` : ''}</span>${e.note ? `<span class="ev-note">${esc(e.note)}</span>` : ''}</div></div>`;
+    <span>${e.when}${e.kind === 'exam' && (e.units || []).length ? ` · ${esc(e.units.join(', '))}` : ''}${e.note ? ` · <span class="ev-note">${esc(e.note)}</span>` : ''}</span></div></div>`;
   let acts = '';
   if (ex) {
     const w = evWeak(ex), su = evSerUnit(ex);
-    if (w.length || su) acts = `<div class="ev-acts"><p class="ev-al">${esc(ex.title)} 범위에서 먼저 볼 유형</p>${w.map((x) => `<button type="button" class="ev-ty" data-go="go=${x.p ? 'prac' : 'type'}&c=${encodeURIComponent(x.c)}"><span>${esc(x.c)}</span><em>${x.acc == null ? '안 풀어 봄' : `성취도 ${x.acc}%`}</em><i>${x.p ? '연습' : '보기'} ›</i></button>`).join('')}
-      ${su ? `<button type="button" class="ev-ser soft" data-go="go=series&c=${encodeURIComponent(su)}&sj=${encodeURIComponent(ex.subject)}">범위 단원 문제집 · ${esc(su)} ›</button>` : ''}</div>`;
+    if (w.length || su) acts = `<div class="ev-acts"><p class="ev-al">${esc(ex.title)} 범위에서 먼저 볼 유형</p><div class="ev-tys">${w.map((x) => `<button type="button" class="ev-ty" data-go="go=${x.p ? 'prac' : 'type'}&c=${encodeURIComponent(x.c)}"><span>${esc(x.c)}</span><em>${x.acc == null ? '안 풀어 봄' : `${x.acc}%`}</em> ›</button>`).join('')}</div>
+      ${su ? `<button type="button" class="ev-ser" data-go="go=series&c=${encodeURIComponent(su)}&sj=${encodeURIComponent(ex.subject)}">범위 단원 문제집 · ${esc(su)} ›</button>` : ''}</div>`;
   }
   $('ev-body').innerHTML = list.map(row).join('') + acts;
 }

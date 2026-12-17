@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=69';
+import { api, isDemo, demoByUrl, COLLEAGUE_DOMAIN } from './api.js?v=70';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
@@ -822,26 +822,39 @@ async function renderColleagues() {
   try {
     const list = (await api.listTeachers()).filter((t) => t.role === 'viewer');
     $('col-title').textContent = `동료 교사 ${list.length}명`;
-    $('col-list').innerHTML = list.map((t) => `
-      <li class="stu-li"><div class="stu-line1"><strong>${esc(t.name || t.email.split('@')[0])}</strong> <span class="muted small">${esc(t.email)}</span>
-        <button class="small-btn danger" data-col-del="${esc(t.email)}">빼기</button></div>
-        <div class="stu-line2 small">${t.has_account ? '<span class="pill">계정 있음 · 로그인 가능</span>' : '<span class="pill warn-pill">계정 아직 없음</span> <span class="muted">아래 \'동료 계정 만드는 법\' 2번</span>'}</div></li>`).join('')
-      || '<li class="muted small">아직 없어요. 이메일을 넣어 추가하세요.</li>';
+    $('col-list').innerHTML = list.map((t) => {
+      const byName = t.email.endsWith(COLLEAGUE_DOMAIN);
+      const who = t.name || t.email.split('@')[0];
+      return `
+      <li class="stu-li"><div class="stu-line1"><strong>${esc(who)}</strong>${byName ? '' : ` <span class="muted small">${esc(t.email)}</span>`}
+        <span class="col-acts">${t.has_account ? `<button class="small-btn" data-col-pw="${esc(t.email)}" data-col-who="${esc(who)}">비밀번호 초기화</button>` : ''}
+        <button class="small-btn danger" data-col-del="${esc(t.email)}" data-col-who="${esc(who)}">빼기</button></span></div>
+        <div class="stu-line2 small">${t.has_account ? `<span class="pill">로그인: ${byName ? `이름 '${esc(who)}'` : '이메일'}</span>` : '<span class="pill warn-pill">계정 없음</span> <span class="muted">빼고 이름으로 다시 추가해 주세요</span>'}</div></li>`;
+    }).join('') || '<li class="muted small">아직 없어요. 이름과 처음 비밀번호를 넣어 추가하세요.</li>';
   } catch (e) { $('col-error').textContent = e.message; }
 }
 $('form-col').addEventListener('submit', async (e) => {
   e.preventDefault();
   $('col-error').textContent = '';
+  const name = $('col-name').value.replace(/\s/g, '');
   try {
-    await api.addColleague($('col-email').value.trim(), $('col-name').value.trim());
-    $('col-email').value = ''; $('col-name').value = '';
-    toast('추가했어요'); renderColleagues();
+    await api.createColleague(name, $('col-pw').value);
+    $('col-name').value = ''; $('col-pw').value = '';
+    toast(`${name} 선생님을 추가했어요`); renderColleagues();
   } catch (err) { $('col-error').textContent = err.message; }
 });
 $('col-list').addEventListener('click', async (e) => {
+  const p = e.target.closest('[data-col-pw]');
+  if (p) {
+    const pw = prompt(`${p.dataset.colWho} 선생님의 새 비밀번호 (6글자 이상)`);
+    if (pw == null) return;
+    try { await api.resetColleaguePw(p.dataset.colPw, pw.trim()); toast('비밀번호를 바꿨어요'); } catch (err) { $('col-error').textContent = err.message; }
+    return;
+  }
   const b = e.target.closest('[data-col-del]');
   if (!b) return;
-  if (!confirm(`${b.dataset.colDel} 선생님을 동료 교사에서 뺄까요?\n(더 이상 교사 화면에 들어올 수 없어요. 계정 자체는 Supabase에 남아요)`)) return;
+  const byName = b.dataset.colDel.endsWith(COLLEAGUE_DOMAIN);
+  if (!confirm(`${b.dataset.colWho} 선생님을 동료 교사에서 뺄까요?\n(더 이상 교무실에 들어올 수 없어요${byName ? '. 로그인 계정도 지워요' : ''})`)) return;
   try { await api.removeColleague(b.dataset.colDel); toast('뺐어요'); renderColleagues(); } catch (err) { $('col-error').textContent = err.message; }
 });
 // 내 비밀번호 바꾸기 (동료 교사가 처음 비밀번호를 바꿀 때)

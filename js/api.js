@@ -4,6 +4,15 @@ import { answersMatch, easyPinReason } from './grade.js';
 import { makeDemoData, seedPractice, DEMO_HINTS, DEMO_CONCEPTS } from './demo-data.js?v=11';
 import { blobToDataUrl } from './image.js';
 
+// 동료 교사는 이름으로 로그인: 이름 → 로그인 이메일 (SQL colleague_email과 같게, 070)
+export const COLLEAGUE_DOMAIN = '@t.mathquiz.app';
+export function loginEmail(id) {
+  const v = String(id || '').trim();
+  if (v.includes('@')) return v;
+  const n = v.replace(/\s/g, '').toLowerCase();
+  return 'c' + [...new TextEncoder().encode(n)].map((b) => b.toString(16).padStart(2, '0')).join('') + COLLEAGUE_DOMAIN;
+}
+
 // 주소 끝에 ?demo 를 붙이면 실제 사이트에서도 데모(가짜 학생 데이터, 이 브라우저에만 저장)로 봄. ?demo=0 이면 끝냄
 // 이 창(탭)에서만 기억(sessionStorage) → 실제 DB와 섞이지 않음
 const DEMO_FLAG = 'math-quiz-demo-on';
@@ -163,7 +172,7 @@ const supabaseApi = {
   async setSignup(open) { return ok(await (await client()).rpc('set_signup', { p_open: open })); },
   // 교사 로그인
   async getSession() { return (await (await client()).auth.getSession()).data.session; },
-  async signIn(email, password) { ok(await (await client()).auth.signInWithPassword({ email, password })); },
+  async signIn(id, password) { ok(await (await client()).auth.signInWithPassword({ email: loginEmail(id), password })); },
   async signOut() { await (await client()).auth.signOut(); },
   async isTeacher() { return ok(await (await client()).rpc('is_teacher')); },
   // 수업 자료(발표 화면, 030)
@@ -228,6 +237,8 @@ const supabaseApi = {
   async listTeachers() { return ok(await (await client()).rpc('list_teachers')); },
   async addColleague(email, name) { ok(await (await client()).rpc('add_colleague', { p_email: email, p_name: name })); },
   async removeColleague(email) { ok(await (await client()).rpc('remove_colleague', { p_email: email })); },
+  async createColleague(name, pw) { return ok(await (await client()).rpc('create_colleague', { p_name: name, p_pw: pw })); },
+  async resetColleaguePw(email, pw) { ok(await (await client()).rpc('reset_colleague_pw', { p_email: email, p_pw: pw })); },
   async changeMyPassword(pw) { ok(await (await client()).auth.updateUser({ password: pw })); },
   // 문제 은행
   // 055: 목록은 가벼운 뷰(해설 · 힌트 · 그림 빼고, has_img)로, 1000개씩 나눠 받음 (Supabase는 한 번에 1000줄까지)
@@ -1220,6 +1231,18 @@ const demoApi = {
     save(db); return delay();
   },
   async removeColleague(email) { const db = load(); db.colleagues = (db.colleagues || []).filter((c) => c.email !== email); save(db); return delay(); },
+  async createColleague(name, pw) {
+    const n = String(name || '').replace(/\s/g, '');
+    if (n.length < 1 || n.length > 10) throw new Error('이름은 1~10글자로 넣어 주세요.');
+    if (n.includes('@')) throw new Error('이름에는 @를 넣을 수 없어요.');
+    if (String(pw || '').length < 6) throw new Error('비밀번호는 6글자 이상으로 정해 주세요.');
+    const db = load(); const e = loginEmail(n);
+    db.colleagues = db.colleagues || [];
+    if (db.colleagues.some((c) => c.email === e)) throw new Error(`같은 이름의 동료가 이미 있어요. '${n}2'처럼 다르게 넣어 주세요.`);
+    db.colleagues.push({ email: e, role: 'viewer', name: n, has_account: true, added_at: new Date().toISOString() });
+    save(db); return delay(e);
+  },
+  async resetColleaguePw(email, pw) { if (String(pw || '').length < 6) throw new Error('비밀번호는 6글자 이상으로 정해 주세요.'); return delay(); },
   async changeMyPassword() { return delay(); },
   async getProblems(ids) {
     const db = load(); const want = new Set(ids);

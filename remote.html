@@ -20,7 +20,7 @@
     <h1>폰 리모컨</h1>
     <p id="rm-msg">확인 중…</p>
     <form id="rm-login" class="rm-login hidden">
-      <input id="rm-email" type="email" required autocomplete="username" placeholder="교무실 이메일" aria-label="이메일">
+      <input id="rm-email" type="text" required autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="이메일 또는 이름" aria-label="이메일 또는 이름">
       <input id="rm-pw" type="password" required autocomplete="current-password" placeholder="비밀번호" aria-label="비밀번호">
       <button type="submit" id="rm-go" class="rm-mine">로그인</button>
     </form>
@@ -67,6 +67,6 @@
     <div class="ob-today"><div class="rm-cap">오늘 기록 <span id="ob-n"></span></div><ul id="ob-list"></ul></div>
   </section>
   <div id="ob-toast" class="ob-toast hidden" role="status"><span id="ob-toast-t"></span><button type="button" id="ob-undo">취소</button></div>
-  <script type="module" src="js/remote.js?v=14"></script>
+  <script type="module" src="js/remote.js?v=15"></script>
 </body>
 </html>

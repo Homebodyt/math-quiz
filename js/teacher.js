@@ -2134,6 +2134,12 @@ async function enter() {
   setTab(state.tab);
   if (!isViewer()) api.presentDayCode(null).then(setTopRemote, () => {});
 }
+$('pw-eye').addEventListener('click', () => {
+  const on = $('in-pw').type === 'password';
+  $('in-pw').type = on ? 'text' : 'password';
+  $('pw-eye').classList.toggle('on', on);
+  $('pw-eye').setAttribute('aria-label', on ? '비밀번호 숨기기' : '비밀번호 보기');
+});
 $('form-login').addEventListener('submit', async (e) => {
   e.preventDefault();
   $('login-error').textContent = '';

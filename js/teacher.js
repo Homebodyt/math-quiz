@@ -1447,7 +1447,7 @@ function renderPicker() {
     const it = items?.get(p.id);
     return `<div class="pk-row${pickedC.includes(p.id) ? ' pk-c' : pickedE.includes(p.id) ? ' pk-e' : ''}"><label><input type="checkbox" value="${esc(p.id)}" ${picked.includes(p.id) ? 'checked' : ''}>
       <span>${esc(short(p.body, 70))} <span class="muted small">${stars(p.difficulty || 2)} · ${p.kind === 'choice' ? '객관식' : '단답형'}${it ? ` · 기존 정답률 ${pct(it.ok, it.n)}%` : ' · 아직 출제 안 됨'}</span></span></label>
-      <label class="pk-chal pk-ex" title="선생님이 칠판에서 풀어 주는 예제 (교실 화면에 크게, 학생 점수엔 안 들어감)"><input type="checkbox" data-ex="${esc(p.id)}" ${pickedE.includes(p.id) ? 'checked' : ''}>예제</label>
+      <label class="pk-chal pk-ex" title="선생님이 교실 화면에서 풀어 주는 예제 (교실 화면에 크게, 학생 점수엔 안 들어감)"><input type="checkbox" data-ex="${esc(p.id)}" ${pickedE.includes(p.id) ? 'checked' : ''}>예제</label>
       <label class="pk-chal" title="학습지를 낸 학생이 이어서 풀 심화 문제"><input type="checkbox" data-chal="${esc(p.id)}" ${pickedC.includes(p.id) ? 'checked' : ''}>심화</label>${pickedC.includes(p.id)
         ? `<button type="button" class="pk-stage" data-stage-of="${esc(p.id)}" title="누르면 두 걸음 ↔ 세 걸음">${stageOf(p) === 3 ? '세 걸음' : '두 걸음'}</button>` : ''}</div>`;
   }).join('')}`).join('') || '<p class="muted">문제 은행에 문제가 없습니다.</p>';

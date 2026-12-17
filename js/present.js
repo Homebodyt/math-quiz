@@ -184,7 +184,7 @@ function draw() {
   else if (e.type === 'cc') { $('pv-lc-card').innerHTML = `<span class="lc-kind">개념 정리</span><div class="lc-h">${esc(e.cc.category)}</div><div class="lc-cc">${conceptHtml(e.cc.body)}</div>`; fitLc(); $('pv-lc').scrollTop = 0; }
   else $('pv-blank').className = `pv-blank bg-${e.bg || 'line'}`;
   if (w) $('pv-blank').className = 'pv-blank bg-plain';
-  $('pv-pg').textContent = n ? `${idx + 1} / ${n}${e.type === 'ex' ? ` · 예제 ${exName(e.ex)}` : e.type === 'blank' ? ' · 빈 칠판' : e.type === 'cc' ? ' · 개념 정리' : e.type === 'lc' ? (e.slide.kind ? ` · ${e.slide.kind}` : '') : ''}${w ? ' · 빈 화면' : ''}` : '0 / 0';
+  $('pv-pg').textContent = n ? `${idx + 1} / ${n}${e.type === 'ex' ? ` · 예제 ${exName(e.ex)}` : e.type === 'blank' ? ' · 빈 장' : e.type === 'cc' ? ' · 개념 정리' : e.type === 'lc' ? (e.slide.kind ? ` · ${e.slide.kind}` : '') : ''}${w ? ' · 빈 화면' : ''}` : '0 / 0';
   $('pv-prev').disabled = $('pv-sl').disabled = idx <= 0 && !(e?.type === 'lc' && e.shown > 0);
   $('pv-next').disabled = $('pv-sr').disabled = idx >= n - 1;
   if (e) { const k = w ? e.key + '~w' : e.key; stageInk.bind(k, inkList(k)); }
@@ -240,7 +240,7 @@ function rmLabel(e) {
   if (e.type === 'lc') return e.slide.h;
   if (e.type === 'ex') return `예제 ${exName(e.ex)}`;
   if (e.type === 'cc') return `개념 정리 · ${e.cc.category}`;
-  if (e.type === 'blank') return '빈 칠판';
+  if (e.type === 'blank') return '빈 장';
   return `${seq.indexOf(e) + 1}장`;
 }
 let rmT0 = 0, rmDeck = null;
@@ -677,7 +677,7 @@ $('pv-inkbar').addEventListener('click', (ev) => {
   } else if (act === 'wipe') { setWipe(!wipeKey); return;
   } else if (act === 'blankadd') { if (vis('pv-show')) addBlank(); return;
   } else if (act === 'all') {
-    if (!confirm('이 수업 자료에 쓴 필기와 빈 칠판을 모두 지울까요?\n(다른 반 수업 전에 누르면 돼요)')) return;
+    if (!confirm('이 수업 자료에 쓴 필기와 빈 장을 모두 지울까요?\n(다른 반 수업 전에 누르면 돼요)')) return;
     inkStore = {}; blanks = []; saveInk(); buildSeq(); draw();
     if (vis('pv-prob')) drawProb();
     toast('필기를 모두 지웠어요');

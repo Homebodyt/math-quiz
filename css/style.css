@@ -2317,3 +2317,8 @@ a.rm-btn:active { transform: scale(.97); }
   #tabs .sn-last { margin-top: 12px; }
   .nav-back { display: none !important; }
 }
+/* 2026-12 리모컨을 앱 안 겹친 칸으로 (새 창 대신) */
+.rm-layer { position: fixed; inset: 0; z-index: 1000; background: #f6f1e8; }
+.rm-layer.hidden { display: none; }
+.rm-layer iframe { display: block; width: 100%; height: 100%; border: 0; }
+body.rm-open { overflow: hidden; }

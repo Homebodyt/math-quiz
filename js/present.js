@@ -237,7 +237,7 @@ let rmT0 = 0, rmDeck = null;
 const rmMin = (e) => { const t = (e?.notes || e?.slide?.notes || []).map((x) => /^시간\s*:\s*(\d+)/.exec(x)).find(Boolean); return t ? Number(t[1]) : 0; };
 function rmPos() {
   const e = seq[idx]; if (!e) return null;
-  if (rmDeck !== deck.id) { rmDeck = deck.id; rmT0 = Date.now(); }   // 수업 시간 재기: 칠판에서 이 자료를 연 때부터
+  if (rmDeck !== deck.id || Date.now() - rmT0 > 150 * 60e3) { rmDeck = deck.id; rmT0 = Date.now(); }   // 2026-12: 칠판을 켜 둔 채 다음 날이면 '수업 654분' → 2시간 반 넘으면 새로 잼   // 수업 시간 재기: 칠판에서 이 자료를 연 때부터
   const p = { title: deck.title, sid: deck.set?.id || null, subj: list.find((d) => d.id === deck.id)?.subject || null, pg: $('pv-pg').textContent, i: idx, n: seq.length, type: e.type, label: rmLabel(e), next: rmLabel(seq[idx + 1]) || null,
     phase: (deck.pages || []).length ? null : phaseOf(idx), wipe: !!wipeKey, notes: e.notes || e.slide?.notes || [], t0: rmT0,
     map: seq.length <= 60 ? seq.map((x) => [rmLabel(x), rmMin(x)]) : null };

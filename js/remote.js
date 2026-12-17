@@ -4,6 +4,7 @@ import { api } from './api.js?v=68';
 import { esc, CHOICE_MARKS } from './grade.js';
 import { mathText, fracText, problemHtml } from './paper.js?v=15';
 import { conceptHtml, lessonSlideHtml } from './concept.js?v=7';
+import { setupBack } from './back.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 let code = null, timer = null, last = '', fails = 0, wake = null;
@@ -12,7 +13,19 @@ let code = null, timer = null, last = '', fails = 0, wake = null;
 // 로그인돼 있으면 내 오늘 코드로 바로 연결, 꺼져 있으면 [오늘 발표 코드 켜고 연결], 로그인 안 됐으면 로그인 칸만
 function show(id) { for (const v of ['rm-code', 'rm-main']) $(v).classList.toggle('hidden', v !== id); }
 function toHome(msg = '') { code = null; clearTimeout(timer); last = ''; home(false, msg); }
-$('rm-out').addEventListener('click', () => { if (confirm('리모컨을 끝낼까요? 칠판 화면은 그대로예요.')) toHome(); });
+// 2026-12 사용자: 새 창(크롬 X 탭)으로 열려 불편 → 교사 화면 안의 겹친 칸(iframe)으로 엶. 그때 [나가기]는 리모컨을 닫고 교무실로
+const inApp = window.parent !== window;
+if (inApp) document.body.classList.add('in-app');
+function leave() {
+  if (inApp) { code = null; clearTimeout(timer); last = ''; wake?.release?.().catch(() => {}); parent.postMessage({ type: 'rm-close' }, location.origin); return; }
+  if (confirm('리모컨을 끝낼까요? 칠판 화면은 그대로예요.')) toHome();
+}
+$('rm-out').addEventListener('click', leave);
+$('rm-back').addEventListener('click', leave);
+// 교사 화면의 뒤로 버튼: 관찰 칸이 열려 있으면 그것만 닫음(true), 아니면 false → 리모컨을 닫음
+window.rmBack = () => { const o = $('rm-obs'); if (o && !o.classList.contains('hidden')) { $('ob-close').click(); return true; } return false; };
+// 리모컨 안을 누른 뒤에는 뒤로 버튼이 이 칸(iframe)으로 옴 → 관찰 칸 닫기, 아니면 리모컨 닫기 (방문 기록 칸은 안 씀: 교사 화면 기록과 섞임)
+if (inApp && typeof window.CloseWatcher === 'function') setupBack(() => { if (!window.rmBack()) leave(); return true; });
 
 function view(kind) { $('rm-login').classList.toggle('hidden', kind !== 'login'); $('rm-mine').classList.toggle('hidden', kind !== 'btn'); }
 async function home(auto = true, msg = '') {
@@ -99,6 +112,7 @@ function clock() {
   const p = lastPos, el = $('rm-clock');
   if (!p?.t0 || !p.map) { el.textContent = ''; return; }
   const run = Math.max(0, Math.floor((Date.now() - p.t0) / 60000));
+  if (run > 150) { el.textContent = ''; return; }   // 오래된 시작 시각(칠판을 켜 둔 채)이면 숨김
   const plan = p.map.slice(0, p.i + 1).reduce((a, [, m]) => a + (m || 0), 0);
   el.innerHTML = `수업 <b>${run}분</b>` + (plan ? ` · 계획 ${plan}분까지` : '');
   el.classList.toggle('late', !!plan && run > plan + 3);

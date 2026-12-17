@@ -1935,6 +1935,7 @@ $('brand-home').addEventListener('keydown', (e) => { if (e.key === 'Enter') goHo
 
 // 휴대폰 뒤로 버튼: 수업반 · 수업 자료 → 학생 · 자료, 다른 화면 → 처음 화면, 처음 화면에서는 '종료할까요?'
 setupBack(() => {
+  if (rmIsOpen()) { if (!$('rm-frame')?.contentWindow?.rmBack?.()) closeRemote(); return true; }
   if ($('tabs').classList.contains('hidden')) return false;   // 로그인 전
   if (NAV_OF[state.tab]) { go(NAV_OF[state.tab]); return true; }
   if (state.tab !== 'home') { go('home'); return true; }
@@ -1959,13 +1960,32 @@ function setTopRemote(pc) {
   const a = $('top-rm'); a.classList.toggle('hidden', !pc?.code || isViewer());
   if (pc?.code) a.href = rmUrl(pc.code);
 }
+// 리모컨은 앱 안 겹친 칸(iframe)으로 (같은 주소 → 로그인 그대로). 리모컨 [나가기]가 'rm-close'를 보냄
+const rmIsOpen = () => !$('rm-layer').classList.contains('hidden');
+function openRemote() {
+  // 열 때마다 새 iframe(주소를 바꾸면 방문 기록이 쌓여 뒤로 버튼이 꼬임)
+  const f = document.createElement('iframe'); f.id = 'rm-frame'; f.title = '폰 리모컨'; f.allow = 'screen-wake-lock';
+  f.src = new URL('remote.html' + (demoByUrl ? '?demo' : ''), location.href).href;
+  $('rm-layer').replaceChildren(f); $('rm-layer').classList.remove('hidden'); document.body.classList.add('rm-open');
+}
+function closeRemote() {
+  if (!rmIsOpen()) return;
+  $('rm-layer').classList.add('hidden'); document.body.classList.remove('rm-open');
+  $('rm-layer').replaceChildren();
+  renderDayCode();   // 리모컨에서 코드를 켰을 수도 있음
+}
+window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data?.type === 'rm-close') closeRemote(); });
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('#top-rm, a.rm-btn'); if (!a) return;
+  e.preventDefault(); openRemote();
+});
 async function renderDayCode(pc) {
   try { pc = pc || await api.presentDayCode(null); } catch { pc = {}; }
   setTopRemote(pc);
   $('day-code').classList.toggle('on', !!pc?.code);
   $('day-code').innerHTML = pc?.code
     ? `<div class="dc-txt"><span class="dc-lab">내 오늘 코드 · 밤 12시까지</span><span class="deck-code">${esc(pc.code.slice(0, 3))} ${esc(pc.code.slice(3))}</span></div><button type="button" class="dc-off" data-day-off>끄기</button>`
-      + `<a class="rm-btn" href="${esc(rmUrl(pc.code))}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.5 18.5h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>폰 리모컨 열기</a>`
+      + `<a class="rm-btn" href="${esc(rmUrl(pc.code))}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.5 18.5h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>폰 리모컨 열기</a>`
     : `<button type="button" class="small-btn primary" data-day-on>오늘 발표 코드 받기</button>`;
 }
 $('day-code').addEventListener('click', async (e) => {

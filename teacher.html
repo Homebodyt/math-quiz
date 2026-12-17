@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>수학 한 걸음 교무실</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=175">
+  <link rel="stylesheet" href="css/style.css?v=176">
   <link rel="manifest" href="manifest-teacher.webmanifest?v=7">
   <link rel="icon" href="icons/teacher-192.png?v=4">
   <link rel="apple-touch-icon" href="icons/teacher-192.png?v=4">
@@ -24,7 +24,7 @@
     <span class="brand" id="brand-home" role="link" tabindex="0" title="처음 화면으로"><svg class="logo" viewBox="6 8 52 46" aria-hidden="true"><path d="M12.0 41.1 L13.4 45.8 L14.9 48.5 L16.3 49.8 L17.7 49.8 L19.1 48.9 L20.6 47.5 L22.0 45.6 L23.4 43.6 L24.9 41.5 L26.3 39.6 L27.7 38.0 L29.1 36.8 L30.6 35.9 L32.0 35.4 L33.4 35.4 L34.9 35.8 L36.3 36.5 L37.7 37.3 L39.1 38.3 L40.6 39.2 L42.0 39.8 L43.4 39.9 L44.9 39.3 L46.3 37.7 L47.7 34.7 L49.1 30.0 L50.6 23.2 L52.0 14.0" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="52.0" cy="14.0" r="5.2" fill="currentColor"/></svg>수학 한 걸음 교무실</span>
     <span class="spacer"></span>
     <span class="top-links">
-      <a id="top-rm" class="top-rm hidden" target="_blank" rel="noopener" title="오늘 코드로 폰 리모컨 열기"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.5 18.5h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>리모컨</a>
+      <a id="top-rm" class="top-rm hidden" title="오늘 코드로 폰 리모컨 열기"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.5 18.5h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>리모컨</a>
       <button id="btn-logout" class="link small hidden">로그아웃</button>
     </span>
   </header>
@@ -533,6 +533,8 @@
   </dialog>
 
   <div id="tooltip" class="tooltip hidden" role="tooltip"></div>
-  <script type="module" src="js/teacher.js?v=127"></script>
+  <script type="module" src="js/teacher.js?v=128"></script>
+<!-- 2026-12 사용자: 리모컨이 새 창으로 열려 불편 → 앱 안에 겹쳐 엶, [나가기] · 뒤로 버튼으로 닫음 -->
+<div id="rm-layer" class="rm-layer hidden"></div>
 </body>
 </html>

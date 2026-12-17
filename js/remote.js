@@ -1,6 +1,6 @@
 // 065 폰 리모컨 (2026-12 사용자와 고른 A안): 교실 컴퓨터 교실 화면(present.html)이 올린 지금 장을 1초마다 받아 보여 주고,
 // ◀ ▶를 누르면 칠판이 넘어감(서버 명령 번호). 판서 메모(수업 흐름의 % 줄) · 예제 정답 · 해설은 이 폰에만.
-import { api } from './api.js?v=70';
+import { api } from './api.js?v=71';
 import { esc, CHOICE_MARKS } from './grade.js';
 import { mathText, fracText, problemHtml } from './paper.js?v=15';
 import { conceptHtml, lessonSlideHtml } from './concept.js?v=7';

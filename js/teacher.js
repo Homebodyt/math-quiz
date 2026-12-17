@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl, COLLEAGUE_DOMAIN } from './api.js?v=70';
+import { api, isDemo, demoByUrl, COLLEAGUE_DOMAIN } from './api.js?v=71';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
@@ -120,6 +120,7 @@ async function renderHome() {
   const d = new Date();
   $('home-date').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})`;
   renderDayCode();
+  loadTT();
   drawHomeRest();
   if (!isViewer()) api.listStudents().then((x) => { homeCache.students = x; drawHomeRest(); }, () => {});
   api.listTasks().then((x) => { homeCache.tasks = x; tkState.tasks = x; drawHomeRest(); }, () => {});
@@ -1998,6 +1999,130 @@ $('day-code').addEventListener('click', async (e) => {
     if (b.matches('[data-day-on]')) await renderDayCode(await api.presentDayCode(true));
     else if (b.matches('[data-day-off]')) { await renderDayCode(await api.presentDayCode(false)); toast('내 코드를 껐어요. 이 코드로 연 교실 화면이 곧 닫혀요'); }
   } catch (err) { fail(err); b.disabled = false; }
+});
+// ── 071 내 시간표: 처음 화면 '오늘 수업'에 지금 · 다음 수업 + 1~7교시 줄, [시간표 ›]로 요일 × 교시 표 ──
+const PERIODS = [[520, 570], [580, 630], [640, 690], [700, 750], [820, 870], [880, 930], [940, 990]];   // 분: 8:40–9:30 … 15:40–16:30
+const DOW = '일월화수목금토';
+const hm = (m) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+const pTime = (p) => `${hm(PERIODS[p - 1][0])}–${hm(PERIODS[p - 1][1])}`;
+const ttShort = (s) => SUBJ_SHORT[s] || s;
+let tt = null;
+async function loadTT() {
+  try { tt = await api.getTimetable(); } catch { tt = tt || []; }
+  drawTT(); if ($('dlg-tt').open) drawTTGrid();
+}
+setInterval(() => { if (state.tab === 'home' && tt) drawTT(); }, 30000);
+function ttNextDay(fromDow) {   // 내일부터 다음 수업 있는 요일의 첫 수업
+  for (let k = 1; k <= 7; k++) {
+    const d = (fromDow + k) % 7, rows = tt.filter((t) => t.dow === d);
+    if (rows.length) return { k, d, t: rows[0] };
+  }
+  return null;
+}
+function ttLast(t) {
+  if (!t.last?.title) return '';
+  const a = new Date(t.last.at);
+  return `<div class="ttn-l">지난 수업 ${a.getMonth() + 1}/${a.getDate()} · ${esc(t.last.title)}</div>`;
+}
+const ttName = (t) => `${esc(t.subject)} · ${esc(t.cls)}${t.room ? `<span class="ttn-room"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 11s4-3.6 4-6.4A4 4 0 0 0 2 4.6C2 7.4 6 11 6 11z" fill="currentColor"/><circle cx="6" cy="4.6" r="1.4" class="hole"/></svg>교실 ${esc(t.room)}</span>` : ''}`;
+function drawTT() {
+  const el = $('tt-today'); if (!el || !tt) return;
+  if (!tt.length) { el.innerHTML = `<button type="button" class="tt-empty" data-tt-open><span>시간표를 넣으면 지금 · 다음 수업을 알려 드려요</span><b>시간표 넣기 ›</b></button>`; return; }
+  const now = new Date(), dow = now.getDay(), m = now.getHours() * 60 + now.getMinutes();
+  const today = tt.filter((t) => t.dow === dow);
+  const cur = today.find((t) => PERIODS[t.period - 1][0] <= m && m < PERIODS[t.period - 1][1]);
+  const next = cur ? null : today.find((t) => PERIODS[t.period - 1][0] > m);
+  let big;
+  if (cur) {
+    const [a, b] = PERIODS[cur.period - 1];
+    big = `<div class="ttn now"><div class="ttn-t"><span>지금 · ${cur.period}교시 ${pTime(cur.period)}</span><span>${b - m}분 남음</span></div>
+      <div class="ttn-c">${ttName(cur)}</div>${ttLast(cur)}<div class="ttn-bar"><i style="width:${Math.round((100 * (m - a)) / (b - a))}%"></i></div></div>`;
+  } else if (next) {
+    const left = PERIODS[next.period - 1][0] - m;
+    big = `<div class="ttn"><div class="ttn-t"><span>다음 · ${next.period}교시 ${pTime(next.period)}</span><span class="ttn-k">${left <= 60 ? `${left}분 뒤` : `${hm(PERIODS[next.period - 1][0])} 시작`}</span></div>
+      <div class="ttn-c">${ttName(next)}</div>${ttLast(next)}</div>`;
+  } else {
+    const nd = ttNextDay(dow), when = nd ? (nd.k === 1 ? '내일' : `${DOW[nd.d]}요일`) : '';
+    big = `<div class="ttn end"><div class="ttn-c">${today.length ? '오늘 수업 끝' : '오늘은 수업이 없어요'}</div>
+      ${nd ? `<div class="ttn-l">다음 수업 ${when} ${nd.t.period}교시 · ${esc(nd.t.subject)} ${esc(nd.t.cls)}</div>` : ''}</div>`;
+  }
+  const strip = today.length ? `<div class="tt-strip">${PERIODS.map(([, b], i) => {
+    const t = today.find((x) => x.period === i + 1);
+    const cls = [t ? '' : 'free', b <= m ? 'done' : '', t && t === cur ? 'cur' : '', t && t === next ? 'nx' : ''].filter(Boolean).join(' ');
+    return `<div class="tts ${cls}"><b>${i + 1}</b><s>${t ? esc(ttShort(t.subject)) : '–'}</s><u>${t ? esc(t.cls) : ''}</u></div>`;
+  }).join('')}</div>` : '';
+  el.innerHTML = big + strip;
+}
+document.addEventListener('click', (e) => { if (e.target.closest('#tt-go, [data-tt-open]')) openTT(); });
+async function openTT() {
+  if (!tt) await loadTT();
+  if (!isViewer() && !homeCache.students) homeCache.students = await api.listStudents().catch(() => null);
+  drawTTGrid(); $('dlg-tt').showModal();
+}
+function drawTTGrid() {
+  let h = '<div class="tth"></div>' + [1, 2, 3, 4, 5].map((d) => `<div class="tth">${DOW[d]}</div>`).join('');
+  for (let p = 1; p <= 7; p++) {
+    h += `<div class="ttp"><b>${p}</b><small>${hm(PERIODS[p - 1][0])}</small></div>`;
+    for (let d = 1; d <= 5; d++) {
+      const t = tt.find((x) => x.dow === d && x.period === p);
+      h += t ? `<button type="button" class="ttc s${Math.max(0, SUBJECTS.indexOf(t.subject))}" data-ttc="${d},${p}"><b>${esc(ttShort(t.subject))}</b><span>${esc(t.cls)}</span>${t.room ? `<small>${esc(t.room)}</small>` : ''}</button>`
+        : `<button type="button" class="ttc e" data-ttc="${d},${p}" aria-label="${DOW[d]}요일 ${p}교시 비어 있음"></button>`;
+    }
+  }
+  $('tt-grid').innerHTML = h;
+}
+const ttc = { d: 0, p: 0, key: null, subj: '', cls: '' };
+const hbLabel = (k) => `${k[0]}-${Number(k.slice(1))}반`;
+$('tt-grid').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ttc]'); if (!b) return;
+  const [d, p] = b.dataset.ttc.split(',').map(Number);
+  const t = tt.find((x) => x.dow === d && x.period === p);
+  Object.assign(ttc, { d, p, key: t ? t.cls_key : null, subj: t?.subject || '', cls: t?.cls || '', own: !!t && !t.cls_key.startsWith('g:') });
+  $('ttc-title').innerHTML = `${DOW[d]}요일 ${p}교시 <span class="muted small">${pTime(p)}</span>`;
+  $('ttc-room').value = t?.room || '';
+  $('ttc-error').textContent = '';
+  $('ttc-clear').classList.toggle('hidden', !t);
+  drawTTC(); $('dlg-ttc').showModal();
+});
+function drawTTC() {
+  const gs = [...state.groups].sort((a, b) => gLabel(a).localeCompare(gLabel(b), 'ko', { numeric: true }));
+  const nos = new Set([...(homeCache.students || []).map((x) => x.student_no), ...state.summary.map((r) => r.student_no)]);
+  const hb = [...new Set([...nos].filter((n) => /^\d{5}$/.test(n)).map((n) => n.slice(0, 3)))].sort();
+  const chip = (k, label, on) => `<button type="button" class="ttc-chip${on ? ' on' : ''}" data-k="${esc(k)}">${esc(label)}</button>`;
+  $('ttc-groups').innerHTML = (gs.length ? `<p class="ttc-cap">수업반</p><div class="ttc-chips">${gs.map((g) => chip('g:' + g.id, gLabel(g), ttc.key === 'g:' + g.id)).join('')}</div>` : '')
+    + `<p class="ttc-cap">${gs.length ? '학번 반 (수업반이 없을 때)' : '반'}</p><div class="ttc-chips">${hb.map((k) => chip(k, hbLabel(k), ttc.key === k)).join('')}${chip('', '+ 직접 쓰기', ttc.key === '')}</div>`;
+  const own = ttc.key != null && !ttc.key.startsWith('g:');
+  $('ttc-own').classList.toggle('hidden', !own);
+  if (own) {
+    const subs = [...new Set([...SUBJECTS, ...tt.map((t) => t.subject)])];
+    const pick = ttc.subj || tt.filter((t) => !t.cls_key.startsWith('g:')).at(-1)?.subject || '확률과 통계';
+    $('ttc-subj').innerHTML = subs.map((x) => `<option${x === pick ? ' selected' : ''}>${esc(x)}</option>`).join('');
+    $('ttc-cls').value = ttc.cls;
+  }
+  const rooms = [...new Set(tt.map((t) => t.room).filter(Boolean))].slice(0, 8);
+  $('ttc-rooms').innerHTML = rooms.map((r) => `<button type="button" class="ttc-chip sm" data-room="${esc(r)}">${esc(r)}</button>`).join('');
+}
+$('dlg-ttc').addEventListener('click', (e) => {
+  const r = e.target.closest('[data-room]'); if (r) { $('ttc-room').value = r.dataset.room; return; }
+  const c = e.target.closest('[data-k]'); if (!c) return;
+  const k = c.dataset.k, g = k.startsWith('g:') && state.groups.find((x) => 'g:' + x.id === k);
+  if (!$('ttc-room').value) $('ttc-room').value = tt.filter((t) => t.cls_key === k && k).at(-1)?.room || '';   // 그 반에 지난번 적은 교실
+  Object.assign(ttc, { key: k, subj: g ? g.subject : $('ttc-subj').value || ttc.subj, cls: g ? g.name : k ? hbLabel(k) : '' });
+  drawTTC();
+  if (k === '') $('ttc-cls').focus();
+});
+$('form-ttc').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (ttc.key == null) { $('ttc-error').textContent = '반을 골라 주세요.'; return; }
+  const g = ttc.key.startsWith('g:') && state.groups.find((x) => 'g:' + x.id === ttc.key);
+  const subj = g ? g.subject : $('ttc-subj').value, cls = g ? g.name : $('ttc-cls').value.trim();
+  if (!cls) { $('ttc-error').textContent = '반 이름을 적어 주세요.'; return; }
+  try { await api.saveTimetable(ttc.d, ttc.p, subj, ttc.key, cls, $('ttc-room').value); $('dlg-ttc').close(); await loadTT(); }
+  catch (err) { $('ttc-error').textContent = err.message; }
+});
+$('ttc-clear').addEventListener('click', async () => {
+  try { await api.saveTimetable(ttc.d, ttc.p, '', '', '', ''); $('dlg-ttc').close(); await loadTT(); }
+  catch (err) { $('ttc-error').textContent = err.message; }
 });
 // 2026-12 사용자: 문제지 목록처럼 과목마다 접기(과목 = 연결 문제지의 과목, 없으면 '기타'), 안에서는 차시 숫자 순서
 const DECK_PREFIX = /^[\s_\-]*[\[(【〔<]?\s*수업\s*자료\s*[\])】〕>]?[\s_\-:·]*/;   // PDF 파일 이름 앞 '[수업자료]'('(수업 자료)' · '수업자료_' 등도)는 빼고 제목으로

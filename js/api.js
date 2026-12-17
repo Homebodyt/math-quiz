@@ -309,6 +309,9 @@ const supabaseApi = {
   },
   async saveClassGroup(id, subject, name, members) { return ok(await (await client()).rpc('save_class_group', { p_id: id || null, p_subject: subject, p_name: name, p_members: members })); },
   async deleteClassGroup(id) { ok(await (await client()).from('class_groups').delete().eq('id', id)); },
+  // 071 내 시간표: [{dow 1~5, period 1~7, subject, cls_key('g:id' · 학번 앞 3자리 · ''), cls, room, last: {title, at} | null}]
+  async getTimetable() { return ok(await (await client()).rpc('get_timetable')) || []; },
+  async saveTimetable(dow, period, subject, key, cls, room) { ok(await (await client()).rpc('save_timetable', { p_dow: dow, p_period: period, p_subject: subject || '', p_key: key || '', p_cls: cls || '', p_room: room || '' })); },
   // 풀이 기록 하나하나: 한 학습지({set_id}) 또는 한 학생({student_no})만 (1000행씩 나눠 받기)
   // 오답노트 쌍둥이 문제 푼 기록 (교사): {student_no} 또는 {problem_ids: [...]}
   async listTwinTries(filter = {}) {
@@ -924,6 +927,26 @@ const demoApi = {
     return delay({ week, cls_rank: best && best <= 3 ? best : null, grade_top: mine.some((x) => x.grade_rank === 1) });
   },
   async listClassGroups() { return delay(structuredClone(load().groups || [])); },
+  async getTimetable() {
+    const db = load(), sets = new Map((db.sets || []).map((x) => [x.id, x]));
+    const last = (key, subj) => {
+      const g = key.startsWith('g:') ? new Set((db.groups || []).find((x) => x.id === key.slice(2))?.members || []) : null;
+      const hit = (no) => (g ? g.has(no) : /^\d{3}$/.test(key) && no.startsWith(key));
+      const a = (db.attempts || []).filter((x) => x.in_class && (sets.get(x.set_id)?.subject || '확률과 통계') === subj && hit(x.student_no))
+        .sort((x, y) => y.created_at.localeCompare(x.created_at))[0];
+      return a ? { title: sets.get(a.set_id).title, at: a.created_at } : null;
+    };
+    return delay((db.timetable || []).map((t) => ({ ...t, last: last(t.cls_key, t.subject) })).sort((x, y) => x.dow - y.dow || x.period - y.period));
+  },
+  async saveTimetable(dow, period, subject, key, cls, room) {
+    const db = load(); db.timetable = (db.timetable || []).filter((t) => !(t.dow === dow && t.period === period));
+    subject = String(subject || '').trim().slice(0, 20); cls = String(cls || '').trim().slice(0, 20);
+    if (subject) {
+      if (!cls) throw new Error('반을 골라 주세요.');
+      db.timetable.push({ dow, period, subject, cls_key: String(key || '').slice(0, 40), cls, room: String(room || '').trim().slice(0, 20) });
+    }
+    save(db); return delay(null);
+  },
   async saveClassGroup(id, subject, name, members) {
     const db = load(); db.groups ||= [];
     subject = String(subject || '').trim().slice(0, 20); name = String(name || '').trim().slice(0, 20);

@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=70';
+import { api, isDemo, demoByUrl } from './api.js?v=71';
 import { problemHtml, bodyHtml, mathText, fracText } from './paper.js?v=15';
 import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';

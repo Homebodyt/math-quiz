@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>수학 한 걸음 교무실</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=186">
+  <link rel="stylesheet" href="css/style.css?v=187">
   <link rel="manifest" href="manifest-teacher.webmanifest?v=7">
   <link rel="icon" href="icons/teacher-192.png?v=4">
   <link rel="apple-touch-icon" href="icons/teacher-192.png?v=4">
@@ -61,7 +61,8 @@
     <!-- 처음 화면 (2026-12): 오늘 수업 · 지금 볼 것 · 메뉴 카드 -->
     <section id="tab-home" class="hidden">
       <div class="card home-today">
-        <div class="ht-head"><h2>오늘 수업</h2><span id="home-date" class="muted small"></span></div>
+        <div class="ht-head"><h2>오늘 수업</h2><span id="home-date" class="muted small"></span><button type="button" id="tt-go" class="tt-go">시간표 ›</button></div>
+        <div id="tt-today" class="tt-today"></div>
         <div id="day-code" class="day-code"></div>
       </div>
       <div id="home-todo" class="card home-todo hidden"></div>
@@ -312,6 +313,36 @@
   </dialog>
 
   <!-- 수행평가 만들기 · 고치기 -->
+  <!-- 071 내 시간표: 요일 × 교시 표, 칸을 누르면 아래 창에서 반 고르기 -->
+  <dialog id="dlg-tt" class="dlg-tt">
+    <div class="dlg-body">
+      <h2>내 시간표 <span class="muted small">칸을 눌러 수업 넣기</span></h2>
+      <div id="tt-grid" class="tt-grid"></div>
+      <p class="muted small tt-note">시간표는 나만 보여요. 교실이 반 이름과 다르면 칸에서 '교실'을 적어 두세요.</p>
+    </div>
+    <div class="dlg-foot"><span class="grow"></span><button type="button" data-close class="primary">닫기</button></div>
+  </dialog>
+  <dialog id="dlg-ttc" class="dlg-ttc">
+    <form id="form-ttc" method="dialog">
+      <div class="dlg-body">
+        <h2 id="ttc-title"></h2>
+        <div id="ttc-groups"></div>
+        <div id="ttc-own" class="ttc-own hidden">
+          <label class="field auto"><span>과목</span><select id="ttc-subj"></select></label>
+          <label class="field"><span>반</span><input id="ttc-cls" type="text" maxlength="20" placeholder="예: 보충반 · 2-3반"></label>
+        </div>
+        <p class="ttc-cap">교실 <span class="muted">(반 이름과 다를 때만)</span></p>
+        <input id="ttc-room" type="text" maxlength="20" placeholder="예: 3-5 · 수학실" autocomplete="off">
+        <div id="ttc-rooms" class="ttc-chips"></div>
+        <div id="ttc-error" class="error"></div>
+      </div>
+      <div class="dlg-foot">
+        <button type="button" id="ttc-clear" class="link danger">비우기</button><span class="grow"></span>
+        <button type="button" data-close>취소</button>
+        <button type="submit" class="primary">넣기</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="dlg-group" class="dlg-group">
     <form id="form-group" method="dialog">
       <div class="dlg-body">
@@ -527,7 +558,7 @@
   </dialog>
 
   <div id="tooltip" class="tooltip hidden" role="tooltip"></div>
-  <script type="module" src="js/teacher.js?v=136"></script>
+  <script type="module" src="js/teacher.js?v=137"></script>
 <!-- 2026-12 사용자: 리모컨이 새 창으로 열려 불편 → 앱 안에 겹쳐 엶, [나가기] · 뒤로 버튼으로 닫음 -->
 <div id="rm-layer" class="rm-layer hidden"></div>
 </body>

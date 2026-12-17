@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>수학 한 걸음 교무실</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=174">
+  <link rel="stylesheet" href="css/style.css?v=175">
   <link rel="manifest" href="manifest-teacher.webmanifest?v=7">
   <link rel="icon" href="icons/teacher-192.png?v=4">
   <link rel="apple-touch-icon" href="icons/teacher-192.png?v=4">
@@ -22,14 +22,6 @@
   </div>
   <header class="topbar">
     <span class="brand" id="brand-home" role="link" tabindex="0" title="처음 화면으로"><svg class="logo" viewBox="6 8 52 46" aria-hidden="true"><path d="M12.0 41.1 L13.4 45.8 L14.9 48.5 L16.3 49.8 L17.7 49.8 L19.1 48.9 L20.6 47.5 L22.0 45.6 L23.4 43.6 L24.9 41.5 L26.3 39.6 L27.7 38.0 L29.1 36.8 L30.6 35.9 L32.0 35.4 L33.4 35.4 L34.9 35.8 L36.3 36.5 L37.7 37.3 L39.1 38.3 L40.6 39.2 L42.0 39.8 L43.4 39.9 L44.9 39.3 L46.3 37.7 L47.7 34.7 L49.1 30.0 L50.6 23.2 L52.0 14.0" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="52.0" cy="14.0" r="5.2" fill="currentColor"/></svg>수학 한 걸음 교무실</span>
-    <nav class="tabs hidden" id="tabs" role="tablist">
-      <button role="tab" data-tab="dash" aria-selected="true">대시보드</button>
-      <button role="tab" data-tab="bank" aria-selected="false">문제 은행</button>
-      <button role="tab" data-tab="sets" aria-selected="false">문제지</button>
-      <button role="tab" data-tab="students" aria-selected="false">학생</button>
-      <button role="tab" data-tab="classes" aria-selected="false">수업반</button>
-      <button role="tab" data-tab="tasks" aria-selected="false">수행평가</button>
-    </nav>
     <span class="spacer"></span>
     <span class="top-links">
       <a id="top-rm" class="top-rm hidden" target="_blank" rel="noopener" title="오늘 코드로 폰 리모컨 열기"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.5 18.5h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>리모컨</a>
@@ -38,6 +30,17 @@
   </header>
 
   <main class="wrap">
+    <!-- 2026-12 사용자와 고름: 위 탭 줄 대신 처음 화면 + 카드. 폰은 [‹ 처음 화면] 줄, 넓은 화면(1000px+)은 이 목록이 왼쪽 메뉴 -->
+    <nav class="side-nav hidden" id="tabs" role="tablist">
+      <button role="tab" data-tab="home" aria-selected="true">처음 화면</button>
+      <button role="tab" data-tab="dash" aria-selected="false">분석</button>
+      <button role="tab" data-tab="sets" aria-selected="false">문제지</button>
+      <button role="tab" data-tab="students" aria-selected="false">학생 · 수업반</button>
+      <button role="tab" data-tab="bank" aria-selected="false">자료</button>
+      <button role="tab" data-tab="tasks" aria-selected="false">수행평가</button>
+      <button role="tab" data-tab="settings" aria-selected="false" class="sn-last">설정</button>
+    </nav>
+    <div id="nav-back" class="nav-back hidden"><button type="button" id="btn-nav-home">‹ 처음 화면</button><span id="nav-title"></span></div>
     <!-- 로그인 -->
     <section id="view-login" class="card hidden">
       <div class="login-emblem" aria-hidden="true"><svg class="emblem-curve" viewBox="6 8 52 46" aria-hidden="true"><path d="M12.0 41.1 L13.4 45.8 L14.9 48.5 L16.3 49.8 L17.7 49.8 L19.1 48.9 L20.6 47.5 L22.0 45.6 L23.4 43.6 L24.9 41.5 L26.3 39.6 L27.7 38.0 L29.1 36.8 L30.6 35.9 L32.0 35.4 L33.4 35.4 L34.9 35.8 L36.3 36.5 L37.7 37.3 L39.1 38.3 L40.6 39.2 L42.0 39.8 L43.4 39.9 L44.9 39.3 L46.3 37.7 L47.7 34.7 L49.1 30.0 L50.6 23.2 L52.0 14.0" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="52.0" cy="14.0" r="5.2" fill="currentColor"/></svg></div>
@@ -54,6 +57,17 @@
     <!-- 동료 교사(보기 권한)에게만 -->
     <div id="viewer-note" class="viewer-note hidden"><span><b>보기 권한</b> 계정이에요 (대시보드 · 수업 · 제출 현황)</span>
       <button type="button" class="link small" id="btn-my-pw">비밀번호 바꾸기</button></div>
+
+    <!-- 처음 화면 (2026-12): 오늘 수업 · 지금 볼 것 · 메뉴 카드 -->
+    <section id="tab-home" class="hidden">
+      <div class="card home-today">
+        <div class="ht-head"><h2>오늘 수업</h2><span id="home-date" class="muted small"></span></div>
+        <div id="day-code" class="day-code"></div>
+        <ul id="home-sets" class="list home-sets"></ul>
+      </div>
+      <div id="home-todo" class="card home-todo hidden"></div>
+      <div id="home-menu" class="home-menu"></div>
+    </section>
 
     <!-- 대시보드 -->
     <section id="tab-dash" class="hidden">
@@ -94,6 +108,7 @@
 
     <!-- 문제 은행 -->
     <section id="tab-bank" class="hidden">
+      <div class="sub-chips"><button type="button" data-tab-go="bank">문제 은행</button><button type="button" data-tab-go="decks">수업 자료</button></div>
       <div class="card">
         <div class="card-head">
           <h2>문제 은행 <span id="bank-count" class="muted small"></span></h2>
@@ -112,15 +127,19 @@
       </div>
     </section>
 
-    <!-- 문제지 -->
-    <section id="tab-sets" class="hidden">
+    <!-- 수업 자료 (자료 > 수업 자료) -->
+    <section id="tab-decks" class="hidden">
+      <div class="sub-chips"><button type="button" data-tab-go="bank">문제 은행</button><button type="button" data-tab-go="decks">수업 자료</button></div>
       <!-- 수업 자료(발표 화면, 030) -->
       <div class="card deck-card">
         <div class="card-head"><h2>수업 자료</h2><button id="btn-new-deck" class="primary small-btn owner-only">+ PDF 올리기</button></div>
-        <div id="day-code" class="day-code"></div>
         <p class="muted small deck-url">교실 컴퓨터: <b id="present-url">발표 화면</b></p>
         <ul id="deck-list" class="list"></ul>
       </div>
+    </section>
+
+    <!-- 문제지 -->
+    <section id="tab-sets" class="hidden">
       <div class="card">
         <div class="card-head">
           <h2>문제지</h2>
@@ -139,6 +158,7 @@
 
     <!-- 학생 -->
     <section id="tab-students" class="hidden">
+      <div class="sub-chips"><button type="button" data-tab-go="students">학생 명단</button><button type="button" data-tab-go="classes">수업반</button></div>
       <div class="card signup-card">
         <div id="signup-box" class="signup-row"></div>
         <p class="muted small signup-note">열면 24시간 뒤 자동으로 닫혀요.</p>
@@ -148,6 +168,35 @@
           <label class="field auto inline-check"><input type="checkbox" id="stu-new-only"> <span>최근 2일 가입만</span></label></div>
         <p class="muted small">모르는 이름이나 잘못 넣은 학번이 있으면 <strong>삭제</strong>하세요. 그 학생의 풀이 기록도 함께 지워져요.</p>
         <ul id="stu-list" class="list"></ul>
+      </div>
+    </section>
+
+    <!-- 068 수업반 (이동수업) -->
+    <section id="tab-classes" class="hidden">
+      <div class="sub-chips"><button type="button" data-tab-go="students">학생 명단</button><button type="button" data-tab-go="classes">수업반</button></div>
+      <div class="card">
+        <div class="card-head"><h2>수업반</h2><button type="button" id="btn-new-group" class="primary small-btn">+ 수업반 만들기</button></div>
+        <p class="muted small">이동수업 반을 과목마다 만들어요. 한 학생은 과목마다 한 반에만 들어가요. 수업반은 대시보드 · 수업 화면 · 수행평가의 반 상자, 리모컨 관찰, 칠판 '지난 수업 복습', 학생 '우리 반 속도 등수'에 쓰여요.</p>
+      </div>
+      <div id="group-list"></div>
+    </section>
+
+    <!-- 수행평가 -->
+    <section id="tab-tasks" class="hidden">
+      <div class="card">
+        <div class="card-head">
+          <h2>수행평가</h2>
+          <button id="btn-new-task" class="primary small-btn">+ 만들기</button>
+        </div>
+        <p class="muted small">[제출 받기]를 연 동안만 학생 앱 목록 맨 위에 나타나요. 다시 내면 새것으로 바뀌어요.</p>
+        <ul id="task-list" class="list"></ul>
+      </div>
+    </section>
+
+    <!-- 설정: 동료 교사 · 구글 드라이브 -->
+    <section id="tab-settings" class="hidden">
+      <div class="card drive-card">
+        <div id="drive-box" class="signup-row"></div>
       </div>
       <div class="card">
         <div class="card-head"><h2 id="col-title">동료 교사</h2></div>
@@ -165,30 +214,6 @@
             <li>Supabase 대시보드 → Authentication → Users → <b>Add user</b> → <b>Create new user</b>에서 같은 이메일과 처음 비밀번호를 넣고, <b>Auto Confirm User</b>를 켠 채 만들어요.</li>
             <li>동료에게 교사 화면 주소와 처음 비밀번호를 알려 주세요. 동료는 로그인한 뒤 위쪽 [비밀번호 바꾸기]로 바꿀 수 있어요.</li>
           </ol></details>
-      </div>
-    </section>
-
-    <!-- 068 수업반 (이동수업) -->
-    <section id="tab-classes" class="hidden">
-      <div class="card">
-        <div class="card-head"><h2>수업반</h2><button type="button" id="btn-new-group" class="primary small-btn">+ 수업반 만들기</button></div>
-        <p class="muted small">이동수업 반을 과목마다 만들어요. 한 학생은 과목마다 한 반에만 들어가요. 수업반은 대시보드 · 수업 화면 · 수행평가의 반 상자, 리모컨 관찰, 칠판 '지난 수업 복습', 학생 '우리 반 속도 등수'에 쓰여요.</p>
-      </div>
-      <div id="group-list"></div>
-    </section>
-
-    <!-- 수행평가 -->
-    <section id="tab-tasks" class="hidden">
-      <div class="card drive-card">
-        <div id="drive-box" class="signup-row"></div>
-      </div>
-      <div class="card">
-        <div class="card-head">
-          <h2>수행평가</h2>
-          <button id="btn-new-task" class="primary small-btn">+ 만들기</button>
-        </div>
-        <p class="muted small">[제출 받기]를 연 동안만 학생 앱 목록 맨 위에 나타나요. 다시 내면 새것으로 바뀌어요.</p>
-        <ul id="task-list" class="list"></ul>
       </div>
     </section>
 
@@ -508,6 +533,6 @@
   </dialog>
 
   <div id="tooltip" class="tooltip hidden" role="tooltip"></div>
-  <script type="module" src="js/teacher.js?v=126"></script>
+  <script type="module" src="js/teacher.js?v=127"></script>
 </body>
 </html>

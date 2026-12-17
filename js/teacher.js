@@ -7,7 +7,7 @@ import { fracText } from './paper.js?v=15';
 import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars, DEFAULT_TARGET_GRADE, SUPABASE_URL, SUPABASE_ANON_KEY, classPoints, addBin, accBin, wAcc, ACC_NOTE, setSort, seriesLabel } from './config.js?v=30';
 
 const $ = (id) => document.getElementById(id);
-const state = { problems: [], sets: [], summary: [], tab: 'dash', last: null, groups: [], groupSet: new Map() };
+const state = { problems: [], sets: [], summary: [], tab: 'home', last: null, groups: [], groupSet: new Map() };
 // 자세한 풀이 기록은 필요할 때만 받아 둠: 'set:<id>' / 'stu:<학번>' → 기록 목록
 const detail = new Map();
 
@@ -74,20 +74,97 @@ document.addEventListener('mousemove', (e) => {
   tip.style.left = x + 'px'; tip.style.top = y + 'px';
 });
 
-// ---------------- 탭 ----------------
+// ---------------- 화면 이동 (2026-12 사용자와 고름: 위 탭 줄 대신 처음 화면 + 카드) ----------------
+// 폰: 처음 화면 카드를 누르면 그 화면 + 위 [‹ 처음 화면] 줄, 뒤로 버튼 = 처음 화면. 넓은 화면: #tabs가 왼쪽 메뉴
+const VIEWS = ['home', 'dash', 'sets', 'students', 'classes', 'bank', 'decks', 'tasks', 'settings'];
+const VIEW_NAME = { dash: '분석', sets: '문제지', students: '학생 · 수업반', classes: '학생 · 수업반', bank: '자료', decks: '자료', tasks: '수행평가', settings: '설정' };
+const NAV_OF = { classes: 'students', decks: 'bank' };   // 탭 안 작은 칩(학생 명단 | 수업반 · 문제 은행 | 수업 자료)
+const OWNER_VIEWS = ['students', 'classes', 'bank', 'decks', 'settings'];   // 동료 교사(보기 권한)는 못 봄
 function setTab(tab) {
-  if (isViewer() && (tab === 'bank' || tab === 'students' || tab === 'classes')) tab = 'dash';
+  if (!VIEWS.includes(tab) || (isViewer() && OWNER_VIEWS.includes(tab))) tab = 'home';
   state.tab = tab;
-  document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
-  for (const t of ['dash', 'bank', 'sets', 'students', 'classes', 'tasks']) $('tab-' + t).classList.toggle('hidden', t !== tab);
+  const nav = NAV_OF[tab] || tab;
+  document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === nav)));
+  document.querySelectorAll('.sub-chips [data-tab-go]').forEach((b) => b.classList.toggle('on', b.dataset.tabGo === tab));
+  for (const t of VIEWS) $('tab-' + t).classList.toggle('hidden', t !== tab);
+  $('nav-back').classList.toggle('hidden', tab === 'home');
+  $('nav-title').textContent = VIEW_NAME[tab] || '';
+  if (tab === 'home') renderHome();
   if (tab === 'dash') renderDash();
   if (tab === 'bank') renderBank();
-  if (tab === 'sets') { renderSets(); renderDecks(); }
-  if (tab === 'students') { renderStudents(); renderColleagues(); }
-  if (tab === 'tasks') renderTasks();
+  if (tab === 'sets') renderSets();
+  if (tab === 'decks') renderDecks();
+  if (tab === 'students') renderStudents();
   if (tab === 'classes') renderGroups();
+  if (tab === 'tasks') renderTasks();
+  if (tab === 'settings') { renderColleagues(); renderDrive(); }
 }
-$('tabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (b) setTab(b.dataset.tab); });
+function go(tab) { setTab(tab); window.scrollTo({ top: 0 }); }
+$('tabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (b) go(b.dataset.tab); });
+$('btn-nav-home').addEventListener('click', () => go('home'));
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-tab-go]'); if (b) go(b.dataset.tabGo); });
+
+// 처음 화면: 오늘 수업(발표 코드 · 리모컨 · 오늘 쓸 문제지 [수업]) · 지금 볼 것(손이 필요한 것만) · 메뉴 카드
+const homeCache = { students: null, tasks: null };
+function homeSets() {
+  const now = Date.now(), plain = state.sets.filter((s) => !s.series_step);
+  const live = plain.filter((s) => s.live_on);
+  const recent = plain.filter((s) => !s.live_on && s.live_at && now - Date.parse(s.live_at) < 14 * 864e5).sort((a, b) => b.live_at.localeCompare(a.live_at));
+  const out = [...live, ...recent].slice(0, 3);
+  // 모자라면 아직 수업 안 한 공개 학습지 · 교과서(차시 순서대로)
+  for (const s of plain.filter((x) => x.is_open && !x.live_at && ['교과서', '학습지'].includes(kindOf(x))).sort(setSort)) { if (out.length >= 3) break; if (!out.includes(s)) out.push(s); }
+  return out;
+}
+// 미도달: 최근 7일 안에 응시가 있는 가장 최근 차시(한 걸음만) — 학생 점수 < 기준
+function homeBelow() {
+  const rows = state.summary.filter((r) => (r.stage || 1) === 1 && Date.now() - Date.parse(r.created_at) < 7 * 864e5);
+  if (!rows.length) return null;
+  const sid = rows.reduce((a, r) => (r.created_at > a.created_at ? r : a)).set_id;
+  const by = new Map();
+  for (const r of state.summary) if (r.set_id === sid && (r.stage || 1) === 1) { const x = by.get(r.student_no) || { ok: 0, n: 0 }; x.ok += r.ok; x.n += r.n; by.set(r.student_no, x); }
+  const th = threshold(), low = [...by.values()].filter((x) => x.n && (100 * x.ok) / x.n < th).length;
+  return { set: state.sets.find((x) => x.id === sid), n: by.size, low };
+}
+async function renderHome() {
+  const d = new Date();
+  $('home-date').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})`;
+  renderDayCode();
+  const hs = homeSets();
+  $('home-sets').innerHTML = hs.map((s) => `<li class="hs-row"><span class="hs-t">${esc(s.title)}</span>${s.live_on ? '<span class="hs-tag live">수업 중</span>' : `<span class="hs-tag${s.is_open ? ' open' : ''}">${s.is_open ? '공개' : '비공개'}</span>`}<button type="button" class="hs-btn${s.live_on ? ' on' : ''}" data-home-live="${esc(s.id)}">${s.live_on ? '수업 화면' : '수업'}</button></li>`).join('')
+    + `<li class="hs-more"><button type="button" class="link small" data-tab-go="sets">문제지 전체 ›</button></li>`;
+  drawHomeRest();
+  if (!isViewer()) api.listStudents().then((x) => { homeCache.students = x; drawHomeRest(); }, () => {});
+  api.listTasks().then((x) => { homeCache.tasks = x; tkState.tasks = x; drawHomeRest(); }, () => {});
+}
+function drawHomeRest() {
+  if (state.tab !== 'home') return;
+  const todo = [], below = homeBelow(), stu = homeCache.students, tasks = homeCache.tasks || [];
+  const newStu = stu ? stu.filter((x) => x.created_at && Date.now() - Date.parse(x.created_at) < 2 * 864e5).length : 0;
+  for (const s of state.sets.filter((x) => x.live_on)) todo.push(`<button type="button" class="hd-row" data-home-live="${esc(s.id)}"><span class="hd-tag live">수업 중</span><span class="hd-t">${esc(s.title)}</span>›</button>`);
+  if (below?.low) todo.push(`<button type="button" class="hd-row" data-home-below="${esc(below.set.id)}"><span class="hd-tag low">미도달</span><span class="hd-t">${esc(below.set.title)} · ${below.low}명 / ${below.n}명</span>›</button>`);
+  for (const t of tasks.filter(tkOpen)) todo.push(`<button type="button" class="hd-row" data-home-task="${esc(t.id)}"><span class="hd-tag">수행평가</span><span class="hd-t">${esc(t.title)} · 제출 ${t.sub_count}명</span>›</button>`);
+  if (newStu) todo.push(`<button type="button" class="hd-row" data-home-new><span class="hd-tag new">가입</span><span class="hd-t">새로 가입한 학생 ${newStu}명</span>›</button>`);
+  $('home-todo').classList.toggle('hidden', !todo.length);
+  $('home-todo').innerHTML = `<div class="hd-cap">지금 볼 것</div>${todo.join('')}`;
+  const open = state.sets.filter((x) => x.is_open && !x.series_step).length, closed = state.sets.filter((x) => !x.is_open && !x.series_step).length;
+  const cards = [
+    ['dash', '분석', below ? `최근 차시 미도달 ${below.low}명` : '차시별 · 유형별 · 학생별', true],
+    ['sets', '문제지', `공개 ${open} · 비공개 ${closed}`],
+    ['students', '학생 · 수업반', `${stu ? `${stu.length}명 · ` : ''}수업반 ${state.groups.length}개`, false, newStu],
+    ['bank', '자료', `문제 은행 · 수업 자료`],
+    ['tasks', '수행평가', homeCache.tasks ? `받는 중 ${tasks.filter(tkOpen).length}개 · 전체 ${tasks.length}개` : '제출 받기 · 현황'],
+    ['settings', '설정', '동료 교사 · 드라이브'],
+  ].filter(([t]) => !(isViewer() && OWNER_VIEWS.includes(t)));
+  $('home-menu').innerHTML = cards.map(([t, name, sub, main, dot]) => `<button type="button" class="hm-card${main ? ' main' : ''}" data-tab-go="${t}"><b>${name}</b><span>${esc(sub)}</span>${dot ? `<i class="hm-dot">${dot}</i>` : ''}</button>`).join('');
+}
+$('tab-home').addEventListener('click', (e) => {
+  const lv = e.target.closest('[data-home-live]'); if (lv) { openLive(lv.dataset.homeLive); return; }
+  const bl = e.target.closest('[data-home-below]');
+  if (bl) { picks.set = bl.dataset.homeBelow; setDashView('set'); go('dash'); return; }
+  const tk = e.target.closest('[data-home-task]');
+  if (tk) { const t = tkState.tasks.find((x) => x.id === tk.dataset.homeTask); if (t) openSubs(t); return; }
+  if (e.target.closest('[data-home-new]')) { $('stu-new-only').checked = true; go('students'); }
+});
 
 async function loadAll() {
   $('global-error').textContent = '';
@@ -1510,7 +1587,6 @@ const agoText = (s) => { const m = Math.round((Date.now() - new Date(s)) / 60e3)
 
 async function renderTasks() {
   $('task-list').innerHTML = '<li class="muted">불러오는 중…</li>';
-  renderDrive();
   try {
     tkState.tasks = await api.listTasks();
     $('task-list').innerHTML = tkState.tasks.map((t) => {
@@ -1849,23 +1925,19 @@ $('sb-body').addEventListener('click', async (e) => {
   }
 });
 
-// 왼쪽 위 '수학 한 걸음 교무실'을 누르면 처음 화면(대시보드 · 차시별 · 전체)으로 (사용자 요청). 반 · 난이도 상자는 그대로
+// 왼쪽 위 '수학 한 걸음 교무실'을 누르면 처음 화면 (2026-12: 탭 줄 대신 처음 화면 + 카드)
 function goHome() {
   if ($('tabs').classList.contains('hidden')) return;   // 로그인 전
-  picks.set = picks.cat = picks.stu = 'all';
-  dashView = 'set';
-  document.querySelectorAll('#dash-seg button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === 'set')));
-  setTab('dash');
-  window.scrollTo({ top: 0 });
+  go('home');
 }
 $('brand-home').addEventListener('click', goHome);
 $('brand-home').addEventListener('keydown', (e) => { if (e.key === 'Enter') goHome(); });
 
-// 휴대폰 뒤로 버튼: 다른 탭 → 대시보드, 대시보드에서 고른 것이 있으면 처음(차시별 · 전체)으로, 그다음엔 '종료할까요?'
+// 휴대폰 뒤로 버튼: 수업반 · 수업 자료 → 학생 · 자료, 다른 화면 → 처음 화면, 처음 화면에서는 '종료할까요?'
 setupBack(() => {
   if ($('tabs').classList.contains('hidden')) return false;   // 로그인 전
-  if (state.tab !== 'dash') { setTab('dash'); window.scrollTo({ top: 0 }); return true; }
-  if (dashView !== 'set' || picks.set !== 'all' || picks.cat !== 'all' || picks.stu !== 'all') { goHome(); return true; }
+  if (NAV_OF[state.tab]) { go(NAV_OF[state.tab]); return true; }
+  if (state.tab !== 'home') { go('home'); return true; }
   return false;
 });
 
@@ -2035,7 +2107,7 @@ async function enter() {
   try { myRole = await api.myRole(); } catch { myRole = 'owner'; }
   document.body.classList.toggle('viewer', isViewer());
   $('viewer-note').classList.toggle('hidden', !isViewer());
-  if (isViewer() && ['bank', 'students', 'classes'].includes(state.tab)) state.tab = 'dash';
+  if (isViewer() && OWNER_VIEWS.includes(state.tab)) state.tab = 'home';
   await loadAll();
   fillFilters();
   setTab(state.tab);

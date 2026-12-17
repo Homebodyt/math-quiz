@@ -2273,10 +2273,47 @@ a.rm-btn:active { transform: scale(.97); }
 .grp-names button.on small { color: #f1e2cc; }
 .dlg-group .dlg-foot { align-items: center; }
 .dlg-group .dlg-foot .grow { flex: 1; }
-/* 068: 탭 6개(수업반 추가)가 폰 한 줄에 들어가게 */
-@media (max-width: 520px) {
-  #tabs { justify-content: space-between; gap: 0; overflow-x: auto; scrollbar-width: none; }
-  #tabs::-webkit-scrollbar { display: none; }
-  #tabs button { padding: 6px 7px; margin-right: 0; font-size: .9rem; }
+
+
+/* 교사 화면 이동 (2026-12 사용자와 고름): 위 탭 줄 대신 처음 화면 + 카드. 폰은 [‹ 처음 화면] 줄, 1000px 이상은 왼쪽 메뉴 */
+#tabs { display: none; }
+.nav-back { display: flex; align-items: center; gap: 10px; margin: -4px 0 12px; }
+.nav-back button { background: #fff; border: 1.5px solid #e2d3bd; border-radius: 999px; padding: 6px 14px; font-weight: 700; color: var(--accent); margin: 0; }
+.nav-back span { font-weight: 800; font-size: 1.05rem; color: var(--text); }
+.sub-chips { display: flex; gap: 6px; margin: 0 0 12px; }
+.sub-chips button { background: #fff; border: 1.5px solid #e2d3bd; border-radius: 999px; padding: 6px 14px; font-size: .9rem; color: var(--text-2); margin: 0; }
+.sub-chips button.on { background: #8a5a2b; border-color: #8a5a2b; color: #fff; font-weight: 700; }
+.home-today .ht-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.home-today h2 { margin: 0; font-size: 1.05rem; color: var(--accent); }
+.home-today .day-code { margin: 0 0 6px; }
+.home-sets { margin: 4px 0 0; }
+.hs-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid #f0e8da; }
+.hs-t { flex: 1; min-width: 0; font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hs-tag, .hd-tag { flex: none; font-size: .72rem; font-weight: 700; border-radius: 7px; padding: 2px 7px; background: #fbe9bf; color: #8a5a12; }
+.hs-tag.open, .hd-tag.new { background: #e3f0e6; color: #2f6a40; }
+.hs-tag.live, .hd-tag.live, .hd-tag.low { background: #f7e0da; color: #a2412c; }
+.hs-btn { flex: none; background: #fff; border: 1.5px solid #e2d3bd; border-radius: 999px; padding: 5px 14px; font-weight: 700; font-size: .88rem; color: var(--text); margin: 0; }
+.hs-btn.on { background: #b0402c; border-color: #b0402c; color: #fff; }
+.hs-more { padding: 6px 0 0; border-top: 1px solid #f0e8da; text-align: right; }
+.hd-cap { font-size: .85rem; font-weight: 800; color: var(--accent); margin-bottom: 2px; }
+.hd-row { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid #f0e8da; border-radius: 0; padding: 9px 0; margin: 0; color: var(--text); font: inherit; font-size: .93rem; }
+.hd-row:first-of-type { border-top: 0; }
+.hd-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.hm-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; background: #fff; border: 0; border-radius: 16px; padding: 14px; min-height: 78px; margin: 0; color: var(--text); box-shadow: 0 1px 3px rgba(58,47,37,.06); }
+.hm-card b { font-size: 1.02rem; }
+.hm-card span { font-size: .8rem; color: #8a7b6a; line-height: 1.4; }
+.hm-card.main { background: #3a2f25; }
+.hm-card.main b { color: #fff; }
+.hm-card.main span { color: #e2d3bd; }
+.hm-dot { position: absolute; top: 10px; right: 10px; background: #c0533a; color: #fff; border-radius: 9px; font-size: .72rem; font-style: normal; font-weight: 700; padding: 1px 6px; }
+@media (min-width: 700px) { .home-menu { grid-template-columns: repeat(3, 1fr); } }
+@media (min-width: 1000px) {
+  main.wrap:has(> #tabs:not(.hidden)) { max-width: 1280px; }
+  main.wrap:has(> #tabs:not(.hidden)) > :not(#tabs):not(dialog) { margin-left: 214px; }
+  #tabs:not(.hidden) { display: flex; flex-direction: column; gap: 3px; float: left; width: 190px; position: sticky; top: 16px; }
+  #tabs button { text-align: left; background: none; border: 0; border-radius: 10px; padding: 10px 14px; font-size: .98rem; color: var(--text-2); margin: 0; }
+  #tabs button[aria-selected=true] { background: #3a2f25; color: #fff; font-weight: 700; box-shadow: none; }
+  #tabs .sn-last { margin-top: 12px; }
+  .nav-back { display: none !important; }
 }
-@media (max-width: 380px) { #tabs button { padding: 6px 5px; font-size: .82rem; } }

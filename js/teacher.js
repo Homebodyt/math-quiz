@@ -104,7 +104,7 @@ $('tabs').addEventListener('click', (e) => { const b = e.target.closest('button[
 $('btn-nav-home').addEventListener('click', () => go('home'));
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-tab-go]'); if (b) go(b.dataset.tabGo); });
 
-// 처음 화면: 오늘 수업(발표 코드 · 리모컨 — 2026-12 사용자: 아래 문제지 3줄은 공간만 차지해 뺌, 수업 중이면 '지금 볼 것'에) · 지금 볼 것(손이 필요한 것만) · 메뉴 카드
+// 처음 화면: 오늘 수업(교실 코드 · 리모컨 — 2026-12 사용자: 아래 문제지 3줄은 공간만 차지해 뺌, 수업 중이면 '지금 볼 것'에) · 지금 볼 것(손이 필요한 것만) · 메뉴 카드
 const homeCache = { students: null, tasks: null };
 // 미도달: 최근 7일 안에 응시가 있는 가장 최근 차시(한 걸음만) — 학생 점수 < 기준
 function homeBelow() {
@@ -1222,7 +1222,7 @@ function liveHead() {
   $('lv-toggle').classList.toggle('danger-btn', !!s.live_on);
   solveHead();
 }
-// 051 풀이 시작 · 끝 (발표 화면과 같은 단계, 서버 기준): 대기 → [풀이 시작] → [풀이 끝](10초 뒤 마감, 학생 화면에 카운트다운) → [바로 마감] · [취소]
+// 051 풀이 시작 · 끝 (교실 화면과 같은 단계, 서버 기준): 대기 → [풀이 시작] → [풀이 끝](10초 뒤 마감, 학생 화면에 카운트다운) → [바로 마감] · [취소]
 function solveHead() {
   const s = live.set, ph = s.live_on ? live.phase || 'wait' : null;
   const left = ph === 'closing' ? Math.max(0, Math.ceil((live.endAt - Date.now()) / 1000)) : 0;
@@ -1447,7 +1447,7 @@ function renderPicker() {
     const it = items?.get(p.id);
     return `<div class="pk-row${pickedC.includes(p.id) ? ' pk-c' : pickedE.includes(p.id) ? ' pk-e' : ''}"><label><input type="checkbox" value="${esc(p.id)}" ${picked.includes(p.id) ? 'checked' : ''}>
       <span>${esc(short(p.body, 70))} <span class="muted small">${stars(p.difficulty || 2)} · ${p.kind === 'choice' ? '객관식' : '단답형'}${it ? ` · 기존 정답률 ${pct(it.ok, it.n)}%` : ' · 아직 출제 안 됨'}</span></span></label>
-      <label class="pk-chal pk-ex" title="선생님이 칠판에서 풀어 주는 예제 (발표 화면에 크게, 학생 점수엔 안 들어감)"><input type="checkbox" data-ex="${esc(p.id)}" ${pickedE.includes(p.id) ? 'checked' : ''}>예제</label>
+      <label class="pk-chal pk-ex" title="선생님이 칠판에서 풀어 주는 예제 (교실 화면에 크게, 학생 점수엔 안 들어감)"><input type="checkbox" data-ex="${esc(p.id)}" ${pickedE.includes(p.id) ? 'checked' : ''}>예제</label>
       <label class="pk-chal" title="학습지를 낸 학생이 이어서 풀 심화 문제"><input type="checkbox" data-chal="${esc(p.id)}" ${pickedC.includes(p.id) ? 'checked' : ''}>심화</label>${pickedC.includes(p.id)
         ? `<button type="button" class="pk-stage" data-stage-of="${esc(p.id)}" title="누르면 두 걸음 ↔ 세 걸음">${stageOf(p) === 3 ? '세 걸음' : '두 걸음'}</button>` : ''}</div>`;
   }).join('')}`).join('') || '<p class="muted">문제 은행에 문제가 없습니다.</p>';
@@ -1930,12 +1930,12 @@ setupBack(() => {
   return false;
 });
 
-// ---------------- 수업 자료(발표 화면, 030) ----------------
+// ---------------- 수업 자료(교실 화면, 030) ----------------
 // PDF → 장마다 그림(js/deck.js) → 올림. 교실 컴퓨터는 present.html에서 6자리 코드로만 엶(그날 밤 12시까지)
 let decks = [], editingDeck = null;
 const presentUrl = () => new URL('present.html' + (demoByUrl ? '?demo' : ''), location.href).href;
 // 수업 자료 목록(2026-12 사용자 요청: 여러 개면 너무 길어짐 → 한 줄씩, 과목마다 접기, 수정 · 삭제는 제목을 눌러 여는 창에서)
-// 발표 코드는 하루 하나, 교사마다 따로(031 · 033, 사용자 요청): 교실 컴퓨터에서 코드를 넣고 자료를 고름
+// 교실 코드는 하루 하나, 교사마다 따로(031 · 033, 사용자 요청): 교실 컴퓨터에서 코드를 넣고 자료를 고름
 async function renderDecks() {
   $('present-url').textContent = presentUrl().replace(/^https?:\/\//, '').replace(/\?demo$/, '');
   $('deck-list').innerHTML = '<li class="muted small">불러오는 중…</li>';
@@ -1974,7 +1974,7 @@ async function renderDayCode(pc) {
   $('day-code').innerHTML = pc?.code
     ? `<div class="dc-txt"><span class="dc-lab">내 오늘 코드 · 밤 12시까지</span><span class="deck-code">${esc(pc.code.slice(0, 3))} ${esc(pc.code.slice(3))}</span></div><button type="button" class="dc-off" data-day-off>끄기</button>`
       + `<a class="rm-btn" href="${esc(rmUrl(pc.code))}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.5 18.5h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>폰 리모컨 열기</a>`
-    : `<button type="button" class="small-btn primary" data-day-on>오늘 발표 코드 받기</button>`;
+    : `<button type="button" class="small-btn primary" data-day-on>오늘 교실 코드 받기</button>`;
 }
 $('day-code').addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
@@ -2153,7 +2153,7 @@ $('btn-reset-demo').addEventListener('click', () => { if (confirm('데모 데이
   } catch (e) { fail(e); $('view-login').classList.remove('hidden'); }
 })();
 
-// 옛 파일 막기 (2026-12 사용자 폰이 고친 뒤에도 예전 문제지 목록을 보여 줌 — 학생 · 발표 화면 checkFresh와 같은 방식):
+// 옛 파일 막기 (2026-12 사용자 폰이 고친 뒤에도 예전 문제지 목록을 보여 줌 — 학생 · 교실 화면 checkFresh와 같은 방식):
 // 서버 teacher.html이 다른 teacher.js 버전을 부르면 파일을 새로 받아 다시 읽음. 버전마다 한 번, 열린 창(문제 · 문제지 고치기 · 수업 등)이 없을 때만
 const freshSafe = () => !document.querySelector('dialog[open]');
 async function checkFresh() {

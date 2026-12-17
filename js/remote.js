@@ -1,4 +1,4 @@
-// 065 폰 리모컨 (2026-12 사용자와 고른 A안): 교실 컴퓨터 발표 화면(present.html)이 올린 지금 장을 1초마다 받아 보여 주고,
+// 065 폰 리모컨 (2026-12 사용자와 고른 A안): 교실 컴퓨터 교실 화면(present.html)이 올린 지금 장을 1초마다 받아 보여 주고,
 // ◀ ▶를 누르면 칠판이 넘어감(서버 명령 번호). 판서 메모(수업 흐름의 % 줄) · 예제 정답 · 해설은 이 폰에만.
 import { api } from './api.js?v=69';
 import { esc, CHOICE_MARKS } from './grade.js';
@@ -10,7 +10,7 @@ const $ = (id) => document.getElementById(id);
 let code = null, timer = null, last = '', fails = 0, wake = null;
 
 // 2026-12 사용자: 리모컨은 교무실용 → 교무실에 로그인한 선생님만(서버 066도 막음). 코드 입력창 없음:
-// 로그인돼 있으면 내 오늘 코드로 바로 연결, 꺼져 있으면 [오늘 발표 코드 켜고 연결], 로그인 안 됐으면 로그인 칸만
+// 로그인돼 있으면 내 오늘 코드로 바로 연결, 꺼져 있으면 [오늘 교실 코드 켜고 연결], 로그인 안 됐으면 로그인 칸만
 function show(id) { for (const v of ['rm-code', 'rm-main']) $(v).classList.toggle('hidden', v !== id); }
 function toHome(msg = '') { code = null; clearTimeout(timer); last = ''; home(false, msg); }
 // 2026-12 사용자: 새 창(크롬 X 탭)으로 열려 불편 → 교사 화면 안의 겹친 칸(iframe)으로 엶. 그때 [나가기]는 리모컨을 닫고 교무실로
@@ -18,7 +18,7 @@ const inApp = window.parent !== window;
 if (inApp) document.body.classList.add('in-app');
 function leave() {
   if (inApp) { code = null; clearTimeout(timer); last = ''; wake?.release?.().catch(() => {}); parent.postMessage({ type: 'rm-close' }, location.origin); return; }
-  if (confirm('리모컨을 끝낼까요? 칠판 화면은 그대로예요.')) toHome();
+  if (confirm('리모컨을 끝낼까요? 교실 화면은 그대로예요.')) toHome();
 }
 $('rm-out').addEventListener('click', leave);
 $('rm-back').addEventListener('click', leave);
@@ -34,8 +34,8 @@ async function home(auto = true, msg = '') {
   try { pc = await api.presentDayCode(null); } catch { /* 로그인 안 됨 */ }
   if (!pc) { $('rm-msg').textContent = '교무실 계정으로 로그인해 주세요'; view('login'); return; }
   if (pc.code && auto) return start(pc.code);
-  $('rm-msg').innerHTML = pc.code ? '오늘 발표 코드 <b>' + pc.code.slice(0, 3) + ' ' + pc.code.slice(3) + '</b>' : '오늘 발표 코드가 꺼져 있어요';
-  $('rm-mine').textContent = pc.code ? '연결' : '오늘 발표 코드 켜고 연결';
+  $('rm-msg').innerHTML = pc.code ? '오늘 교실 코드 <b>' + pc.code.slice(0, 3) + ' ' + pc.code.slice(3) + '</b>' : '오늘 교실 코드가 꺼져 있어요';
+  $('rm-mine').textContent = pc.code ? '연결' : '오늘 교실 코드 켜고 연결';
   $('rm-mine').dataset.c = pc.code || ''; view('btn');
 }
 $('rm-mine').addEventListener('click', async () => {
@@ -120,8 +120,8 @@ function clock() {
 
 function render(r) {
   const p = r?.pos;
-  if (!p) { lastPos = null; clock(); state(true, '연결됨 · 칠판에서 수업 자료를 열면 여기에 나와요'); $('rm-title').textContent = ''; $('rm-pg').textContent = ''; $('rm-map').innerHTML = ''; $('rm-body').innerHTML = ''; navText(null); return; }
-  state(true, '칠판과 연결됨');
+  if (!p) { lastPos = null; clock(); state(true, '연결됨 · 교실 화면에서 수업 자료를 열면 여기에 나와요'); $('rm-title').textContent = ''; $('rm-pg').textContent = ''; $('rm-map').innerHTML = ''; $('rm-body').innerHTML = ''; navText(null); return; }
+  state(true, '교실 화면과 연결됨');
   lastPos = p; clock();
   const s = JSON.stringify(p);
   if (s === last) return;
@@ -131,7 +131,7 @@ function render(r) {
   $('rm-map').innerHTML = mapHtml(p);
   $('rm-map').querySelector('.cur')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   let h = '';
-  if (p.wipe) h += '<div class="rm-flag">칠판은 지금 빈 화면이에요</div>';
+  if (p.wipe) h += '<div class="rm-flag">교실 화면은 지금 빈 화면이에요</div>';
   h += notesHtml(p.notes || []);
   if (p.type === 'lc' && p.slide) {
     h += `<div class="rm-slide pv-lc-card">${lessonSlideHtml(p.slide, esc)}</div>`;

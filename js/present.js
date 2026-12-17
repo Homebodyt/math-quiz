@@ -78,7 +78,7 @@ let found = [];
 function showPick() {
   clearInterval(poll); deck = null; status = null;
   try { sessionStorage.removeItem(DKEY); } catch { /* 무시 */ }
-  document.title = '수업 자료 고르기 · 발표 화면';
+  document.title = '수업 자료 고르기 · 교실 화면';
   $('pv-q').value = '';
   show('pv-pick'); renderPick(); $('pv-pick').scrollTop = 0;
   if (!isPhone()) $('pv-q').focus({ preventScroll: true });   // 폰은 자판이 화면을 가려서 안 함
@@ -125,12 +125,12 @@ $('pv-q').addEventListener('keydown', (e) => {
 });
 $('pv-recent').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) pick(b.dataset.id); });
 $('pv-grid').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) pick(b.dataset.id); });
-$('pv-pick-out').addEventListener('click', () => { if (confirm('발표 화면을 나갈까요? 다시 열려면 코드를 넣어야 해요.')) toCode(); });
+$('pv-pick-out').addEventListener('click', () => { if (confirm('교실 화면을 나갈까요? 다시 열려면 코드를 넣어야 해요.')) toCode(); });
 async function pick(id, review = true) {
   try {
     deck = await api.presentDeck(code, id);
     try { sessionStorage.setItem(DKEY, id); } catch { /* 무시 */ }
-    document.title = `${deck.title} · 발표 화면`;
+    document.title = `${deck.title} · 교실 화면`;
     loadInk(); buildSeq();
     idx = 0; status = null; rvClasses = []; show('pv-show'); draw(); setLiveUi(); barWake();
     loadReview(review);   // 지난 수업 복습할 반이 있으면 (새로 고른 자료면) 복습 화면부터
@@ -357,7 +357,7 @@ addEventListener('resize', rotUi);
 screen.orientation?.addEventListener?.('change', () => { rotUi(); relayout(); });
 document.addEventListener('touchstart', () => { if (!penOn) barWake(); }, { passive: true });
 rotUi();
-$('pv-out').addEventListener('click', () => { if (confirm('발표 화면을 나갈까요? 다시 열려면 코드를 넣어야 해요.')) toCode(); });
+$('pv-out').addEventListener('click', () => { if (confirm('교실 화면을 나갈까요? 다시 열려면 코드를 넣어야 해요.')) toCode(); });
 
 // 아래 줄: 저절로 숨지 않음(2026-12 사용자: 언제 생기고 없어지는지 모르겠음 → 예전엔 전체 화면에서 3초 뒤 숨고 화면을 만지면 다시 뜸).
 // 줄 끝 [⌄]로 접고, 접으면 오른쪽 아래 작은 손잡이(장 번호 ⌃)를 눌러 펼침. 기기에 기억. 전체 화면에서 마우스 커서만 3초 뒤 숨김

@@ -1,7 +1,7 @@
 {
   "id": "./present.html",
-  "name": "수학 한 걸음 발표",
-  "short_name": "한 걸음 발표",
+  "name": "수학 한 걸음 교실",
+  "short_name": "한 걸음 교실",
   "start_url": "./present.html",
   "scope": "./present.html",
   "display": "standalone",

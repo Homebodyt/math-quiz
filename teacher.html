@@ -129,10 +129,10 @@
     <!-- 수업 자료 (자료 > 수업 자료) -->
     <section id="tab-decks" class="hidden">
       <div class="sub-chips"><button type="button" data-tab-go="bank">문제 은행</button><button type="button" data-tab-go="decks">수업 자료</button></div>
-      <!-- 수업 자료(발표 화면, 030) -->
+      <!-- 수업 자료(교실 화면, 030) -->
       <div class="card deck-card">
         <div class="card-head"><h2>수업 자료</h2><button id="btn-new-deck" class="primary small-btn owner-only">+ PDF 올리기</button></div>
-        <p class="muted small deck-url">교실 컴퓨터: <b id="present-url">발표 화면</b></p>
+        <p class="muted small deck-url">교실 컴퓨터: <b id="present-url">교실 화면</b></p>
         <ul id="deck-list" class="list"></ul>
       </div>
     </section>
@@ -175,7 +175,7 @@
       <div class="sub-chips"><button type="button" data-tab-go="students">학생 명단</button><button type="button" data-tab-go="classes">수업반</button></div>
       <div class="card">
         <div class="card-head"><h2>수업반</h2><button type="button" id="btn-new-group" class="primary small-btn">+ 수업반 만들기</button></div>
-        <p class="muted small">이동수업 반을 과목마다 만들어요. 한 학생은 과목마다 한 반에만 들어가요. 수업반은 대시보드 · 수업 화면 · 수행평가의 반 상자, 리모컨 관찰, 칠판 '지난 수업 복습', 학생 '우리 반 속도 등수'에 쓰여요.</p>
+        <p class="muted small">이동수업 반을 과목마다 만들어요. 한 학생은 과목마다 한 반에만 들어가요. 수업반은 대시보드 · 수업 화면 · 수행평가의 반 상자, 리모컨 관찰, 교실 화면 '지난 수업 복습', 학생 '우리 반 속도 등수'에 쓰여요.</p>
       </div>
       <div id="group-list"></div>
     </section>
@@ -495,7 +495,7 @@
         <label class="field" id="dk-file-row"><span>PDF 파일 (PowerPoint에서 '다른 이름으로 저장 → PDF')</span><input id="dk-file" type="file" accept="application/pdf,.pdf"></label>
         <label class="field"><span>제목</span><input id="dk-title" type="text" maxlength="80" required placeholder="예: 3차시 중복조합"></label>
         <label class="field"><span>문제지 연결 (수업 모드 · 결과 보기에 씀)</span><select id="dk-set"></select></label>
-        <div id="dk-ex" class="field hidden"><span>예제 자리 (발표 화면에서 예제가 나오는 곳)</span><div id="dk-ex-rows" class="dk-ex-rows"></div>
+        <div id="dk-ex" class="field hidden"><span>예제 자리 (교실 화면에서 예제가 나오는 곳)</span><div id="dk-ex-rows" class="dk-ex-rows"></div>
           <p class="small muted">PPT에 제목만 '예제 1'이라고 쓴 장을 넣으면 올릴 때 저절로 찾아요. 정하지 않으면 마지막 장 다음에 나와요.</p></div>
         <p id="dk-progress" class="small muted"></p>
         <div id="dk-error" class="error"></div>
@@ -532,7 +532,7 @@
   </dialog>
 
   <div id="tooltip" class="tooltip hidden" role="tooltip"></div>
-  <script type="module" src="js/teacher.js?v=130"></script>
+  <script type="module" src="js/teacher.js?v=131"></script>
 <!-- 2026-12 사용자: 리모컨이 새 창으로 열려 불편 → 앱 안에 겹쳐 엶, [나가기] · 뒤로 버튼으로 닫음 -->
 <div id="rm-layer" class="rm-layer hidden"></div>
 </body>

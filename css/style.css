@@ -2458,3 +2458,6 @@ html { word-break: keep-all; overflow-wrap: break-word; text-wrap: pretty; }
 .home-today .dc-row { display: flex; align-items: baseline; gap: 8px; }
 .home-today .dc-off { font-size: .76rem; }
 .home-today .dc-on, .home-today .day-code a.rm-btn { padding: 6px 13px; }
+/* 로그인 카드는 화면 세로 가운데(조금 위) (2026-12 사용자: 위쪽에 쏠려 보임) — 로고가 카드 위로 40px 나오므로 위 여백 40px */
+main.wrap:has(> #view-login:not(.hidden)) { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; padding-top: 24px; padding-bottom: 9vh; }
+main.wrap > #view-login.card { width: 100%; margin: 40px auto 0; flex: none; }

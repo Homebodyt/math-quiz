@@ -11,12 +11,13 @@
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
   <link rel="stylesheet" href="css/concept.css?v=2">
   <link rel="stylesheet" href="css/present.css?v=44">
-  <link rel="stylesheet" href="css/remote.css?v=13">
+  <link rel="stylesheet" href="css/remote.css?v=14">
 </head>
 <body class="rm">
   <!-- 065 폰 리모컨: 교실 컴퓨터(칠판)에 띄운 교실 화면을 따라가며 판서 메모 · 예제 정답을 보고, ◀ ▶로 넘김. 칠판에는 안 나옴 -->
   <section id="rm-code" class="rm-code hidden">
     <button type="button" id="rm-back" class="rm-back">‹ 교무실로</button>
+    <div class="rm-card">
     <h1>폰 리모컨</h1>
     <p id="rm-msg">확인 중…</p>
     <form id="rm-login" class="rm-login fl-form hidden">
@@ -27,6 +28,7 @@
     <button type="button" id="rm-mine" class="rm-mine hidden"></button>
     <p id="rm-err" class="rm-err" role="alert"></p>
     <p class="rm-small">판서 메모 · 예제 정답은 이 폰에만 보여요</p>
+    </div>
   </section>
 
   <section id="rm-main" class="rm-main hidden">

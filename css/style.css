@@ -2353,3 +2353,5 @@ body.rm-open { overflow: hidden; }
 body:has(#view-login) main #view-login.card { padding-top: 50px; padding-bottom: 20px; }
 /* 한글은 낱말(띄어쓰기) 단위로 줄바꿈 — '넣으세/요' · '점수/는'처럼 낱말 중간에서 끊기지 않게 (2026-12 사용자) */
 html { word-break: keep-all; overflow-wrap: break-word; text-wrap: pretty; }
+/* '(내 기기일 때만 · 30일)'은 다음 줄에서 글자 시작 위치(체크 칸 오른쪽)에 맞춤 */
+#view-login label.remember .muted { flex-basis: 100%; padding-left: 26px; }

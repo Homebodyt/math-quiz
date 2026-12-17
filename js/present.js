@@ -202,9 +202,10 @@ function fitLc() {
 // 내용은 왼쪽 위 제목 줄 바로 아래부터(제목 줄이 한 줄이든 두 줄이든 — 폰 가로에서 너무 아래서 시작했음)
 function ltPad() {
   const st = $('pv-stage'), lt = $('pv-lt');
-  if (lt.classList.contains('hidden')) return;
+  if (lt.classList.contains('hidden') || !lt.offsetHeight) return;   // 화면이 숨겨진 채(지난 수업 복습 등)로 재면 0 → 카드가 제목 밑으로 파고들었음
   st.style.setProperty('--lt-b', Math.round(lt.getBoundingClientRect().bottom - (lt.offsetParent || st).getBoundingClientRect().top + Math.min(20, innerHeight * .025)) + 'px');
 }
+if (window.ResizeObserver) new ResizeObserver(() => ltPad()).observe($('pv-lt'));   // 숨겨졌다 보일 때 · 글꼴을 받은 뒤 다시 잼
 addEventListener('resize', () => { ltPad(); if (seq[idx]?.type === 'lc' && !$('pv-lc').classList.contains('hidden')) fitLc(); });
 // 새로 나온 줄을 잠깐 연한 노란색으로(사용자 승인 B안: 학생 눈이 방금 나온 줄로)
 const lcFlash = (i) => { const el = document.querySelectorAll('#pv-lc-card .lc-s')[i]; if (!el) return; el.classList.remove('lc-new'); void el.offsetWidth; el.classList.add('lc-new'); };

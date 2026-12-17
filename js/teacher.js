@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=67';
+import { api, isDemo, demoByUrl } from './api.js?v=68';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
@@ -7,7 +7,7 @@ import { fracText } from './paper.js?v=15';
 import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars, DEFAULT_TARGET_GRADE, SUPABASE_URL, SUPABASE_ANON_KEY, classPoints, addBin, accBin, wAcc, ACC_NOTE, setSort, seriesLabel } from './config.js?v=30';
 
 const $ = (id) => document.getElementById(id);
-const state = { problems: [], sets: [], summary: [], tab: 'dash', last: null };
+const state = { problems: [], sets: [], summary: [], tab: 'dash', last: null, groups: [], groupSet: new Map() };
 // 자세한 풀이 기록은 필요할 때만 받아 둠: 'set:<id>' / 'stu:<학번>' → 기록 목록
 const detail = new Map();
 
@@ -33,6 +33,22 @@ const fmtDate = (s) => new Date(s).toLocaleDateString('ko-KR', { month: 'short',
 const short = (s, n = 42) => { s = String(s).replace(/\s+/g, ' '); return s.length > n ? s.slice(0, n) + '…' : s; };
 function classOf(no) {
   return /^\d{5}$/.test(no) ? `${no[0]}학년 ${Number(no.slice(1, 3))}반` : '기타';
+}
+// 068 수업반(이동수업): 반 상자 값 'g:수업반id'면 그 명단, 아니면 학번 반
+const gLabel = (g) => `${SUBJ_SHORT[g.subject] || g.subject} ${g.name}`;
+function inCls(no, cls) {
+  if (!cls || cls === 'all') return true;
+  if (cls.startsWith('g:')) return !!state.groupSet.get(cls)?.has(no);
+  return classOf(no) === cls;
+}
+function setGroups(gs) { state.groups = gs || []; state.groupSet = new Map(state.groups.map((g) => ['g:' + g.id, new Set(g.members)])); }
+// 반 상자 옵션: 수업반(과목 순) 묶음 + 학번 반 묶음. subj를 주면 그 과목 수업반만
+function clsOptions(hakbun, sel, { subj = null, count = null } = {}) {
+  const gs = state.groups.filter((g) => !subj || g.subject === subj).sort((a, b) => gLabel(a).localeCompare(gLabel(b), 'ko', { numeric: true }));
+  const o = (v, l) => `<option value="${esc(v)}"${v === sel ? ' selected' : ''}>${esc(l)}${count ? count(v) : ''}</option>`;
+  const hb = [...hakbun].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
+  if (!gs.length) return hb.map((c) => o(c, c)).join('');
+  return `<optgroup label="수업반">${gs.map((g) => o('g:' + g.id, gLabel(g))).join('')}</optgroup>` + (hb.length ? `<optgroup label="학번 반">${hb.map((c) => o(c, c)).join('')}</optgroup>` : '');
 }
 function answerText(p, val) {
   if (val === '' || val == null) return '무응답';
@@ -60,23 +76,24 @@ document.addEventListener('mousemove', (e) => {
 
 // ---------------- 탭 ----------------
 function setTab(tab) {
-  if (isViewer() && (tab === 'bank' || tab === 'students')) tab = 'dash';
+  if (isViewer() && (tab === 'bank' || tab === 'students' || tab === 'classes')) tab = 'dash';
   state.tab = tab;
   document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
-  for (const t of ['dash', 'bank', 'sets', 'students', 'tasks']) $('tab-' + t).classList.toggle('hidden', t !== tab);
+  for (const t of ['dash', 'bank', 'sets', 'students', 'classes', 'tasks']) $('tab-' + t).classList.toggle('hidden', t !== tab);
   if (tab === 'dash') renderDash();
   if (tab === 'bank') renderBank();
   if (tab === 'sets') { renderSets(); renderDecks(); }
   if (tab === 'students') { renderStudents(); renderColleagues(); }
   if (tab === 'tasks') renderTasks();
+  if (tab === 'classes') renderGroups();
 }
 $('tabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (b) setTab(b.dataset.tab); });
 
 async function loadAll() {
   $('global-error').textContent = '';
-  const [problems, sets, , tix, speed] = await Promise.all([api.listProblems(), api.listSets(), loadSummary(),
-    api.dashTimeIndex().catch(() => null), api.speedBoard().catch(() => null)]);   // 시간 지수 · 속도 순위는 실패해도 대시보드는 보임
-  state.speed = speed;
+  const [problems, sets, , tix, speed, groups] = await Promise.all([api.listProblems(), api.listSets(), loadSummary(),
+    api.dashTimeIndex().catch(() => null), api.speedBoard().catch(() => null), api.listClassGroups().catch(() => [])]);   // 시간 지수 · 속도 순위 · 수업반은 실패해도 대시보드는 보임
+  state.speed = speed; setGroups(groups);
   // 쌍둥이 문제(오답노트 '비슷한 문제', twin_of)는 문제 은행 · 문제지 고르기에서 빼고 원래 문제 → 쌍둥이로 둠
   state.twins = new Map(problems.filter((p) => p.twin_of).map((p) => [p.twin_of, p]));
   Object.assign(state, { problems: problems.filter((p) => !p.twin_of), sets, tix });
@@ -106,7 +123,7 @@ async function getDetail(key, filter) {
 function analyze(src, setId = 'all', baseOnly = false) {
   const cls = $('f-class').value, latestOnly = $('f-latest').value === 'latest';
   const dmax = Number($('f-diff').value) || 99;
-  let rows = src.filter((r) => (setId === 'all' || r.set_id === setId) && (cls === 'all' || classOf(r.student_no) === cls) && r.difficulty <= dmax && (!baseOnly || (r.stage || 1) === 1));
+  let rows = src.filter((r) => (setId === 'all' || r.set_id === setId) && inCls(r.student_no, cls) && r.difficulty <= dmax && (!baseOnly || (r.stage || 1) === 1));
   if (latestOnly && rows.length && rows[0].attempt_id) {   // 요약은 서버에서 이미 거름
     const latest = new Map();
     for (const r of rows) {
@@ -193,8 +210,8 @@ function heatColor(v) {
 
 function fillFilters() {
   const keepCls = $('f-class').value;
-  const classes = [...new Set(state.summary.map((r) => classOf(r.student_no)))].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
-  $('f-class').innerHTML = '<option value="all">전체</option>' + classes.map((c) => `<option>${esc(c)}</option>`).join('');
+  const classes = new Set(state.summary.map((r) => classOf(r.student_no)));
+  $('f-class').innerHTML = '<option value="all">전체</option>' + clsOptions(classes, keepCls);
   if ([...$('f-class').options].some((o) => o.value === keepCls)) $('f-class').value = keepCls;
 }
 
@@ -297,7 +314,7 @@ function timeIndex(a) {
   const gi = tixGrade - 1, cat = new Map(), stu = new Map();
   for (const r of state.tix) {
     const [no, category, diff, lesson, cnt] = r;
-    if ((cls !== 'all' && classOf(no) !== cls) || +diff > dmax) continue;
+    if (!inCls(no, cls) || +diff > dmax) continue;
     const sum = +r[5 + gi], okN = +r[13 + gi];
     const c = cat.get(category) || { n: 0, sum: 0, ok: 0 }; c.n += +cnt; c.sum += sum; c.ok += okN; cat.set(category, c);
     const k = no + '|' + category, s = stu.get(k) || { no, category, n: 0, sum: 0, ok: 0 }; s.n += +cnt; s.sum += sum; s.ok += okN; stu.set(k, s);
@@ -386,7 +403,7 @@ function chalHtml(set) {
   const ids = set?.challenge_ids || [];
   if (!ids.length) return '';
   const cls = $('f-class').value, pmap = new Map(state.problems.map((p) => [p.id, p]));
-  const tries = (detail.get('ch:' + set.id) || []).filter((t) => cls === 'all' || classOf(t.student_no) === cls);
+  const tries = (detail.get('ch:' + set.id) || []).filter((t) => inCls(t.student_no, cls));
   const th = threshold(), sorted = [...tries].sort((x, y) => String(x.created_at).localeCompare(String(y.created_at)));
   const stOf = (id) => set.challenge_stages?.[id] || ((pmap.get(id)?.difficulty || 2) >= 4 ? 3 : 2);
   const row = (id) => {
@@ -521,10 +538,12 @@ function stuHtml(a, th) {
 // 이번 주 속도 1·2·3등 (반마다) + 학년 1위 (039, 학생에게는 본인 것만 보임). 반 상자를 따름
 function speedBoardHtml() {
   const rows = state.speed?.rows || [], cls = $('f-class').value;
-  const list = rows.filter(([no]) => cls === 'all' || classOf(no) === cls);
+  // 068: 줄마다 [.., 반 이름, 수업반 id] — 수업반에 든 학생은 수업반 안 등수
+  const list = rows.filter((r) => cls === 'all' || (cls.startsWith('g:') ? r[6] === cls.slice(2) : !r[6] && classOf(r[0]) === cls));
   const w = state.speed?.week ? new Date(+new Date(state.speed.week) + 9 * 3600e3) : null;   // 한국 날짜로 읽기
   const by = new Map();
-  for (const r of list) { const c = classOf(r[0]); if (!by.has(c)) by.set(c, []); by.get(c).push(r); }
+  const gName = (id) => { const g = state.groups.find((x) => x.id === id); return g ? gLabel(g) : null; };
+  for (const r of list) { const c = r[6] ? gName(r[6]) || r[5] : classOf(r[0]); if (!by.has(c)) by.set(c, []); by.get(c).push(r); }
   const medal = (k) => `<span class="sb-m m${k}">${k}</span>`;
   return `<details class="speed-board"><summary><b>이번 주 속도 1·2·3등</b> <span class="muted small">${w ? `${w.getUTCMonth() + 1}/${w.getUTCDate()}(월)부터 · ` : ''}최근 2주 10문제 이상 맞힌 학생 중 · 학생은 본인 것만 봐요</span></summary>
     ${by.size ? [...by].map(([c, rs]) => `<div class="sb-row"><span class="sb-cls">${esc(c)}</span>${rs.filter((r) => r[2] <= 3).map((r) => `<button type="button" class="sb-who" data-goto-stu="${esc(r[0])}">${medal(r[2])}${esc(r[1] || r[0])}${r[3] ? '<span class="sb-top">학년 1위</span>' : ''}</button>`).join('')}</div>`).join('')
@@ -1237,16 +1256,22 @@ function renderLive() {
   const seenCls = new Map();
   for (const no of live.seen.keys()) seenCls.set(classOf(no), (seenCls.get(classOf(no)) || 0) + 1);
   for (const c of seenCls.keys()) if (!classes.has(c)) classes.set(c, 0);
-  if (!live.cls && seenCls.size) live.cls = [...seenCls].sort((a, b) => b[1] - a[1])[0][0];
+  // 068: 이 문제지 과목의 수업반이 있으면 들어온 학생이 가장 많은 수업반이 기본
+  const subj = s.subject || '확률과 통계', gs = state.groups.filter((g) => g.subject === subj);
+  if (!live.cls && live.seen.size) {
+    const gc = gs.map((g) => [g, [...live.seen.keys()].filter((no) => g.members.includes(no)).length]).sort((a, b) => b[1] - a[1]);
+    if (gc[0]?.[1]) live.cls = 'g:' + gc[0][0].id;
+    else if (seenCls.size) live.cls = [...seenCls].sort((a, b) => b[1] - a[1])[0][0];
+  }
   const cls = live.cls || 'joined';
-  $('lv-class').innerHTML = `<option value="joined">들어온 학생만 (${live.seen.size})</option>` +
-    [...classes].sort(([a], [b]) => a.localeCompare(b, 'ko', { numeric: true })).map(([c, n]) => `<option value="${esc(c)}"${c === cls ? ' selected' : ''}>${esc(c)}${n ? ` (${n}명)` : ''}</option>`).join('');
+  const lvCount = (v) => { const n = v.startsWith('g:') ? (state.groupSet.get(v)?.size || 0) : classes.get(v) || 0; return n ? ` (${n}명)` : ''; };
+  $('lv-class').innerHTML = `<option value="joined">들어온 학생만 (${live.seen.size})</option>` + clsOptions(classes.keys(), cls, { subj, count: lvCount });
   $('lv-class').value = cls;
   const names = new Map((live.roster || []).map((st) => [st.student_no, st.student_name]));
   for (const x of live.seen.values()) names.set(x.student_no, x.student_name || names.get(x.student_no) || '');
   for (const a of live.atts.values()) if (!names.has(a.student_no)) names.set(a.student_no, a.student_name);
   let nos = cls === 'joined' ? [...new Set([...live.seen.keys(), ...live.atts.keys()])]
-    : [...names.keys()].filter((no) => classOf(no) === cls);
+    : [...names.keys()].filter((no) => inCls(no, cls));
   nos.sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
   const pick = $('lv-prob').value;
   live.list = nos.map((no) => {
@@ -1755,12 +1780,11 @@ function renderSubs() {
   for (const st of roster) counts.set(classOf(st.student_no), (counts.get(classOf(st.student_no)) || 0) + 1);
   for (const s of subs) if (!counts.has(classOf(s.student_no))) counts.set(classOf(s.student_no), 0);
   const cls = tkState.cls;
-  $('sb-class').innerHTML = `<option value="all">전체</option>` + [...counts].sort(([a], [b]) => a.localeCompare(b, 'ko', { numeric: true }))
-    .map(([c, n]) => `<option value="${esc(c)}"${c === cls ? ' selected' : ''}>${esc(c)} (${n}명)</option>`).join('');
-  const inCls = (no) => cls === 'all' || classOf(no) === cls;
-  const shown = subs.filter((s) => inCls(s.student_no));
+  const sbCount = (v) => ` (${v.startsWith('g:') ? (state.groupSet.get(v)?.size || 0) : counts.get(v) || 0}명)`;
+  $('sb-class').innerHTML = `<option value="all">전체</option>` + clsOptions(counts.keys(), cls, { subj: tkState.subsTask?.subject || null, count: sbCount });
+  const shown = subs.filter((s) => inCls(s.student_no, cls));
   const doneNos = new Set(subs.filter((s) => s.complete).map((s) => s.student_no));
-  const missing = roster.filter((st) => inCls(st.student_no) && !doneNos.has(st.student_no));
+  const missing = roster.filter((st) => inCls(st.student_no, cls) && !doneNos.has(st.student_no));
   const moved = shown.filter((s) => s.synced_at && s.complete).length;
   $('sb-kpis').innerHTML = `<div><b>${shown.filter((s) => s.complete).length}</b><span>낸 학생</span></div><div><b>${missing.length}</b><span>안 낸 학생</span></div><div><b>${moved}</b><span>드라이브로 옮김</span></div>`;
   const badge = (s) => {
@@ -2011,7 +2035,7 @@ async function enter() {
   try { myRole = await api.myRole(); } catch { myRole = 'owner'; }
   document.body.classList.toggle('viewer', isViewer());
   $('viewer-note').classList.toggle('hidden', !isViewer());
-  if (isViewer() && ['bank', 'students'].includes(state.tab)) state.tab = 'dash';
+  if (isViewer() && ['bank', 'students', 'classes'].includes(state.tab)) state.tab = 'dash';
   await loadAll();
   fillFilters();
   setTab(state.tab);
@@ -2069,3 +2093,95 @@ async function checkFresh() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkFresh(); });
 setTimeout(checkFresh, 1500);
+
+// ---------------- 068 수업반 (이동수업) ----------------
+// 2026-12 사용자: 이동수업이 많음 → 과목마다 수업반, 명단 붙여넣기 + 눌러 고치기. 한 학생은 과목마다 한 반(서버가 옮김)
+const grp = { roster: null, edit: null, sel: new Set(), subject: '' };
+async function renderGroups() {
+  const box = $('group-list');
+  if (!grp.roster) { try { grp.roster = await api.listStudents(); } catch { grp.roster = []; } }
+  const reg = new Set(grp.roster.map((x) => x.student_no));
+  const subs = [...new Set([...SUBJECTS, ...state.groups.map((g) => g.subject)])].filter((x) => state.groups.some((g) => g.subject === x));
+  if (!subs.length) { box.innerHTML = '<div class="card"><p class="muted" style="margin:0">아직 수업반이 없어요. 위 [+ 수업반 만들기]로 시작하세요.</p></div>'; return; }
+  box.innerHTML = subs.map((sj) => {
+    const gs = state.groups.filter((g) => g.subject === sj).sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true }));
+    return `<div class="card grp-card"><div class="grp-subj">${esc(sj)} <span class="muted small">수업반 ${gs.length}개 · ${gs.reduce((a, g) => a + g.members.length, 0)}명</span></div>
+      <ul class="list grp-list">${gs.map((g) => { const un = g.members.filter((no) => !reg.has(no)).length;
+        return `<li><button type="button" class="grp-item" data-gid="${esc(g.id)}"><b>${esc(g.name)}</b><span class="muted small">${g.members.length}명${un ? ` · 가입 전 ${un}명` : ''}</span><span class="grp-go">고치기 ›</span></button></li>`; }).join('')}</ul></div>`;
+  }).join('');
+}
+$('group-list').addEventListener('click', (e) => { const b = e.target.closest('[data-gid]'); if (b) openGroup(state.groups.find((g) => g.id === b.dataset.gid)); });
+$('btn-new-group').addEventListener('click', () => openGroup(null));
+async function openGroup(g) {
+  if (!grp.roster) { try { grp.roster = await api.listStudents(); } catch { grp.roster = []; } }
+  grp.edit = g; grp.sel = new Set(g?.members || []);
+  const last = localStorage.getItem('math-quiz-group-subject');
+  grp.subject = g?.subject || (SUBJECTS.includes(last) ? last : '확률과 통계');
+  $('dlg-group-title').textContent = g ? `${g.name} 고치기` : '수업반 만들기';
+  $('g-subject').innerHTML = [...new Set([...SUBJECTS, grp.subject])].map((x) => `<option${x === grp.subject ? ' selected' : ''}>${esc(x)}</option>`).join('');
+  $('g-name').value = g?.name || ''; $('g-paste').value = ''; $('g-paste-msg').textContent = ''; $('g-error').textContent = '';
+  $('g-paste-box').open = !g; $('g-del').classList.toggle('hidden', !g);
+  drawGroupPick(); $('dlg-group').showModal();
+}
+$('g-subject').addEventListener('change', () => { grp.subject = $('g-subject').value; drawGroupPick(); });
+// 학번 반마다 접은 칸: 이름 버튼(넣은 학생 진하게), 같은 과목 다른 수업반 학생은 그 반 이름 표시(누르면 이 반으로 옮김)
+function drawGroupPick() {
+  const names = new Map(grp.roster.map((x) => [x.student_no, x.student_name]));
+  const other = new Map();
+  for (const g of state.groups) if (g.subject === grp.subject && g.id !== grp.edit?.id) for (const no of g.members) other.set(no, g.name);
+  const all = [...new Set([...names.keys(), ...grp.sel])].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
+  const by = new Map();
+  for (const no of all) { const c = classOf(no); if (!by.has(c)) by.set(c, []); by.get(c).push(no); }
+  const open = new Set([...$('g-pick').querySelectorAll('details[open]')].map((d) => d.dataset.c));
+  $('g-pick').innerHTML = [...by].map(([c, nos]) => {
+    const n = nos.filter((no) => grp.sel.has(no)).length;
+    return `<details data-c="${esc(c)}"${open.has(c) || (n && !open.size) ? ' open' : ''}><summary><b>${esc(c)}</b> <span class="${n ? 'grp-n' : 'muted'} small">${n} / ${nos.length}명</span>
+        <button type="button" class="link small" data-all="${esc(c)}">${n === nos.length ? '모두 빼기' : '모두 넣기'}</button></summary>
+      <div class="grp-names">${nos.map((no) => `<button type="button" data-no="${esc(no)}" class="${grp.sel.has(no) ? 'on' : ''}">${esc(names.get(no) || '가입 전')}<small>${esc(no)}${other.has(no) && !grp.sel.has(no) ? ` · ${esc(other.get(no))}` : ''}</small></button>`).join('')}</div></details>`;
+  }).join('') || '<p class="muted small">가입한 학생이 없어요. 명단을 붙여 넣으면 가입 전 학생도 넣을 수 있어요.</p>';
+  $('g-count').textContent = `${grp.sel.size}명`;
+}
+$('g-pick').addEventListener('click', (e) => {
+  const a = e.target.closest('[data-all]');
+  if (a) {
+    e.preventDefault();
+    const nos = [...$('g-pick').querySelectorAll(`details[data-c="${CSS.escape(a.dataset.all)}"] [data-no]`)].map((b) => b.dataset.no);
+    const allIn = nos.every((no) => grp.sel.has(no));
+    for (const no of nos) allIn ? grp.sel.delete(no) : grp.sel.add(no);
+    drawGroupPick(); return;
+  }
+  const b = e.target.closest('[data-no]'); if (!b) return;
+  grp.sel.has(b.dataset.no) ? grp.sel.delete(b.dataset.no) : grp.sel.add(b.dataset.no);
+  b.classList.toggle('on', grp.sel.has(b.dataset.no));
+  const d = b.closest('details'), nos = [...d.querySelectorAll('[data-no]')], n = nos.filter((x) => grp.sel.has(x.dataset.no)).length;
+  const sp = d.querySelector('summary span'); sp.textContent = `${n} / ${nos.length}명`; sp.className = `${n ? 'grp-n' : 'muted'} small`;
+  d.querySelector('[data-all]').textContent = n === nos.length ? '모두 빼기' : '모두 넣기';
+  $('g-count').textContent = `${grp.sel.size}명`;
+});
+$('g-paste-go').addEventListener('click', () => {
+  const nos = [...new Set(($('g-paste').value.match(/(?<!\d)\d{5}(?!\d)/g) || []))];
+  if (!nos.length) { $('g-paste-msg').textContent = '5자리 학번을 찾지 못했어요.'; return; }
+  const reg = new Set(grp.roster.map((x) => x.student_no)), add = nos.filter((no) => !grp.sel.has(no));
+  for (const no of nos) grp.sel.add(no);
+  const un = nos.filter((no) => !reg.has(no)).length;
+  $('g-paste-msg').textContent = `학번 ${nos.length}개 중 ${add.length}명을 새로 넣었어요${un ? ` (가입 전 ${un}명)` : ''}.`;
+  $('g-paste').value = ''; drawGroupPick();
+});
+$('form-group').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = $('g-name').value.trim(), subject = $('g-subject').value;
+  if (!name) { $('g-error').textContent = '반 이름을 넣어 주세요.'; return; }
+  if (state.groups.some((g) => g.subject === subject && g.name === name && g.id !== grp.edit?.id)) { $('g-error').textContent = '같은 과목에 같은 이름의 반이 있어요.'; return; }
+  const moving = state.groups.filter((g) => g.subject === subject && g.id !== grp.edit?.id).map((g) => [g.name, g.members.filter((no) => grp.sel.has(no)).length]).filter(([, n]) => n);
+  if (moving.length && !confirm(`${moving.map(([nm, n]) => `${nm} ${n}명`).join(', ')}은 이 반으로 옮겨져요. 저장할까요?`)) return;
+  try {
+    await api.saveClassGroup(grp.edit?.id || null, subject, name, [...grp.sel]);
+    localStorage.setItem('math-quiz-group-subject', subject);
+    setGroups(await api.listClassGroups()); fillFilters(); $("dlg-group").close(); renderGroups(); toast(`${name}을 저장했어요 (${grp.sel.size}명)`);
+  } catch (err) { $('g-error').textContent = err.message; }
+});
+$('g-del').addEventListener('click', async () => {
+  const g = grp.edit; if (!g || !confirm(`${g.name}을 지울까요? 학생 기록은 그대로 남아요.`)) return;
+  try { await api.deleteClassGroup(g.id); setGroups(await api.listClassGroups()); fillFilters(); $("dlg-group").close(); renderGroups(); toast('지웠어요'); }
+  catch (err) { $('g-error').textContent = err.message; }
+});

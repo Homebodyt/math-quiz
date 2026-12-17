@@ -127,3 +127,4 @@ body.rm { background: #f6f1e8; overflow: auto; height: auto; min-height: 100%; }
 .ob-toast button { flex: none; background: #f1e9dc; color: #3a2f25; border-radius: 999px; padding: 6px 14px; font-weight: 700; }
 /* 수업 시간 칩이 있으면 '칠판과 연결됨' 글자는 숨기고(초록 점이 대신) 빈 칸만 */
 .rm-top:has(.rm-clock:not(:empty)) .rm-state { font-size: 0; }
+.ob-sep { flex: none; width: 1px; background: #d8c8b0; margin: 4px 2px; }

@@ -1663,7 +1663,7 @@ details.acc[hidden] { display: none; }
 .viewer-note { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; padding: 9px 14px; border-radius: 14px; background: #f1e9dc; color: #3a2f25; font-size: .85rem; }
 .viewer-note.hidden { display: none; }
 .viewer-note .link { margin: 0; white-space: nowrap; }
-body.viewer #tabs [data-tab="bank"], body.viewer #tabs [data-tab="students"],
+body.viewer #tabs [data-tab="bank"], body.viewer #tabs [data-tab="students"], body.viewer #tabs [data-tab="classes"],
 body.viewer #btn-new-set, body.viewer #btn-new-task, body.viewer .drive-card,
 body.viewer :is(#set-list, #ser-main .ser-sets) [data-edit], body.viewer :is(#set-list, #ser-main .ser-sets) [data-del],
 body.viewer [data-supp], body.viewer [data-reset-pin],
@@ -2249,3 +2249,34 @@ a.rm-btn:active { transform: scale(.97); }
 /* 067 리모컨 관찰 칩: 교사 학생 창 관찰 메모의 칩 */
 .note-tag { display: inline-block; background: #fbe9bf; color: #8a5a12; border-radius: 7px; padding: 1px 7px; font-size: .78rem; font-weight: 700; }
 .note-sum { margin: 4px 0 6px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+/* 068 수업반 탭 · 편집 창 */
+.grp-subj { font-weight: 700; margin-bottom: 4px; }
+.grp-list li { padding: 0; }
+.grp-item { display: flex; align-items: baseline; gap: 10px; width: 100%; text-align: left; background: none; border: 0; padding: 9px 2px; border-radius: 0; color: inherit; font: inherit; }
+.grp-item b { font-size: 1.02rem; }
+.grp-go { margin-left: auto; color: var(--accent); font-size: .85rem; }
+.dlg-group .grp-row { display: grid; grid-template-columns: auto 1fr; gap: 10px; }
+.grp-paste { margin: 6px 0 10px; }
+.grp-paste summary { cursor: pointer; font-weight: 700; color: var(--accent); }
+.grp-paste textarea { width: 100%; box-sizing: border-box; }
+.grp-paste-b { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.grp-paste-b span { flex: 1; }
+.grp-pick-h { margin: 4px 0 6px; }
+.grp-pick details { border-top: 1px solid #f0e8dc; padding: 6px 0; }
+.grp-pick summary { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.grp-pick summary .link { margin-left: auto; }
+.grp-n { color: var(--accent); font-weight: 700; }
+.grp-names { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; margin-top: 6px; }
+.grp-names button { background: #fff; border: 1.5px solid #e6dccb; border-radius: 12px; padding: 6px 4px; font-size: .9rem; color: var(--ink, #3a2f25); line-height: 1.2; margin: 0; }
+.grp-names button small { display: block; font-size: .7rem; color: #9a8a78; }
+.grp-names button.on { background: #8a5a2b; border-color: #8a5a2b; color: #fff; }
+.grp-names button.on small { color: #f1e2cc; }
+.dlg-group .dlg-foot { align-items: center; }
+.dlg-group .dlg-foot .grow { flex: 1; }
+/* 068: 탭 6개(수업반 추가)가 폰 한 줄에 들어가게 */
+@media (max-width: 520px) {
+  #tabs { justify-content: space-between; gap: 0; overflow-x: auto; scrollbar-width: none; }
+  #tabs::-webkit-scrollbar { display: none; }
+  #tabs button { padding: 6px 7px; margin-right: 0; font-size: .9rem; }
+}
+@media (max-width: 380px) { #tabs button { padding: 6px 5px; font-size: .82rem; } }

@@ -1,6 +1,6 @@
 // 065 폰 리모컨 (2026-12 사용자와 고른 A안): 교실 컴퓨터 발표 화면(present.html)이 올린 지금 장을 1초마다 받아 보여 주고,
 // ◀ ▶를 누르면 칠판이 넘어감(서버 명령 번호). 판서 메모(수업 흐름의 % 줄) · 예제 정답 · 해설은 이 폰에만.
-import { api } from './api.js?v=67';
+import { api } from './api.js?v=68';
 import { esc, CHOICE_MARKS } from './grade.js';
 import { mathText, fracText, problemHtml } from './paper.js?v=15';
 import { conceptHtml, lessonSlideHtml } from './concept.js?v=7';
@@ -163,9 +163,13 @@ async function keepAwake() { try { if (!wake || wake.released) wake = await navi
 // 반 → 이름(여러 명) → 칩을 누르면 바로 저장(ctx = 지금 칠판 장), 잘못 눌렀으면 알림의 [취소]
 const OBS_DEF = ['질문함', '발표', '다른 풀이', '친구 설명', '끝까지 고민', '오류 발견'];
 const OBS_KEY = 'math-quiz-obs-tags', OBS_CLS = 'math-quiz-obs-class';
-let obsStu = null, obsCls = '', obsSel = new Set(), obsToday = [], obsUndo = null, toastT = 0;
+let obsStu = null, obsGroups = [], obsCls = '', obsSel = new Set(), obsToday = [], obsUndo = null, toastT = 0;
 const obsTags = () => { try { const a = JSON.parse(localStorage.getItem(OBS_KEY)); if (Array.isArray(a) && a.length) return a; } catch { /* 기본 */ } return OBS_DEF; };
 const clsOf = (no) => (/^\d{5}$/.test(no) ? `${no[0]}-${Number(no.slice(1, 3))}` : '기타');
+// 068 수업반: 반 칩은 지금 칠판 과목의 수업반 먼저(그 과목 수업반이 없으면 다른 과목 수업반) → 학번 반. 값 'g:id' 또는 '1-2'
+const SHORT = { '확률과 통계': '확통', '미적분Ⅰ': '미적Ⅰ', '미적분Ⅱ': '미적Ⅱ' };
+const inObs = (no, c) => (c.startsWith('g:') ? !!obsGroups.find((g) => 'g:' + g.id === c)?.members.includes(no) : clsOf(no) === c);
+const obsLabel = (no) => { const subj = lastPos?.subj; const g = obsGroups.find((x) => x.members.includes(no) && (!subj || x.subject === subj)) || obsGroups.find((x) => x.members.includes(no)); return g ? g.name : clsOf(no); };
 const nameOf = (no) => obsStu?.find((x) => x.student_no === no)?.student_name || no;
 const obsCtx = () => (lastPos ? [lastPos.title, lastPos.label].filter(Boolean).join(' · ').slice(0, 80) : '');
 
@@ -176,24 +180,29 @@ async function openObs() {
   $('ob-ctx').textContent = obsCtx() || '수업 자료를 열면 지금 장이 함께 적혀요';
   drawChips();
   try {
-    if (!obsStu) obsStu = await api.listStudents();
+    if (!obsStu) [obsStu, obsGroups] = await Promise.all([api.listStudents(), api.listClassGroups().catch(() => [])]);
     obsToday = await api.listNotesToday();
   } catch (err) { $('ob-names').innerHTML = `<p>${esc(err.message)}</p>`; return; }
-  const cls = [...new Set(obsStu.map((x) => clsOf(x.student_no)))].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
-  if (!cls.includes(obsCls)) obsCls = cls.includes(localStorage.getItem(OBS_CLS)) ? localStorage.getItem(OBS_CLS) : cls[0] || '';
-  $('ob-classes').innerHTML = cls.map((c) => `<button type="button" data-c="${esc(c)}" class="${c === obsCls ? 'on' : ''}">${esc(c)}반</button>`).join('');
+  const subj = lastPos?.subj, byName = (a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true });
+  const mine = obsGroups.filter((g) => g.subject === subj).sort(byName);
+  const gs = mine.length ? mine : [...obsGroups].sort((a, b) => a.subject.localeCompare(b.subject) || byName(a, b));
+  const cls = [...gs.map((g) => ['g:' + g.id, mine.length ? g.name : `${SHORT[g.subject] || g.subject} ${g.name}`]),
+    ...[...new Set(obsStu.map((x) => clsOf(x.student_no)))].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true })).map((c) => [c, c + '반'])];
+  const vals = cls.map(([v]) => v);
+  if (!vals.includes(obsCls)) obsCls = vals.includes(localStorage.getItem(OBS_CLS)) ? localStorage.getItem(OBS_CLS) : vals[0] || '';
+  $('ob-classes').innerHTML = cls.map(([v, l], i) => `${i === gs.length && gs.length ? '<span class="ob-sep"></span>' : ''}<button type="button" data-c="${esc(v)}" class="${v === obsCls ? 'on' : ''}">${esc(l)}</button>`).join('');
   drawNames(); drawToday();
 }
 $('ob-classes').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-c]'); if (!b) return;
   obsCls = b.dataset.c; localStorage.setItem(OBS_CLS, obsCls); obsSel.clear();
-  for (const x of $('ob-classes').children) x.classList.toggle('on', x === b);
+  for (const x of $('ob-classes').querySelectorAll('button')) x.classList.toggle('on', x === b);
   drawNames();
 });
 function drawNames() {
-  const list = (obsStu || []).filter((x) => clsOf(x.student_no) === obsCls);
+  const list = (obsStu || []).filter((x) => inObs(x.student_no, obsCls));
   const cnt = new Map(); for (const n of obsToday) if (n.tag) cnt.set(n.student_no, (cnt.get(n.student_no) || 0) + 1);
-  $('ob-names').innerHTML = list.length ? list.map((x) => `<button type="button" data-no="${esc(x.student_no)}" class="${obsSel.has(x.student_no) ? 'on' : ''}">${esc(x.student_name)}<small>${esc(x.student_no.slice(-2))}번</small>${cnt.get(x.student_no) ? `<i>${cnt.get(x.student_no)}</i>` : ''}</button>`).join('') : '<p>가입한 학생이 없어요</p>';
+  $('ob-names').innerHTML = list.length ? list.map((x) => `<button type="button" data-no="${esc(x.student_no)}" class="${obsSel.has(x.student_no) ? 'on' : ''}">${esc(x.student_name)}<small>${esc(obsCls.startsWith('g:') ? x.student_no : x.student_no.slice(-2) + '번')}</small>${cnt.get(x.student_no) ? `<i>${cnt.get(x.student_no)}</i>` : ''}</button>`).join('') : '<p>가입한 학생이 없어요</p>';
   drawSel();
 }
 $('ob-names').addEventListener('click', (e) => {
@@ -243,7 +252,7 @@ $('ob-undo').addEventListener('click', async () => {
 function drawToday() {
   $('ob-n').textContent = obsToday.length ? `${obsToday.length}개` : '';
   const hm = (t) => new Date(t).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
-  $('ob-list').innerHTML = obsToday.length ? obsToday.map((n, i) => `<li><span class="t">${hm(n.created_at)}</span><span class="w">${esc(clsOf(n.student_no))} ${esc(nameOf(n.student_no))} ${n.tag ? `<em>${esc(n.tag)}</em>` : ''}${n.body ? esc(n.body) : ''}${n.ctx ? `<small>${esc(n.ctx)}</small>` : ''}</span><button type="button" data-i="${i}">지우기</button></li>`).join('')
+  $('ob-list').innerHTML = obsToday.length ? obsToday.map((n, i) => `<li><span class="t">${hm(n.created_at)}</span><span class="w">${esc(obsLabel(n.student_no))} ${esc(nameOf(n.student_no))} ${n.tag ? `<em>${esc(n.tag)}</em>` : ''}${n.body ? esc(n.body) : ''}${n.ctx ? `<small>${esc(n.ctx)}</small>` : ''}</span><button type="button" data-i="${i}">지우기</button></li>`).join('')
     : '<li class="none">아직 없어요</li>';
 }
 $('ob-list').addEventListener('click', async (e) => {

@@ -288,6 +288,16 @@ const supabaseApi = {
   async dashTimeIndex() { return ok(await (await client()).rpc('dash_time_index')); },
   // 이번 주 속도 1·2·3등 (반) + 학년 1위: { week, rows: [[학번, 이름, 반 등수, 학년 1위?, 빠르기]] }
   async speedBoard() { return ok(await (await client()).rpc('speed_board')); },
+  // 068 수업반(이동수업): [{id, subject, name, members: [학번]}]
+  async listClassGroups() {
+    const c = await client();
+    const [g, m] = await Promise.all([c.from('class_groups').select('id, subject, name, created_at').order('created_at'), pageAll(() => c.from('class_members').select('group_id, student_no'))]);
+    const gs = ok(g).map((x) => ({ ...x, members: [] })), by = new Map(gs.map((x) => [x.id, x]));
+    for (const r of m) by.get(r.group_id)?.members.push(r.student_no);
+    return gs;
+  },
+  async saveClassGroup(id, subject, name, members) { return ok(await (await client()).rpc('save_class_group', { p_id: id || null, p_subject: subject, p_name: name, p_members: members })); },
+  async deleteClassGroup(id) { ok(await (await client()).from('class_groups').delete().eq('id', id)); },
   // 풀이 기록 하나하나: 한 학습지({set_id}) 또는 한 학생({student_no})만 (1000행씩 나눠 받기)
   // 오답노트 쌍둥이 문제 푼 기록 (교사): {student_no} 또는 {problem_ids: [...]}
   async listTwinTries(filter = {}) {
@@ -504,7 +514,14 @@ function demoSpeedRanks(db) {
   }
   const rank = (x, key) => 1 + list.filter((y) => y[key] === x[key] && y.idx < x.idx).length;
   for (const x of list) { x.cls_rank = rank(x, 'cls'); x.grade_rank = rank(x, 'grade'); }
-  return { week: until, list };
+  // 068: 수업반에 든 학생은 수업반 안에서 등수(데모는 과목 나누지 않고 같은 빠르기로), 수업반이 없으면 학번 반
+  const groups = db.groups || [], inG = new Set(groups.flatMap((g) => g.members));
+  const out = list.filter((x) => !inG.has(x.no)).map((x) => ({ ...x, cls_rank: 1 + list.filter((y) => !inG.has(y.no) && y.cls === x.cls && y.idx < x.idx).length, gid: null }));
+  for (const g of groups) {
+    const mem = list.filter((x) => g.members.includes(x.no));
+    for (const x of mem) out.push({ ...x, cls: g.name, gid: g.id, cls_rank: 1 + mem.filter((y) => y.idx < x.idx).length });
+  }
+  return { week: until, list: out };
 }
 // 데모: response_view 와 같은 모양의 풀이 기록
 function demoRows(db) {
@@ -891,13 +908,27 @@ const demoApi = {
   },
   async getSpeedRank(no, name, pin) {
     if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('아직 등록되지 않은 학생입니다.');
-    const { week, list } = demoSpeedRanks(load()), me = list.find((x) => x.no === String(no).trim());
-    return delay({ week, cls_rank: me && me.cls_rank <= 3 ? me.cls_rank : null, grade_top: !!me && me.grade_rank === 1 });
+    const { week, list } = demoSpeedRanks(load()), mine = list.filter((x) => x.no === String(no).trim());
+    const best = mine.length ? Math.min(...mine.map((x) => x.cls_rank)) : null;
+    return delay({ week, cls_rank: best && best <= 3 ? best : null, grade_top: mine.some((x) => x.grade_rank === 1) });
   },
+  async listClassGroups() { return delay(structuredClone(load().groups || [])); },
+  async saveClassGroup(id, subject, name, members) {
+    const db = load(); db.groups ||= [];
+    subject = String(subject || '').trim().slice(0, 20); name = String(name || '').trim().slice(0, 20);
+    if (!subject || !name) throw new Error('과목과 반 이름을 넣어 주세요.');
+    const nos = [...new Set((members || []).map((x) => String(x).trim().slice(0, 20)).filter(Boolean))];
+    let g = id && db.groups.find((x) => x.id === id);
+    if (!g) { g = { id: 'demo-g' + Date.now(), created_at: new Date().toISOString() }; db.groups.push(g); }
+    Object.assign(g, { subject, name, members: nos });
+    for (const o of db.groups) if (o !== g && o.subject === subject) o.members = o.members.filter((x) => !nos.includes(x));
+    save(db); return delay(g.id);
+  },
+  async deleteClassGroup(id) { const db = load(); db.groups = (db.groups || []).filter((x) => x.id !== id); save(db); return delay(); },
   async speedBoard() {
     const db = load(), { week, list } = demoSpeedRanks(db);
     return delay({ week, rows: list.filter((x) => x.cls_rank <= 3 || x.grade_rank === 1).sort((a, b) => a.cls.localeCompare(b.cls) || a.cls_rank - b.cls_rank)
-      .map((x) => [x.no, db.students?.[x.no]?.name || '', x.cls_rank, x.grade_rank === 1, Math.round(x.idx * 1e4) / 1e4]) });
+      .map((x) => [x.no, db.students?.[x.no]?.name || '', x.cls_rank, x.grade_rank === 1, Math.round(x.idx * 1e4) / 1e4, x.cls, x.gid]) });
   },
   async dashTimeIndex() {
     const db = load();
@@ -1130,11 +1161,19 @@ const demoApi = {
     const setOf = new Map(db.sets.map((x) => [x.id, x]));
     const cands = db.attempts.filter((a) => a.in_class && a.student_no.length === 5 && a.set_id !== d.set_id && setOf.has(a.set_id)
       && (!subj || (setOf.get(a.set_id).subject || '확률과 통계') === subj));
-    if (!cls) return delay({ classes: [...new Set(cands.filter((a) => Date.now() - Date.parse(a.created_at) < 120 * 864e5).map((a) => a.student_no.slice(0, 3)))].sort() });
-    const mine = cands.filter((a) => a.student_no.startsWith(cls)).sort((a, b) => b.created_at.localeCompare(a.created_at));
+    // 068: 반 = 'g:수업반id' 또는 학번 앞 3자리(그 과목 수업반에 없는 학생), 목록은 [값, 이름]
+    const subjOf = (a) => setOf.get(a.set_id).subject || '확률과 통계';
+    const grp = (a) => (db.groups || []).find((g) => g.subject === subjOf(a) && g.members.includes(a.student_no));
+    if (!cls) {
+      const rec = cands.filter((a) => Date.now() - Date.parse(a.created_at) < 120 * 864e5), m = new Map();
+      for (const a of rec) { const g = grp(a); if (g) m.set('g:' + g.id, [0, g.name]); else m.set(a.student_no.slice(0, 3), [1, a.student_no.slice(0, 3) + '반']); }
+      return delay({ classes: [...m].sort((x, y) => x[1][0] - y[1][0] || x[1][1].localeCompare(y[1][1], 'ko', { numeric: true })).map(([v, [, l]]) => [v, l]) });
+    }
+    const inCls = cls.startsWith('g:') ? ((g) => (no) => !!g?.members.includes(no))((db.groups || []).find((g) => g.id === cls.slice(2))) : (no) => no.startsWith(cls) && no.length === 5;
+    const mine = cands.filter((a) => inCls(a.student_no)).sort((a, b) => b.created_at.localeCompare(a.created_at));
     if (!mine.length) return delay({ set: null, items: [] });
     const s = setOf.get(mine[0].set_id);
-    const stu = new Set(db.attempts.filter((a) => a.set_id === s.id && a.in_class && a.student_no.startsWith(cls) && a.student_no.length === 5).map((a) => a.student_no));
+    const stu = new Set(db.attempts.filter((a) => a.set_id === s.id && a.in_class && inCls(a.student_no)).map((a) => a.student_no));
     const last = new Map();
     for (const a of db.attempts) if (a.set_id === s.id && stu.has(a.student_no) && (!last.has(a.student_no) || a.created_at > last.get(a.student_no).created_at)) last.set(a.student_no, a);
     const lastIds = new Map([...last.values()].map((a) => [a.id, a.student_no]));

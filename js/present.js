@@ -5,7 +5,7 @@
 // - [열기]를 누르면 바로 전체 화면(사용자 요청: 화면 가득)
 // - 연결된 문제지가 있으면 수업 모드 시작/끝(사용자 선택: 교실 컴퓨터에서도 가능) · 상태(숫자만) · 결과(문항별 정답률, 이름 없음)
 // - 선생님이 코드를 끄거나 시간이 지나면 다음 확인(5초) 때 코드 화면으로 돌아감
-import { api } from './api.js?v=67';
+import { api } from './api.js?v=68';
 import { SUBJECTS, DEFAULT_THRESHOLD } from './config.js?v=30';
 import { esc, CHOICE_MARKS } from './grade.js';
 import { fracText, mathText, problemHtml } from './paper.js?v=15';
@@ -238,7 +238,7 @@ const rmMin = (e) => { const t = (e?.notes || e?.slide?.notes || []).map((x) => 
 function rmPos() {
   const e = seq[idx]; if (!e) return null;
   if (rmDeck !== deck.id) { rmDeck = deck.id; rmT0 = Date.now(); }   // 수업 시간 재기: 칠판에서 이 자료를 연 때부터
-  const p = { title: deck.title, sid: deck.set?.id || null, pg: $('pv-pg').textContent, i: idx, n: seq.length, type: e.type, label: rmLabel(e), next: rmLabel(seq[idx + 1]) || null,
+  const p = { title: deck.title, sid: deck.set?.id || null, subj: list.find((d) => d.id === deck.id)?.subject || null, pg: $('pv-pg').textContent, i: idx, n: seq.length, type: e.type, label: rmLabel(e), next: rmLabel(seq[idx + 1]) || null,
     phase: (deck.pages || []).length ? null : phaseOf(idx), wipe: !!wipeKey, notes: e.notes || e.slide?.notes || [], t0: rmT0,
     map: seq.length <= 60 ? seq.map((x) => [rmLabel(x), rmMin(x)]) : null };
   if (e.type === 'lc') Object.assign(p, { slide: { h: e.slide.h, kind: e.slide.kind, lines: e.slide.lines }, shown: e.shown || 0 });
@@ -819,7 +819,8 @@ async function loadReview(open) {
   if (open && rvClasses.length) openReview();
 }
 function openReview() {
-  $('pv-rv-cls').innerHTML = rvClasses.map((c) => `<button type="button" data-cls="${esc(c)}">${esc(c)}반</button>`).join('');
+  // 068: [값, 이름] 짝(수업반 'g:id' · 학번 반), 예전 서버는 '102' 글자
+  $('pv-rv-cls').innerHTML = rvClasses.map((c) => { const [v, l] = Array.isArray(c) ? c : [c, c + '반']; return `<button type="button" data-cls="${esc(v)}" data-label="${esc(l)}">${esc(l)}</button>`; }).join('');
   $('pv-rv-msg').textContent = '';
   show('pv-rv');
 }
@@ -829,9 +830,10 @@ $('pv-rv-cls').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-cls]'); if (!b) return;
   try {
     const r = await api.presentReview(code, deck.id, b.dataset.cls);
-    if (!r.set) { $('pv-rv-msg').textContent = `${b.dataset.cls}반은 지난 수업 기록이 없어요.`; return; }
-    if (!r.items?.length) { $('pv-rv-msg').textContent = `${b.dataset.cls}반은 '${r.set.title}'에서 틀린 문제를 모두 해결했어요!`; return; }
-    openProbs(r.items, 'review', `${b.dataset.cls}반 지난 수업 · 아직 해결 못 한 학생이 많은 ${r.items.length}문제`, r.set.title);
+    const L = b.dataset.label;
+    if (!r.set) { $('pv-rv-msg').textContent = `${L}은 지난 수업 기록이 없어요.`; return; }
+    if (!r.items?.length) { $('pv-rv-msg').textContent = `${L}은 '${r.set.title}'에서 틀린 문제를 모두 해결했어요!`; return; }
+    openProbs(r.items, 'review', `${L} 지난 수업 · 아직 해결 못 한 학생이 많은 ${r.items.length}문제`, r.set.title);
   } catch (err) { toast(err.message); }
 });
 // 결과 목록 줄을 누르면 고르기/빼기

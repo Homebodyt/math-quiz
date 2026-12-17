@@ -2355,3 +2355,24 @@ body:has(#view-login) main #view-login.card { padding-top: 50px; padding-bottom:
 html { word-break: keep-all; overflow-wrap: break-word; text-wrap: pretty; }
 /* '(내 기기일 때만 · 30일)'은 다음 줄에서 글자 시작 위치(체크 칸 오른쪽)에 맞춤 */
 #view-login label.remember .muted { flex-basis: 100%; padding-left: 26px; }
+/* 처음 화면 '오늘 수업' 코드 줄: 리모컨 마크 + 글 + 버튼 (2026-12 사용자: '오늘 교실 코드 받기'가 어색 · 마크로 디자인) */
+.day-code, .day-code.on { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px 12px; padding: 12px 14px; border-radius: 16px; background: #f6efe4; }
+.day-code.on { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.day-code > .dc-txt { white-space: normal; flex: initial; }
+.dc-em { width: 52px; height: 52px; border-radius: 50%; background: #b9895a; display: grid; place-items: center; box-shadow: 0 0 0 3px #fff; }
+.dc-em svg { width: 40px; height: 40px; margin-top: -1px; }
+.dc-t { font-size: .95rem; color: var(--text); }
+.day-code .dc-lab { font-size: .78rem; color: var(--text-2); line-height: 1.35; }
+.dc-on { margin: 0; padding: 10px 18px; border-radius: 999px; border: 0; background: #3a2f25; color: #fff; font: inherit; font-size: .9rem; font-weight: 700; }
+.dc-on:active { transform: scale(.97); }
+.day-code.on a.rm-btn { gap: 0; }
+@media (max-width: 520px) {
+  .day-code.on { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .day-code.on a.rm-btn { grid-column: 1 / -1; padding: 10px 16px; }
+}
+@media (max-width: 360px) { .dc-em { width: 44px; height: 44px; } .dc-em svg { width: 34px; height: 34px; } .dc-on { padding: 9px 14px; } }
+@media (max-width: 520px) {
+  .day-code:not(.on) { grid-template-columns: auto minmax(0, 1fr); }
+  .day-code:not(.on) .dc-on { grid-column: 1 / -1; padding: 11px 16px; }
+  .day-code .dc-lab { white-space: nowrap; }
+}

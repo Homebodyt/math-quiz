@@ -1980,14 +1980,16 @@ document.addEventListener('click', (e) => {
   const a = e.target.closest('#top-rm, a.rm-btn'); if (!a) return;
   e.preventDefault(); openRemote();
 });
+// 리모컨 마크(교실 화면 + 폰 + 신호) — remote.html 카드 마크와 같은 그림
+const RM_MARK = '<svg viewBox="0 0 100 100"><rect x="6" y="12" width="54" height="38" rx="6" fill="#fbf7f0" stroke="#3a2f25" stroke-width="5"/><path d="M14 39 q4 7 9 0 t9 -4 t8 3 t9 -15" fill="none" stroke="#3a2f25" stroke-width="4.5" stroke-linecap="round"/><circle cx="49" cy="23" r="3.6" fill="#3a2f25"/><path d="M22 60 H44" stroke="#3a2f25" stroke-width="5" stroke-linecap="round"/><path d="M63 57 A7 7 0 0 1 70 50 M56 57 A14 14 0 0 1 70 43" fill="none" stroke="#fbf7f0" stroke-width="4" stroke-linecap="round"/><rect x="68" y="54" width="26" height="40" rx="6" fill="#3a2f25" stroke="#b9895a" stroke-width="3"/><rect x="73" y="60" width="16" height="22" rx="2" fill="#fbf7f0"/><path d="M79 66.5 l4 4.5 l-4 4.5" fill="none" stroke="#3a2f25" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="81" cy="88" r="2" fill="#fbf7f0"/></svg>';
 async function renderDayCode(pc) {
   try { pc = pc || await api.presentDayCode(null); } catch { pc = {}; }
   setTopRemote(pc);
   $('day-code').classList.toggle('on', !!pc?.code);
-  $('day-code').innerHTML = pc?.code
-    ? `<div class="dc-txt"><span class="dc-lab">내 오늘 코드 · 밤 12시까지</span><span class="deck-code">${esc(pc.code.slice(0, 3))} ${esc(pc.code.slice(3))}</span></div><button type="button" class="dc-off" data-day-off>끄기</button>`
-      + `<a class="rm-btn" href="${esc(rmUrl(pc.code))}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.5 18.5h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>폰 리모컨 열기</a>`
-    : `<button type="button" class="small-btn primary" data-day-on>오늘 교실 코드 받기</button>`;
+  $('day-code').innerHTML = `<div class="dc-em" aria-hidden="true">${RM_MARK}</div>` + (pc?.code
+    ? `<div class="dc-txt"><span class="dc-lab">교실 코드 · 밤 12시까지</span><span class="deck-code">${esc(pc.code.slice(0, 3))} ${esc(pc.code.slice(3))}</span></div><button type="button" class="dc-off" data-day-off>끄기</button>`
+      + `<a class="rm-btn" href="${esc(rmUrl(pc.code))}">폰 리모컨 열기</a>`
+    : `<div class="dc-txt"><b class="dc-t">교실 화면 연결</b><span class="dc-lab">교실 컴퓨터와 폰 리모컨을 이어요</span></div><button type="button" class="dc-on" data-day-on>코드 켜기</button>`);
 }
 $('day-code').addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;

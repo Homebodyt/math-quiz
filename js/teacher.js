@@ -136,29 +136,25 @@ const HM_IC = {
 };
 function drawHomeRest() {
   if (state.tab !== 'home') return;
-  const todo = [], below = homeBelow(), stu = homeCache.students, tasks = homeCache.tasks || [];
+  // 2026-12 사용자: '지금 볼 것' 카드는 뺌 — 수업 중은 오늘 수업 카드 안 한 줄, 미도달 · 수행평가 · 새 가입은 메뉴 카드 설명 · 빨간 숫자로
+  const below = homeBelow(), stu = homeCache.students, tasks = homeCache.tasks || [];
   const newStu = stu ? stu.filter((x) => x.created_at && Date.now() - Date.parse(x.created_at) < 2 * 864e5).length : 0;
-  for (const s of state.sets.filter((x) => x.live_on)) todo.push(`<button type="button" class="hd-row" data-home-live="${esc(s.id)}"><span class="hd-tag live">수업 중</span><span class="hd-t">${esc(s.title)}</span>›</button>`);
-  if (below?.low) todo.push(`<button type="button" class="hd-row" data-home-below="${esc(below.set.id)}"><span class="hd-tag low">미도달</span><span class="hd-t">${esc(below.set.title)} · ${below.low}명 / ${below.n}명</span>›</button>`);
-  for (const t of tasks.filter(tkOpen)) todo.push(`<button type="button" class="hd-row" data-home-task="${esc(t.id)}"><span class="hd-tag">수행평가</span><span class="hd-t">${esc(t.title)} · 제출 ${t.sub_count}명</span>›</button>`);
-  if (newStu) todo.push(`<button type="button" class="hd-row" data-home-new><span class="hd-tag new">가입</span><span class="hd-t">새로 가입한 학생 ${newStu}명</span>›</button>`);
-  $('home-todo').classList.toggle('hidden', !todo.length);
-  $('home-todo').innerHTML = `<div class="hd-cap">지금 볼 것</div>${todo.join('')}`;
+  $('home-live').innerHTML = state.sets.filter((x) => x.live_on).map((s) => `<button type="button" class="hd-row" data-home-live="${esc(s.id)}"><span class="hd-tag live">수업 중</span><span class="hd-t">${esc(s.title)}</span>›</button>`).join('');
   const open = state.sets.filter((x) => x.is_open && !x.series_step).length, closed = state.sets.filter((x) => !x.is_open && !x.series_step).length;
   const cards = [
-    ['dash', '분석', below ? `최근 차시 미도달 ${below.low}명` : '차시별 · 유형별 · 학생별', true],
+    ['dash', '분석', below?.low && below.set ? `${below.set.title} · 미도달 ${below.low}명` : '차시별 · 유형별 · 학생별', true],
     ['sets', '문제지 · 자료', isViewer() ? `문제지 ${open}개` : `공개 ${open} · 비공개 ${closed} · 문제 은행 · 수업 자료`],
     ['tasks', '수행평가', homeCache.tasks ? `받는 중 ${tasks.filter(tkOpen).length}개 · 전체 ${tasks.length}개` : '제출 받기 · 현황'],
     ['students', '설정', `${stu ? `학생 ${stu.length}명 · ` : '학생 명단 · '}수업반 ${state.groups.length}개 · 동료 교사 · 드라이브`, false, newStu],
   ].filter(([t]) => !(isViewer() && OWNER_VIEWS.includes(t)));
-  $('home-menu').innerHTML = cards.map(([t, name, sub, main, dot]) => `<button type="button" class="hm-card${main ? ' main' : ''}" data-tab-go="${t}"><i class="hm-ic">${HM_IC[t]}</i><span class="hm-tx"><b>${name}</b><span>${esc(sub)}</span></span>${dot ? `<i class="hm-dot">${dot}</i>` : ''}<i class="hm-go">›</i></button>`).join('');
+  // 미도달이 있으면 분석 카드 = 그 차시, 새 가입이 있으면 설정 카드 = '최근 2일 가입만'
+  const goAttr = (t) => (t === 'dash' && below?.low && below.set ? `data-home-below="${esc(below.set.id)}"` : t === 'students' && newStu ? 'data-home-new' : `data-tab-go="${t}"`);
+  $('home-menu').innerHTML = cards.map(([t, name, sub, main, dot]) => `<button type="button" class="hm-card${main ? ' main' : ''}" ${goAttr(t)}><i class="hm-ic">${HM_IC[t]}</i><span class="hm-tx"><b>${name}</b><span>${esc(sub)}</span></span>${dot ? `<i class="hm-dot">${dot}</i>` : ''}<i class="hm-go">›</i></button>`).join('');
 }
 $('tab-home').addEventListener('click', (e) => {
   const lv = e.target.closest('[data-home-live]'); if (lv) { openLive(lv.dataset.homeLive); return; }
   const bl = e.target.closest('[data-home-below]');
   if (bl) { picks.set = bl.dataset.homeBelow; setDashView('set'); go('dash'); return; }
-  const tk = e.target.closest('[data-home-task]');
-  if (tk) { const t = tkState.tasks.find((x) => x.id === tk.dataset.homeTask); if (t) openSubs(t); return; }
   if (e.target.closest('[data-home-new]')) { $('stu-new-only').checked = true; go('students'); }
 });
 

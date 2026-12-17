@@ -1,5 +1,5 @@
 // 데이터 저장소: Supabase(실제 운영) 또는 데모(브라우저 localStorage)
-import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, RETRY_DAYS, kstDay, kindOf, GRADE_CUTS, TIME_MIN_TAKERS, TIME_EST_WEIGHT, timeEst, blendTargets, timeRatio } from './config.js?v=29';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, MAX_TRIES, RETRY_DAYS, kstDay, kindOf, GRADE_CUTS, TIME_MIN_TAKERS, TIME_EST_WEIGHT, timeEst, blendTargets, timeRatio } from './config.js?v=30';
 import { answersMatch, easyPinReason } from './grade.js';
 import { makeDemoData, seedPractice, DEMO_HINTS, DEMO_CONCEPTS } from './demo-data.js?v=11';
 import { blobToDataUrl } from './image.js';
@@ -304,10 +304,16 @@ const supabaseApi = {
   },
   // 선생님 관찰 메모 (042, 세특 근거)
   async listNotes(no) {
-    return ok(await (await client()).from('teacher_notes').select('id, student_no, set_id, body, author, created_at').eq('student_no', no).order('created_at', { ascending: false }));
+    return ok(await (await client()).from('teacher_notes').select('id, student_no, set_id, body, tag, ctx, author, created_at').eq('student_no', no).order('created_at', { ascending: false }));
   },
-  async addNote(no, setId, body) {
-    return ok(await (await client()).from('teacher_notes').insert({ student_no: no, set_id: setId || null, body }).select().single());
+  async addNote(no, setId, body, tag = null, ctx = null) {
+    return ok(await (await client()).from('teacher_notes').insert({ student_no: no, set_id: setId || null, body: body || '', tag: tag || null, ctx: ctx || null }).select().single());
+  },
+  // 067 리모컨 관찰 칩: 오늘(한국 날짜) 내가 남긴 기록
+  async listNotesToday() {
+    const d = new Date(Date.now() + 9 * 3600e3); d.setUTCHours(0, 0, 0, 0);
+    const me = (await (await client()).auth.getUser()).data?.user?.email?.toLowerCase() || '';
+    return ok(await (await client()).from('teacher_notes').select('id, student_no, set_id, body, tag, ctx, created_at').eq('author', me).gte('created_at', new Date(d - 9 * 3600e3).toISOString()).order('created_at', { ascending: false }));
   },
   async deleteNote(id) { ok(await (await client()).from('teacher_notes').delete().eq('id', id)); },
   // 연습 문제 푼 기록 (교사): {student_no}
@@ -826,10 +832,14 @@ const demoApi = {
     const db = load();
     return delay((db.notes || []).filter((x) => x.student_no === no).sort((a, b) => b.created_at.localeCompare(a.created_at)));
   },
-  async addNote(no, setId, body) {
+  async addNote(no, setId, body, tag = null, ctx = null) {
     const db = load(); db.notes ||= [];
-    const n = { id: Date.now(), student_no: no, set_id: setId || null, body: String(body).slice(0, 500), author: 'demo@teacher', created_at: new Date().toISOString() };
+    const n = { id: Date.now() + Math.random(), student_no: no, set_id: setId || null, body: String(body || '').slice(0, 500), tag: tag || null, ctx: ctx || null, author: 'demo@teacher', created_at: new Date().toISOString() };
     db.notes.push(n); save(db); return delay(n);
+  },
+  async listNotesToday() {
+    const day = kstDay(Date.now());
+    return delay((load().notes || []).filter((x) => kstDay(x.created_at) === day).sort((a, b) => b.created_at.localeCompare(a.created_at)));
   },
   async deleteNote(id) { const db = load(); db.notes = (db.notes || []).filter((x) => x.id !== id); save(db); return delay(); },
   async listTwinTries(filter = {}) {

@@ -1,10 +1,10 @@
-import { api, isDemo, demoByUrl } from './api.js?v=66';
+import { api, isDemo, demoByUrl } from './api.js?v=67';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
 import { fracText } from './paper.js?v=15';
-import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars, DEFAULT_TARGET_GRADE, SUPABASE_URL, SUPABASE_ANON_KEY, classPoints, addBin, accBin, wAcc, ACC_NOTE, setSort, seriesLabel } from './config.js?v=29';
+import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars, DEFAULT_TARGET_GRADE, SUPABASE_URL, SUPABASE_ANON_KEY, classPoints, addBin, accBin, wAcc, ACC_NOTE, setSort, seriesLabel } from './config.js?v=30';
 
 const $ = (id) => document.getElementById(id);
 const state = { problems: [], sets: [], summary: [], tab: 'dash', last: null };
@@ -582,7 +582,10 @@ function notesHtml(notes) {
   if (!notes.length) return '<p class="muted small" style="margin:4px 0 0">아직 메모가 없어요. 수업 화면에서 학생 풀이를 크게 볼 때도 남길 수 있어요.</p>';
   const setById = new Map(state.sets.map((x) => [x.id, x.title]));
   const md = (t) => { const d = new Date(Date.parse(t) + 9 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
-  return notes.map((n) => `<div class="note-item"><span class="note-d">${md(n.created_at)}</span><span class="note-b">${esc(n.body)}${n.set_id && setById.get(n.set_id) ? ` <span class="muted small">· ${esc(setById.get(n.set_id))}</span>` : ''}</span><button type="button" class="link small danger" data-del-note="${esc(String(n.id))}" data-no="${esc(n.student_no)}">지우기</button></div>`).join('');
+  // 067 리모컨 관찰 칩: 칩마다 몇 번(많은 순)
+  const tc = new Map(); for (const n of notes) if (n.tag) tc.set(n.tag, (tc.get(n.tag) || 0) + 1);
+  const sum = tc.size ? `<p class="small note-sum">관찰 칩 ${[...tc].sort((a, b) => b[1] - a[1]).map(([t, c]) => `<span class="note-tag">${esc(t)} ${c}</span>`).join(' ')}</p>` : '';
+  return sum + notes.map((n) => `<div class="note-item"><span class="note-d">${md(n.created_at)}</span><span class="note-b">${n.tag ? `<span class="note-tag">${esc(n.tag)}</span> ` : ''}${esc(n.body)}${n.ctx ? ` <span class="muted small">· ${esc(n.ctx)}</span>` : ''}${!n.ctx && n.set_id && setById.get(n.set_id) ? ` <span class="muted small">· ${esc(setById.get(n.set_id))}</span>` : ''}</span><button type="button" class="link small danger" data-del-note="${esc(String(n.id))}" data-no="${esc(n.student_no)}">지우기</button></div>`).join('');
 }
 // 유형별 연습(037): 정답률과 따로 한 줄 — 푼 문제 수 · 맞힌 비율 · 최근 7일
 function pracLine(prac) {

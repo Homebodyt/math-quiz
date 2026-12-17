@@ -1,6 +1,6 @@
 // 065 폰 리모컨 (2026-12 사용자와 고른 A안): 교실 컴퓨터 발표 화면(present.html)이 올린 지금 장을 1초마다 받아 보여 주고,
 // ◀ ▶를 누르면 칠판이 넘어감(서버 명령 번호). 판서 메모(수업 흐름의 % 줄) · 예제 정답 · 해설은 이 폰에만.
-import { api } from './api.js?v=66';
+import { api } from './api.js?v=67';
 import { esc, CHOICE_MARKS } from './grade.js';
 import { mathText, fracText, problemHtml } from './paper.js?v=15';
 import { conceptHtml, lessonSlideHtml } from './concept.js?v=7';
@@ -158,6 +158,105 @@ $('rm-fwd').addEventListener('click', () => send('next'));
 
 // 수업 중 폰 화면이 꺼지지 않게(되는 브라우저만)
 async function keepAwake() { try { if (!wake || wake.released) wake = await navigator.wakeLock?.request('screen'); } catch { /* 무시 */ } }
+
+// ── 067 관찰 칩 (2026-12 사용자: 태도 · 참여를 매번 적기 어려움 → 한 번 누르기). 이 폰에만 이름이 보이고 학생 화면엔 안 나감.
+// 반 → 이름(여러 명) → 칩을 누르면 바로 저장(ctx = 지금 칠판 장), 잘못 눌렀으면 알림의 [취소]
+const OBS_DEF = ['질문함', '발표', '다른 풀이', '친구 설명', '끝까지 고민', '오류 발견'];
+const OBS_KEY = 'math-quiz-obs-tags', OBS_CLS = 'math-quiz-obs-class';
+let obsStu = null, obsCls = '', obsSel = new Set(), obsToday = [], obsUndo = null, toastT = 0;
+const obsTags = () => { try { const a = JSON.parse(localStorage.getItem(OBS_KEY)); if (Array.isArray(a) && a.length) return a; } catch { /* 기본 */ } return OBS_DEF; };
+const clsOf = (no) => (/^\d{5}$/.test(no) ? `${no[0]}-${Number(no.slice(1, 3))}` : '기타');
+const nameOf = (no) => obsStu?.find((x) => x.student_no === no)?.student_name || no;
+const obsCtx = () => (lastPos ? [lastPos.title, lastPos.label].filter(Boolean).join(' · ').slice(0, 80) : '');
+
+$('rm-obs-open').addEventListener('click', openObs);
+$('ob-close').addEventListener('click', () => $('rm-obs').classList.add('hidden'));
+async function openObs() {
+  $('rm-obs').classList.remove('hidden');
+  $('ob-ctx').textContent = obsCtx() || '수업 자료를 열면 지금 장이 함께 적혀요';
+  drawChips();
+  try {
+    if (!obsStu) obsStu = await api.listStudents();
+    obsToday = await api.listNotesToday();
+  } catch (err) { $('ob-names').innerHTML = `<p>${esc(err.message)}</p>`; return; }
+  const cls = [...new Set(obsStu.map((x) => clsOf(x.student_no)))].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
+  if (!cls.includes(obsCls)) obsCls = cls.includes(localStorage.getItem(OBS_CLS)) ? localStorage.getItem(OBS_CLS) : cls[0] || '';
+  $('ob-classes').innerHTML = cls.map((c) => `<button type="button" data-c="${esc(c)}" class="${c === obsCls ? 'on' : ''}">${esc(c)}반</button>`).join('');
+  drawNames(); drawToday();
+}
+$('ob-classes').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-c]'); if (!b) return;
+  obsCls = b.dataset.c; localStorage.setItem(OBS_CLS, obsCls); obsSel.clear();
+  for (const x of $('ob-classes').children) x.classList.toggle('on', x === b);
+  drawNames();
+});
+function drawNames() {
+  const list = (obsStu || []).filter((x) => clsOf(x.student_no) === obsCls);
+  const cnt = new Map(); for (const n of obsToday) if (n.tag) cnt.set(n.student_no, (cnt.get(n.student_no) || 0) + 1);
+  $('ob-names').innerHTML = list.length ? list.map((x) => `<button type="button" data-no="${esc(x.student_no)}" class="${obsSel.has(x.student_no) ? 'on' : ''}">${esc(x.student_name)}<small>${esc(x.student_no.slice(-2))}번</small>${cnt.get(x.student_no) ? `<i>${cnt.get(x.student_no)}</i>` : ''}</button>`).join('') : '<p>가입한 학생이 없어요</p>';
+  drawSel();
+}
+$('ob-names').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-no]'); if (!b) return;
+  const no = b.dataset.no; obsSel.has(no) ? obsSel.delete(no) : obsSel.add(no);
+  b.classList.toggle('on', obsSel.has(no)); drawSel();
+});
+$('ob-clear').addEventListener('click', () => { obsSel.clear(); drawNames(); });
+function drawSel() {
+  const n = obsSel.size, first = [...obsSel][0];
+  $('ob-sel').textContent = n ? `${nameOf(first)}${n > 1 ? ` 외 ${n - 1}명` : ''} · 칩을 누르면 바로 저장` : '학생을 고르세요 (여러 명 가능)';
+  $('ob-clear').classList.toggle('hidden', !n);
+  for (const b of $('ob-chips').children) b.disabled = !n;
+}
+function drawChips() {
+  $('ob-chips').innerHTML = obsTags().map((t) => `<button type="button" data-t="${esc(t)}">${esc(t)}</button>`).join('');
+  $('ob-edit-t').value = obsTags().join('\n'); drawSel();
+}
+$('ob-chips').addEventListener('click', (e) => { const b = e.target.closest('button[data-t]'); if (b && !b.disabled) saveObs(b.dataset.t, ''); });
+$('ob-memo').addEventListener('submit', (e) => {
+  e.preventDefault(); const t = $('ob-memo-t').value.trim();
+  if (!obsSel.size) { toast('먼저 학생을 고르세요'); return; }
+  if (t) saveObs('', t);
+});
+async function saveObs(tag, body) {
+  const nos = [...obsSel], ctx = obsCtx(), sid = lastPos?.sid || null;
+  try {
+    const made = [];
+    for (const no of nos) made.push(await api.addNote(no, sid, body, tag || null, ctx || null));
+    navigator.vibrate?.(25);
+    obsToday = [...made.reverse(), ...obsToday]; obsSel.clear(); $('ob-memo-t').value = '';
+    drawNames(); drawToday();
+    obsUndo = made;
+    toast(`${nameOf(nos[0])}${nos.length > 1 ? ` 외 ${nos.length - 1}명` : ''} · ${tag || '메모'} 저장`, true);
+  } catch (err) { toast(err.message); }
+}
+function toast(msg, undo = false) {
+  clearTimeout(toastT); $('ob-toast-t').textContent = msg; $('ob-undo').classList.toggle('hidden', !undo);
+  $('ob-toast').classList.remove('hidden');
+  toastT = setTimeout(() => { $('ob-toast').classList.add('hidden'); obsUndo = null; }, 5000);
+}
+$('ob-undo').addEventListener('click', async () => {
+  const u = obsUndo; obsUndo = null; $('ob-toast').classList.add('hidden'); if (!u) return;
+  try { for (const n of u) await api.deleteNote(n.id); obsToday = obsToday.filter((x) => !u.includes(x)); drawNames(); drawToday(); toast('취소했어요'); }
+  catch (err) { toast(err.message); }
+});
+function drawToday() {
+  $('ob-n').textContent = obsToday.length ? `${obsToday.length}개` : '';
+  const hm = (t) => new Date(t).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
+  $('ob-list').innerHTML = obsToday.length ? obsToday.map((n, i) => `<li><span class="t">${hm(n.created_at)}</span><span class="w">${esc(clsOf(n.student_no))} ${esc(nameOf(n.student_no))} ${n.tag ? `<em>${esc(n.tag)}</em>` : ''}${n.body ? esc(n.body) : ''}${n.ctx ? `<small>${esc(n.ctx)}</small>` : ''}</span><button type="button" data-i="${i}">지우기</button></li>`).join('')
+    : '<li class="none">아직 없어요</li>';
+}
+$('ob-list').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-i]'); if (!b) return;
+  const n = obsToday[+b.dataset.i]; if (!n || !confirm(`${nameOf(n.student_no)} · ${n.tag || n.body} 기록을 지울까요?`)) return;
+  try { await api.deleteNote(n.id); obsToday = obsToday.filter((x) => x !== n); drawNames(); drawToday(); } catch (err) { toast(err.message); }
+});
+$('ob-edit-save').addEventListener('click', () => {
+  const a = [...new Set($('ob-edit-t').value.split('\n').map((x) => x.trim().slice(0, 20)).filter(Boolean))].slice(0, 12);
+  if (!a.length) return;
+  localStorage.setItem(OBS_KEY, JSON.stringify(a)); $('ob-edit').open = false; drawChips(); toast('칩을 바꿨어요');
+});
+$('ob-edit-reset').addEventListener('click', () => { localStorage.removeItem(OBS_KEY); drawChips(); });
 
 // 시작: 예전 #c=코드 주소는 지우기만(코드는 로그인한 내 것으로)
 if (location.hash) history.replaceState(null, '', location.pathname + location.search);

@@ -80,3 +80,50 @@ body.rm { background: #f6f1e8; overflow: auto; height: auto; min-height: 100%; }
 /* 로그인된 교사 폰: 오늘 코드 켜고 바로 연결 */
 .rm-mine { display: block; width: 100%; max-width: 360px; margin: 14px 0 0; height: 52px; border-radius: 16px; background: #fff; border: 1px solid #e2d3bd; box-shadow: 0 5px 0 #dccbb0, 0 8px 14px rgba(58,47,37,.14); transform: translateY(-3px); font: inherit; font-weight: 700; color: #3a2f25; }
 .rm-mine:active { transform: translateY(1px); box-shadow: 0 1px 0 #dccbb0; }
+/* 067 관찰 칩 (리모컨 [관찰]): 반 → 이름(여러 명) → 칩을 누르면 바로 저장, 아래 '취소' 알림 */
+.rm-obs-btn { flex: none; background: #3a2f25; color: #fff; border-radius: 999px; padding: 5px 13px; font-size: 14px; font-weight: 700; }
+.rm-obs { position: fixed; inset: 0; z-index: 20; overflow-y: auto; background: #f6f1e8; padding: 0 14px calc(90px + env(safe-area-inset-bottom)); }
+.ob-top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 12px 2px 10px; background: #f6f1e8; }
+.ob-top > div { flex: 1; min-width: 0; font-size: 17px; color: #3a2f25; }
+.ob-ctx { display: block; font-size: 12.5px; color: #8a7b6a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ob-classes { display: flex; gap: 6px; overflow-x: auto; margin: 0 -14px 10px; padding: 0 14px 2px; scrollbar-width: none; }
+.ob-classes::-webkit-scrollbar { display: none; }
+.ob-classes button { flex: none; background: #fff; border: 1.5px solid #e2d3bd; color: #6a5a48; border-radius: 999px; padding: 6px 14px; font-size: 14px; font-weight: 700; }
+.ob-classes button.on { background: #3a2f25; border-color: #3a2f25; color: #fff; }
+.ob-names { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+.ob-names button { position: relative; background: #fff; border: 1.5px solid #e6dccb; border-radius: 12px; padding: 7px 4px 6px; font-size: 14.5px; color: #3a2f25; line-height: 1.2; -webkit-tap-highlight-color: transparent; }
+.ob-names button small { display: block; font-size: 11px; color: #9a8a78; }
+.ob-names button.on { background: #8a5a2b; border-color: #8a5a2b; color: #fff; }
+.ob-names button.on small { color: #f1e2cc; }
+.ob-names i { position: absolute; top: -5px; right: -4px; min-width: 17px; height: 17px; border-radius: 9px; background: #5f9a6e; color: #fff; font-size: 10.5px; font-style: normal; font-weight: 700; display: grid; place-items: center; padding: 0 4px; }
+.ob-names p { grid-column: 1 / -1; margin: 6px 0; color: #8a7b6a; font-size: 14px; }
+.ob-pick { display: flex; align-items: center; gap: 8px; margin: 12px 2px 6px; font-size: 13.5px; color: #8a5a2b; font-weight: 700; }
+.ob-pick span { flex: 1; }
+.ob-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ob-chips button { min-height: 50px; border-radius: 14px; background: #fff; border: 1.5px solid #e2d3bd; box-shadow: 0 4px 0 #dccbb0; transform: translateY(-2px); font-size: 15px; font-weight: 700; color: #3a2f25; padding: 4px 6px; word-break: keep-all; }
+.ob-chips button:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 1px 0 #dccbb0; }
+.ob-chips button:disabled { opacity: .4; }
+.ob-memo { display: flex; gap: 8px; margin-top: 12px; }
+.ob-memo input { flex: 1; min-width: 0; font: inherit; font-size: 15px; padding: 11px 12px; border: 1.5px solid #e2d3bd; border-radius: 12px; background: #fff; color: #3a2f25; }
+.ob-memo button, .ob-edit-b button:last-child { background: #3a2f25; color: #fff; border-radius: 12px; padding: 0 16px; font-weight: 700; }
+.ob-edit { margin-top: 10px; font-size: 14px; color: #6a5a48; }
+.ob-edit summary { cursor: pointer; color: #8a7b6a; }
+.ob-edit p { margin: 6px 0; font-size: 13px; }
+.ob-edit textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 15px; padding: 10px; border: 1.5px solid #e2d3bd; border-radius: 12px; }
+.ob-edit-b { display: flex; justify-content: space-between; margin-top: 6px; }
+.ob-edit-b button:last-child { height: 40px; }
+.ob-today { margin-top: 16px; background: #fff; border-radius: 14px; padding: 10px 12px; }
+.ob-today ul { list-style: none; margin: 0; padding: 0; }
+.ob-today li { display: flex; align-items: baseline; gap: 8px; padding: 7px 0; border-top: 1px solid #f0e8da; font-size: 14px; color: #3a2f25; }
+.ob-today li:first-child { border-top: 0; }
+.ob-today li .t { flex: none; font-size: 12px; color: #9a8a78; }
+.ob-today li .w { flex: 1; min-width: 0; }
+.ob-today li .w em { font-style: normal; background: #fbe9bf; color: #8a5a12; border-radius: 7px; padding: 1px 7px; font-size: 12.5px; font-weight: 700; margin-right: 4px; }
+.ob-today li .w small { display: block; color: #9a8a78; font-size: 12px; }
+.ob-today li button { flex: none; color: #b0402c; background: none; font-size: 13px; }
+.ob-today .none { color: #9a8a78; font-size: 13.5px; padding: 4px 0; }
+.ob-toast { position: fixed; left: 14px; right: 14px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 30; display: flex; align-items: center; gap: 10px; background: #3a2f25; color: #fff; border-radius: 14px; padding: 12px 14px; font-size: 14.5px; box-shadow: 0 8px 20px rgba(0,0,0,.2); }
+.ob-toast span { flex: 1; min-width: 0; }
+.ob-toast button { flex: none; background: #f1e9dc; color: #3a2f25; border-radius: 999px; padding: 6px 14px; font-weight: 700; }
+/* 수업 시간 칩이 있으면 '칠판과 연결됨' 글자는 숨기고(초록 점이 대신) 빈 칸만 */
+.rm-top:has(.rm-clock:not(:empty)) .rm-state { font-size: 0; }

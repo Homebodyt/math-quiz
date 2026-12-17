@@ -5,8 +5,8 @@
 // - [열기]를 누르면 바로 전체 화면(사용자 요청: 화면 가득)
 // - 연결된 문제지가 있으면 수업 모드 시작/끝(사용자 선택: 교실 컴퓨터에서도 가능) · 상태(숫자만) · 결과(문항별 정답률, 이름 없음)
 // - 선생님이 코드를 끄거나 시간이 지나면 다음 확인(5초) 때 코드 화면으로 돌아감
-import { api } from './api.js?v=66';
-import { SUBJECTS, DEFAULT_THRESHOLD } from './config.js?v=29';
+import { api } from './api.js?v=67';
+import { SUBJECTS, DEFAULT_THRESHOLD } from './config.js?v=30';
 import { esc, CHOICE_MARKS } from './grade.js';
 import { fracText, mathText, problemHtml } from './paper.js?v=15';
 import { Ink, inkTool, setInkWidth, INK_COLORS } from './ink.js?v=2';
@@ -238,7 +238,7 @@ const rmMin = (e) => { const t = (e?.notes || e?.slide?.notes || []).map((x) => 
 function rmPos() {
   const e = seq[idx]; if (!e) return null;
   if (rmDeck !== deck.id) { rmDeck = deck.id; rmT0 = Date.now(); }   // 수업 시간 재기: 칠판에서 이 자료를 연 때부터
-  const p = { title: deck.title, pg: $('pv-pg').textContent, i: idx, n: seq.length, type: e.type, label: rmLabel(e), next: rmLabel(seq[idx + 1]) || null,
+  const p = { title: deck.title, sid: deck.set?.id || null, pg: $('pv-pg').textContent, i: idx, n: seq.length, type: e.type, label: rmLabel(e), next: rmLabel(seq[idx + 1]) || null,
     phase: (deck.pages || []).length ? null : phaseOf(idx), wipe: !!wipeKey, notes: e.notes || e.slide?.notes || [], t0: rmT0,
     map: seq.length <= 60 ? seq.map((x) => [rmLabel(x), rmMin(x)]) : null };
   if (e.type === 'lc') Object.assign(p, { slide: { h: e.slide.h, kind: e.slide.kind, lines: e.slide.lines }, shown: e.shown || 0 });

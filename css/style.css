@@ -2246,3 +2246,6 @@ a.rm-btn:active { transform: scale(.97); }
   .top-links a.top-rm { padding: 4px 9px; gap: 4px; font-size: .78rem; }
   .topbar .brand { font-size: 1rem; }
 }
+/* 067 리모컨 관찰 칩: 교사 학생 창 관찰 메모의 칩 */
+.note-tag { display: inline-block; background: #fbe9bf; color: #8a5a12; border-radius: 7px; padding: 1px 7px; font-size: .78rem; font-weight: 700; }
+.note-sum { margin: 4px 0 6px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }

@@ -2522,12 +2522,16 @@ function drawEv() {
     <div class="ev-cal"><div class="pk-mon"><button type="button" data-emon="-1" aria-label="이전 달"${evf.month <= curM ? ' disabled' : ''}>‹</button><strong>${Y}년 ${M}월</strong><button type="button" data-emon="1" aria-label="다음 달">›</button></div>
     <div class="pk-week"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div><div class="pk-days">${days}</div></div>
     <p class="ttc-cap">교시</p><div class="ttc-chips">${chip('data-eper="0"', '정하지 않음', !evf.period, ' sm')}${[1, 2, 3, 4, 5, 6, 7].map((p) => chip(`data-eper="${p}"`, `${p}교시`, evf.period === p, ' sm')).join('')}</div>`;
-  // 누구에게: 비우면 모든 학생 / 학년 / 수업반 / 시간표의 원래 반
-  const hb = [...new Set((tt || []).filter((t) => /^\d{3}$/.test(t.cls_key)).map((t) => t.cls_key))].sort();
+  // 누구에게 (2026-12 사용자: 전체 · 학년은 한 줄 같은 모양, 그 아래 고른 과목의 개설반만)
+  // 개설반 = 그 과목 수업반 + 시간표에서 그 과목을 가르치는 원래 반(3-3)
   const tg = (k) => evf.targets.includes(k);
-  h += `<p class="ttc-cap">누구에게</p><div class="ttc-chips">${chip('data-etg=""', '모든 학생', !evf.targets.length)}${[1, 2, 3].map((y) => chip(`data-etg="y:${y}"`, `${y}학년 전체`, tg('y:' + y), ' sm')).join('')}</div>`
-    + (state.groups.length ? `<div class="ttc-chips ev-sub">${state.groups.map((g) => chip(`data-etg="g:${esc(g.id)}"`, gLabel(g), tg('g:' + g.id), ' sm')).join('')}</div>` : '')
-    + (hb.length ? `<div class="ttc-chips ev-sub">${hb.map((k) => chip(`data-etg="c:${k}"`, `${k[0]}-${+k.slice(1)}`, tg('c:' + k), ' sm')).join('')}</div>` : '');
+  const opened = [...state.groups.filter((g) => g.subject === evf.subject).map((g) => ['g:' + g.id, g.name]),
+    ...[...new Set((tt || []).filter((t) => t.subject === evf.subject && /^\d{3}$/.test(t.cls_key) && +t.cls_key.slice(1) > 0).map((t) => t.cls_key))].sort()
+      .map((k) => ['c:' + k, `${k[0]}-${+k.slice(1)}`])].sort((a, b) => a[1].localeCompare(b[1], 'ko', { numeric: true }));
+  h += `<p class="ttc-cap">누구에게</p><div class="ttc-chips ev-who">${chip('data-etg=""', '전체', !evf.targets.length, ' sm')}${[1, 2, 3].map((y) => chip(`data-etg="y:${y}"`, `${y}학년 전체`, tg('y:' + y), ' sm')).join('')}</div>
+    <p class="ev-subcap">${esc(SUBJ_SHORT[evf.subject] || evf.subject)} 개설반</p>`
+    + (opened.length ? `<div class="ttc-chips">${opened.map(([k, n]) => chip(`data-etg="${esc(k)}"`, n, tg(k), ' sm')).join('')}</div>`
+      : '<p class="ev-hint">이 과목 개설반이 없어요. 수업반이나 시간표에 넣으면 여기 보여요.</p>');
   // 시험 범위: 단원 · 차시 문제지 (학생 화면이 범위 유형 중 약한 것을 골라 연습으로)
   if (evf.kind === 'exam') {
     const us = (UNIT_TYPES[evf.subject] || []).map((x) => x[0]);
@@ -2545,7 +2549,7 @@ $('ev-main').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const d = b.dataset;
   if (d.kind) evf.kind = d.kind;
-  else if (d.esubj) { if (evf.subject !== d.esubj) { evf.units = []; evf.set_ids = []; } evf.subject = d.esubj; }
+  else if (d.esubj) { if (evf.subject !== d.esubj) { evf.units = []; evf.set_ids = []; evf.targets = evf.targets.filter((k) => k.startsWith('y:')); } evf.subject = d.esubj; }
   else if (d.emon) { const [y, m] = evf.month.split('-').map(Number), t = new Date(y, m - 1 + +d.emon, 1); evf.month = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`; }
   else if (d.eday) evf.day = d.eday;
   else if (d.eper != null) evf.period = +d.eper || null;

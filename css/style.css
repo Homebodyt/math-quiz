@@ -2564,3 +2564,7 @@ main.wrap > #view-login.card { width: 100%; margin: 40px auto 0; flex: none; }
 .ev-sets summary { font-size: .82rem; color: #8a5a2b; font-weight: 700; cursor: pointer; padding: 4px 0 6px; }
 .pk-days button.is-s.is-e { background: #3a2f25; color: #fff; }
 .ev-hint { display: block; font-weight: 400; font-size: .76rem; color: var(--muted); margin-top: 2px; }
+/* 일정 '누구에게': 전체 · 1~3학년 전체 한 줄 같은 크기 */
+.ev-who { flex-wrap: nowrap; gap: 5px; }
+.ev-who .ttc-chip { flex: 1 1 auto; padding-left: 6px; padding-right: 6px; white-space: nowrap; text-align: center; }
+.ev-subcap { margin: 10px 0 6px; font-size: .76rem; font-weight: 700; color: #8a5a2b; }

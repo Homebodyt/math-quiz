@@ -104,17 +104,8 @@ $('tabs').addEventListener('click', (e) => { const b = e.target.closest('button[
 $('btn-nav-home').addEventListener('click', () => go('home'));
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-tab-go]'); if (b) go(b.dataset.tabGo); });
 
-// 처음 화면: 오늘 수업(발표 코드 · 리모컨 · 오늘 쓸 문제지 [수업]) · 지금 볼 것(손이 필요한 것만) · 메뉴 카드
+// 처음 화면: 오늘 수업(발표 코드 · 리모컨 — 2026-12 사용자: 아래 문제지 3줄은 공간만 차지해 뺌, 수업 중이면 '지금 볼 것'에) · 지금 볼 것(손이 필요한 것만) · 메뉴 카드
 const homeCache = { students: null, tasks: null };
-function homeSets() {
-  const now = Date.now(), plain = state.sets.filter((s) => !s.series_step);
-  const live = plain.filter((s) => s.live_on);
-  const recent = plain.filter((s) => !s.live_on && s.live_at && now - Date.parse(s.live_at) < 14 * 864e5).sort((a, b) => b.live_at.localeCompare(a.live_at));
-  const out = [...live, ...recent].slice(0, 3);
-  // 모자라면 아직 수업 안 한 공개 학습지 · 교과서(차시 순서대로)
-  for (const s of plain.filter((x) => x.is_open && !x.live_at && ['교과서', '학습지'].includes(kindOf(x))).sort(setSort)) { if (out.length >= 3) break; if (!out.includes(s)) out.push(s); }
-  return out;
-}
 // 미도달: 최근 7일 안에 응시가 있는 가장 최근 차시(한 걸음만) — 학생 점수 < 기준
 function homeBelow() {
   const rows = state.summary.filter((r) => (r.stage || 1) === 1 && Date.now() - Date.parse(r.created_at) < 7 * 864e5);
@@ -129,9 +120,6 @@ async function renderHome() {
   const d = new Date();
   $('home-date').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})`;
   renderDayCode();
-  const hs = homeSets();
-  $('home-sets').innerHTML = hs.map((s) => `<li class="hs-row"><span class="hs-t">${esc(s.title)}</span>${s.live_on ? '<span class="hs-tag live">수업 중</span>' : `<span class="hs-tag${s.is_open ? ' open' : ''}">${s.is_open ? '공개' : '비공개'}</span>`}<button type="button" class="hs-btn${s.live_on ? ' on' : ''}" data-home-live="${esc(s.id)}">${s.live_on ? '수업 화면' : '수업'}</button></li>`).join('')
-    + `<li class="hs-more"><button type="button" class="link small" data-tab-go="sets">문제지 전체 ›</button></li>`;
   drawHomeRest();
   if (!isViewer()) api.listStudents().then((x) => { homeCache.students = x; drawHomeRest(); }, () => {});
   api.listTasks().then((x) => { homeCache.tasks = x; tkState.tasks = x; drawHomeRest(); }, () => {});

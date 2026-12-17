@@ -2500,3 +2500,8 @@ main.wrap > #view-login.card { width: 100%; margin: 40px auto 0; flex: none; }
 .home-today .home-live .hd-row { border-top: 1px solid #efe6d8; padding: 8px 2px; }
 /* 메뉴 카드 안 왼쪽 여백 = 오늘 수업 카드 안 여백(20px) — 2026-12 사용자: 왼쪽 줄 맞추기 */
 #home-menu .hm-card { padding-left: 20px; padding-right: 18px; }
+/* 메뉴 카드 그림 = 교실 화면 연결 마크 모양(모래색 동그라미), 오른쪽 여백도 오늘 수업 카드와 같게(20px) */
+#home-menu .hm-card { padding-right: 20px; }
+#home-menu .hm-ic, #home-menu .hm-card.main .hm-ic { width: 40px; height: 40px; background: #b9895a; }
+#home-menu .hm-ic svg { width: 30px; height: 30px; display: block; }
+#home-menu .hm-card.main .hm-ic { box-shadow: 0 0 0 2px #54453a; }

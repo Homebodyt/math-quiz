@@ -126,13 +126,13 @@ async function renderHome() {
   if (!isViewer()) api.listStudents().then((x) => { homeCache.students = x; drawHomeRest(); }, () => {});
   api.listTasks().then((x) => { homeCache.tasks = x; tkState.tasks = x; drawHomeRest(); }, () => {});
 }
-// 메뉴 카드 그림(선 그림, currentColor)
-const HM_SVG = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+// 메뉴 카드 그림 — 교실 화면 연결 마크(RM_MARK)와 같은 모양: 모래색 동그라미 안 아이보리 물건 + 진한 갈색 선 (2026-12 사용자: 일관성)
+const HM_SVG = (d) => `<svg viewBox="0 0 100 100">${d}</svg>`;
 const HM_IC = {
-  dash: HM_SVG('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
-  sets: HM_SVG('<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12h6M10 16h6"/><path d="M4 7v14h11" opacity=".5"/>'),
-  tasks: HM_SVG('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.8h6V4M9 11l2 2 4-4M9 17h6"/>'),
-  students: HM_SVG('<circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/>'),
+  dash: HM_SVG('<rect x="12" y="16" width="62" height="50" rx="6" fill="#fbf7f0" stroke="#3a2f25" stroke-width="5"/><path d="M26 54V44M38 54V34M50 54V39M62 54V27" stroke="#3a2f25" stroke-width="6" stroke-linecap="round"/><path d="M30 76H56" stroke="#3a2f25" stroke-width="5" stroke-linecap="round"/><circle cx="72" cy="70" r="13" fill="#3a2f25" stroke="#b9895a" stroke-width="3"/><path d="M82 80l9 9" stroke="#3a2f25" stroke-width="7" stroke-linecap="round"/><circle cx="72" cy="70" r="6.5" fill="#fbf7f0"/>'),
+  sets: HM_SVG('<rect x="30" y="10" width="48" height="62" rx="5" fill="#fbf7f0" stroke="#3a2f25" stroke-width="4" opacity=".55"/><path d="M20 22h34l12 12v54H20z" fill="#fbf7f0" stroke="#3a2f25" stroke-width="5" stroke-linejoin="round"/><path d="M54 22v12h12" fill="none" stroke="#3a2f25" stroke-width="4.5" stroke-linejoin="round"/><path d="M30 50h26M30 62h26M30 74h16" stroke="#3a2f25" stroke-width="4.5" stroke-linecap="round"/>'),
+  tasks: HM_SVG('<rect x="20" y="18" width="56" height="70" rx="7" fill="#fbf7f0" stroke="#3a2f25" stroke-width="5"/><rect x="34" y="10" width="28" height="15" rx="5" fill="#3a2f25" stroke="#b9895a" stroke-width="3"/><path d="M34 52l9 9 17-19" fill="none" stroke="#3a2f25" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M34 75h28" stroke="#3a2f25" stroke-width="4.5" stroke-linecap="round"/>'),
+  students: HM_SVG('<path d="M50.0 24.0 L56.6 16.7 L63.0 18.6 L64.4 28.4 L68.4 31.6 L78.3 31.1 L81.4 37.0 L75.5 44.9 L76.0 50.0 L83.3 56.6 L81.4 63.0 L71.6 64.4 L68.4 68.4 L68.9 78.3 L63.0 81.4 L55.1 75.5 L50.0 76.0 L43.4 83.3 L37.0 81.4 L35.6 71.6 L31.6 68.4 L21.7 68.9 L18.6 63.0 L24.5 55.1 L24.0 50.0 L16.7 43.4 L18.6 37.0 L28.4 35.6 L31.6 31.6 L31.1 21.7 L37.0 18.6 L44.9 24.5Z" fill="#fbf7f0" stroke="#3a2f25" stroke-width="5" stroke-linejoin="round"/><circle cx="50" cy="50" r="10" fill="#3a2f25"/>'),
 };
 function drawHomeRest() {
   if (state.tab !== 'home') return;
@@ -142,7 +142,7 @@ function drawHomeRest() {
   $('home-live').innerHTML = state.sets.filter((x) => x.live_on).map((s) => `<button type="button" class="hd-row" data-home-live="${esc(s.id)}"><span class="hd-tag live">수업 중</span><span class="hd-t">${esc(s.title)}</span>›</button>`).join('');
   const open = state.sets.filter((x) => x.is_open && !x.series_step).length, closed = state.sets.filter((x) => !x.is_open && !x.series_step).length;
   const cards = [
-    ['dash', '분석', below?.low && below.set ? `${below.set.title} · 미도달 ${below.low}명` : '차시별 · 유형별 · 학생별', true],
+    ['dash', '분석', below?.low && below.set ? `미도달 ${below.low}명 · ${below.set.title}` : '차시별 · 유형별 · 학생별', true],
     ['sets', '문제지 · 자료', isViewer() ? `문제지 ${open}개` : `공개 ${open} · 비공개 ${closed} · 문제 은행 · 수업 자료`],
     ['tasks', '수행평가', homeCache.tasks ? `받는 중 ${tasks.filter(tkOpen).length}개 · 전체 ${tasks.length}개` : '제출 받기 · 현황'],
     ['students', '설정', `${stu ? `학생 ${stu.length}명 · ` : '학생 명단 · '}수업반 ${state.groups.length}개 · 동료 교사 · 드라이브`, false, newStu],

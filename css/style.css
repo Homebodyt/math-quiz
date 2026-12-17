@@ -2443,3 +2443,18 @@ html { word-break: keep-all; overflow-wrap: break-word; text-wrap: pretty; }
 .tts { padding-left: 0; padding-right: 0; }
 .tts u { letter-spacing: -.03em; }
 .ttn-l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 오늘 수업 카드 안 코드 줄은 '아래 보조 줄'로 (2026-12 사용자: 시간표와 붙이니 이상함 — 진한 칸이 둘 · 베이지 칸이 또 있어 무게가 셋으로 나뉨)
+   → 바탕 · 큰 버튼 없이 위 가는 선 + 작은 마크 + 한 줄 글 + 작은 알약 버튼 하나 */
+.home-today .day-code, .home-today .day-code.on { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 2px 0; background: none; border-radius: 0; border-top: 1px solid #efe6d8; }
+.home-today .tt-today:empty + .day-code { border-top: 0; padding-top: 2px; }
+.home-today .dc-em { width: 34px; height: 34px; box-shadow: none; flex: none; }
+.home-today .dc-em svg { width: 26px; height: 26px; }
+.home-today .dc-txt { flex: 1; min-width: 0; }
+.home-today .dc-t { font-size: .88rem; }
+.home-today .day-code .dc-lab { font-size: .74rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-today .day-code.on .deck-code { font-size: 1.05rem; letter-spacing: .06em; line-height: 1.2; }
+.home-today .dc-off { display: inline; padding: 0; border: 0; background: none; color: #8a5a2b; font-size: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.home-today .dc-on, .home-today .day-code a.rm-btn { flex: none; grid-column: auto; margin: 0; padding: 7px 14px; font-size: .84rem; border-radius: 999px; background: #fff; color: #3a2f25; border: 1.5px solid #3a2f25; }
+.home-today .dc-row { display: flex; align-items: baseline; gap: 8px; }
+.home-today .dc-off { font-size: .76rem; }
+.home-today .dc-on, .home-today .day-code a.rm-btn { padding: 6px 13px; }

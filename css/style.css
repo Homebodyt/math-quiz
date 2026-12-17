@@ -2491,3 +2491,8 @@ main.wrap > #view-login.card { width: 100%; margin: 40px auto 0; flex: none; }
 #home-menu .hm-dot { position: static; flex: none; }
 .sub-chips { flex-wrap: wrap; }
 .sub-chips button { white-space: nowrap; }
+/* 1~7교시 칸 세로 약 10% 줄이기(2026-12 사용자) — 글자 크기 그대로, 위아래 여백 · 줄 간격만 */
+.tt-strip { margin: 7px 0 7px; }
+.tts { padding-top: 4px; padding-bottom: 4px; }
+.tts > * { line-height: 1.42; }
+.tts s { margin-top: 0; }

@@ -2498,3 +2498,5 @@ main.wrap > #view-login.card { width: 100%; margin: 40px auto 0; flex: none; }
 .tts s { margin-top: 0; }
 /* 오늘 수업 카드 안 '수업 중' 줄(2026-12, 예전 '지금 볼 것' 카드에서 옮김) */
 .home-today .home-live .hd-row { border-top: 1px solid #efe6d8; padding: 8px 2px; }
+/* 메뉴 카드 안 왼쪽 여백 = 오늘 수업 카드 안 여백(20px) — 2026-12 사용자: 왼쪽 줄 맞추기 */
+#home-menu .hm-card { padding-left: 20px; padding-right: 18px; }

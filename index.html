@@ -6,7 +6,7 @@
   <title>수학 한 걸음</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
   <link rel="stylesheet" href="css/concept.css?v=1">
-  <link rel="stylesheet" href="css/style.css?v=182">
+  <link rel="stylesheet" href="css/style.css?v=184">
   <!-- 주소가 …/math-quiz/ 로 끝나면 …/index.html 로 (설치한 앱 범위가 index.html 이라서) -->
   <script>if (location.pathname.endsWith('/')) history.replaceState(null, '', location.pathname + 'index.html' + location.search + location.hash);</script>
   <link rel="manifest" href="manifest-student.webmanifest?v=4">
@@ -33,18 +33,14 @@
       <div class="login-emblem" aria-hidden="true"><svg class="emblem-curve" viewBox="6 8 52 46" aria-hidden="true"><path d="M12.0 41.1 L13.4 45.8 L14.9 48.5 L16.3 49.8 L17.7 49.8 L19.1 48.9 L20.6 47.5 L22.0 45.6 L23.4 43.6 L24.9 41.5 L26.3 39.6 L27.7 38.0 L29.1 36.8 L30.6 35.9 L32.0 35.4 L33.4 35.4 L34.9 35.8 L36.3 36.5 L37.7 37.3 L39.1 38.3 L40.6 39.2 L42.0 39.8 L43.4 39.9 L44.9 39.3 L46.3 37.7 L47.7 34.7 L49.1 30.0 L50.6 23.2 L52.0 14.0" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="52.0" cy="14.0" r="5.2" fill="currentColor"/></svg></div>
       <h1>수학 한 걸음</h1>
       <p class="login-sub">학번 · 이름 · 비밀번호로 시작하세요</p>
-      <form id="form-login">
-        <div class="row">
-          <label class="field"><span>학번</span><input id="in-no" type="text" placeholder="예: 20203" inputmode="numeric" maxlength="20" required autocomplete="off"></label>
-          <label class="field"><span>이름</span><input id="in-name" type="text" placeholder="홍길동" maxlength="30" required autocomplete="off"></label>
-        </div>
-        <label class="field"><span>비밀번호</span>
-          <input id="in-pin" class="pin-input" type="password" placeholder="숫자 4자리" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off"></label>
+      <form id="form-login" class="fl-form">
+        <label class="fl"><svg class="fl-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="3"/><circle cx="9" cy="11" r="2.2"/><path d="M5.8 16c.6-1.5 1.8-2.3 3.2-2.3s2.6.8 3.2 2.3M14.5 10h3.5M14.5 13.5h3.5"/></svg><input id="in-no" type="text" placeholder=" " inputmode="numeric" maxlength="20" required autocomplete="off"><span class="fl-lb">학번 (예: 20203)</span></label>
+        <label class="fl"><svg class="fl-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg><input id="in-name" type="text" placeholder=" " maxlength="30" required autocomplete="off"><span class="fl-lb">이름</span></label>
+        <label class="fl"><svg class="fl-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg><input id="in-pin" class="pin-input" type="password" placeholder=" " inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off"><span class="fl-lb">비밀번호 (숫자 4자리)</span><button type="button" class="fl-eye" aria-label="비밀번호 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path class="fl-slash" d="M4 4l16 16"/></svg></button></label>
         <div id="pin-new-box" class="notice hidden">
           <strong>처음 오셨네요!</strong> 방금 입력한 숫자가 내 비밀번호가 됩니다. 잊지 않도록 한 번 더 입력하세요.
           <div class="small muted" style="margin-top:4px">1234, 0000, 학번 숫자, 생일처럼 친구가 맞힐 수 있는 숫자는 피하세요.</div>
-          <label class="field"><span>한 번 더</span>
-            <input id="in-pin2" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off"></label>
+          <label class="fl"><svg class="fl-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg><input id="in-pin2" class="pin-input" type="password" placeholder=" " inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off"><span class="fl-lb">비밀번호 한 번 더</span></label>
         </div>
         <label class="remember"><input id="in-remember" type="checkbox"> 비밀번호 기억하기 <span class="muted">(내 기기일 때만 · 30일)</span></label>
         <button id="btn-login" class="primary" type="submit">시작하기</button>
@@ -416,6 +412,6 @@
       <p id="st-note" class="muted small"></p>
     </div>
   </dialog>
-  <script type="module" src="js/student.js?v=141"></script>
+  <script type="module" src="js/student.js?v=142"></script>
 </body>
 </html>

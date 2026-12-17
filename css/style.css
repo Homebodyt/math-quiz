@@ -2325,33 +2325,30 @@ body.rm-open { overflow: hidden; }
 /* 동료 교사: 이름 + 처음 비밀번호 (070) */
 .col-form #col-name { flex: .7; }
 .col-acts { margin-left: auto; display: inline-flex; gap: 6px; }
-/* 교무실 로그인: 떠오르는 글자 + 아이콘 + 비밀번호 보기 (2026-12 사용자가 고름) */
-#view-login .fl-form .fl { display: block; position: relative; margin: 0 0 12px; }
+/* 로그인: 떠오르는 글자 + 아이콘 + 비밀번호 보기 (2026-12 사용자가 고름, 교무실 · 학생 · 리모컨 같게) */
+#view-login .fl-form .fl { display: block; position: relative; margin: 0 0 12px; text-align: left; }
 #view-login .fl-form .fl input {
-  display: block; width: 100%; box-sizing: border-box; height: 56px; margin: 0; padding: 18px 46px 0 46px;
-  border: 1.5px solid #e4d9c7; border-radius: 16px; background: #fffdf9; font-size: 1rem; color: var(--text);
+  display: block; width: 100%; max-width: none; box-sizing: border-box; height: 56px; margin: 0; padding: 18px 46px 0 46px;
+  border: 1.5px solid #e4d9c7; border-radius: 16px; background: #fffdf9; font: inherit; font-size: 1rem; color: #3a2f25; outline: none;
   transition: border-color .15s, box-shadow .15s, background .15s;
 }
+#view-login .fl-form .fl input.pin-input { letter-spacing: .3em; }
 #view-login .fl-form .fl input:focus { border-color: #8a5a2b; background: #fff; box-shadow: 0 0 0 4px rgba(138, 90, 43, .12); }
-#view-login .fl-form .fl-lb {
-  position: absolute; left: 47px; top: 17px; font-size: 1rem; color: #a99d8a; pointer-events: none;
-  transition: top .15s, font-size .15s, color .15s;
-}
-#view-login .fl-form .fl input:focus + .fl-lb, #view-login .fl-form .fl input:not(:placeholder-shown) + .fl-lb {
-  top: 8px; font-size: .72rem; font-weight: 700; color: #9b8b76;
-}
+#view-login .fl-form .fl-lb { position: absolute; left: 47px; top: 17px; line-height: 1.2; font-size: 1rem; font-weight: 400; color: #a99d8a; pointer-events: none; transition: top .15s, font-size .15s, color .15s; white-space: nowrap; }
+#view-login .fl-form .fl input:focus + .fl-lb, #view-login .fl-form .fl input:not(:placeholder-shown) + .fl-lb { top: 8px; font-size: .72rem; font-weight: 700; color: #9b8b76; }
 #view-login .fl-form .fl input:focus + .fl-lb { color: #8a5a2b; }
 #view-login .fl-form .fl-ic { position: absolute; left: 15px; top: 17px; width: 22px; height: 22px; fill: none; stroke: #b3a690; stroke-width: 1.8; stroke-linecap: round; pointer-events: none; }
 #view-login .fl-form .fl:focus-within .fl-ic { stroke: #8a5a2b; }
-#view-login .fl-form .fl-eye { position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; margin: 0; padding: 10px; border: none; border-radius: 12px; background: none; box-shadow: none; }
-#view-login .fl-form .fl-eye svg { width: 24px; height: 24px; fill: none; stroke: #a99d8a; stroke-width: 1.8; stroke-linecap: round; }
+#view-login .fl-form .fl-eye { position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; min-height: 0; margin: 0; padding: 10px; border: none; border-radius: 12px; background: none; box-shadow: none; transform: none; }
+#view-login .fl-form .fl-eye svg { display: block; width: 24px; height: 24px; fill: none; stroke: #a99d8a; stroke-width: 1.8; stroke-linecap: round; }
 #view-login .fl-form .fl-eye .fl-slash { display: none; }
 #view-login .fl-form .fl-eye.on svg { stroke: #8a5a2b; }
 #view-login .fl-form .fl-eye.on .fl-slash { display: inline; }
-#view-login .fl-form button.primary { height: 54px; padding: 0; margin-top: 6px; border-radius: 16px; box-shadow: 0 4px 0 #241c15; transition: background .15s, box-shadow .15s; }
+#view-login .fl-form button.primary { display: block; width: 100%; height: 54px; padding: 0; margin: 6px 0 0; border: none; border-radius: 16px; background: #3a2f25; color: #fff; font: inherit; font-size: 1rem; font-weight: 700; letter-spacing: .04em; box-shadow: 0 4px 0 #241c15; transform: none; transition: background .15s, box-shadow .15s; }
 #view-login .fl-form button.primary::after { content: ''; }
 #view-login .fl-form button.primary:active { transform: translateY(3px); box-shadow: 0 1px 0 #241c15; }
 #view-login .fl-form:invalid button.primary { background: #cfc4b2; box-shadow: 0 4px 0 #b9ad99; color: #fff; }
+#view-login .fl-form .notice .fl { margin: 10px 0 2px; }
 /* 로그인 카드는 세로 줄이기에서 뺌 (로고가 제목을 가렸음) */
 body:has(#view-login) main #view-login.card { padding-top: 50px; padding-bottom: 20px; }
 /* 한글은 낱말(띄어쓰기) 단위로 줄바꿈 — '넣으세/요' · '점수/는'처럼 낱말 중간에서 끊기지 않게 (2026-12 사용자) */

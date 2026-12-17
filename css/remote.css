@@ -139,3 +139,31 @@ body.in-app .rm-back { display: block; }
 /* 069 [빈 화면]: 이전 · 다음 사이 작게, 켜져 있으면 갈색 */
 #rm-wipe { flex: .8; font-size: 15px; padding: 0 6px; white-space: nowrap; }
 #rm-wipe.on { background: #8a5a2b; color: #fff; border-color: #8a5a2b; box-shadow: 0 5px 0 #5e3d1d, 0 8px 14px rgba(58,47,37,.18); }
+
+/* 로그인: 교무실과 같은 모양 (떠오르는 글자 + 아이콘 + 비밀번호 보기) */
+#rm-login.fl-form { display: block; gap: 0; }
+#rm-login.fl-form .fl { display: block; position: relative; margin: 0 0 12px; text-align: left; }
+#rm-login.fl-form .fl input {
+  display: block; width: 100%; max-width: none; box-sizing: border-box; height: 56px; margin: 0; padding: 18px 46px 0 46px;
+  border: 1.5px solid #e4d9c7; border-radius: 16px; background: #fffdf9; font: inherit; font-size: 1rem; color: #3a2f25; outline: none;
+  transition: border-color .15s, box-shadow .15s, background .15s;
+}
+#rm-login.fl-form .fl input.pin-input { letter-spacing: .3em; }
+#rm-login.fl-form .fl input:focus { border-color: #8a5a2b; background: #fff; box-shadow: 0 0 0 4px rgba(138, 90, 43, .12); }
+#rm-login.fl-form .fl-lb { position: absolute; left: 47px; top: 17px; font-size: 1rem; font-weight: 400; color: #a99d8a; pointer-events: none; transition: top .15s, font-size .15s, color .15s; white-space: nowrap; }
+#rm-login.fl-form .fl input:focus + .fl-lb, #rm-login.fl-form .fl input:not(:placeholder-shown) + .fl-lb { top: 8px; font-size: .72rem; font-weight: 700; color: #9b8b76; }
+#rm-login.fl-form .fl input:focus + .fl-lb { color: #8a5a2b; }
+#rm-login.fl-form .fl-ic { position: absolute; left: 15px; top: 17px; width: 22px; height: 22px; fill: none; stroke: #b3a690; stroke-width: 1.8; stroke-linecap: round; pointer-events: none; }
+#rm-login.fl-form .fl:focus-within .fl-ic { stroke: #8a5a2b; }
+#rm-login.fl-form .fl-eye { position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; min-height: 0; margin: 0; padding: 10px; border: none; border-radius: 12px; background: none; box-shadow: none; transform: none; }
+#rm-login.fl-form .fl-eye svg { display: block; width: 24px; height: 24px; fill: none; stroke: #a99d8a; stroke-width: 1.8; stroke-linecap: round; }
+#rm-login.fl-form .fl-eye .fl-slash { display: none; }
+#rm-login.fl-form .fl-eye.on svg { stroke: #8a5a2b; }
+#rm-login.fl-form .fl-eye.on .fl-slash { display: inline; }
+#rm-login.fl-form .fl-go { display: block; width: 100%; height: 54px; padding: 0; margin: 6px 0 0; border: none; border-radius: 16px; background: #3a2f25; color: #fff; font: inherit; font-size: 1rem; font-weight: 700; letter-spacing: .04em; box-shadow: 0 4px 0 #241c15; transform: none; transition: background .15s, box-shadow .15s; }
+#rm-login.fl-form .fl-go::after { content: ''; }
+#rm-login.fl-form .fl-go:active { transform: translateY(3px); box-shadow: 0 1px 0 #241c15; }
+#rm-login.fl-form:invalid .fl-go { background: #cfc4b2; box-shadow: 0 4px 0 #b9ad99; color: #fff; }
+#rm-login.fl-form .fl-lb { font-size: 16px; line-height: 1.2; }
+#rm-login.fl-form .fl input:focus + .fl-lb, #rm-login.fl-form .fl input:not(:placeholder-shown) + .fl-lb { font-size: 11.5px; }
+#rm-login.fl-form .fl input, #rm-login.fl-form .fl-go { font-size: 16px; }

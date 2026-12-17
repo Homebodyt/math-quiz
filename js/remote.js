@@ -44,6 +44,11 @@ $('rm-mine').addEventListener('click', async () => {
   catch (err) { $('rm-err').textContent = err.message; }
   finally { b.disabled = false; }
 });
+// 비밀번호 보기 (눈 모양)
+document.querySelectorAll('.fl-eye').forEach((b) => b.addEventListener('click', () => {
+  const i = b.parentElement.querySelector('input'); const on = i.type === 'password';
+  i.type = on ? 'text' : 'password'; b.classList.toggle('on', on); b.setAttribute('aria-label', on ? '비밀번호 숨기기' : '비밀번호 보기');
+}));
 $('rm-login').addEventListener('submit', async (e) => {
   e.preventDefault(); $('rm-go').disabled = true; $('rm-err').textContent = '';
   try { await api.signIn($('rm-email').value.trim(), $('rm-pw').value); $('rm-pw').value = ''; await home(); }

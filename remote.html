@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
   <link rel="stylesheet" href="css/concept.css?v=2">
   <link rel="stylesheet" href="css/present.css?v=44">
-  <link rel="stylesheet" href="css/remote.css?v=10">
+  <link rel="stylesheet" href="css/remote.css?v=13">
 </head>
 <body class="rm">
   <!-- 065 폰 리모컨: 교실 컴퓨터(칠판)에 띄운 교실 화면을 따라가며 판서 메모 · 예제 정답을 보고, ◀ ▶로 넘김. 칠판에는 안 나옴 -->
@@ -19,10 +19,10 @@
     <button type="button" id="rm-back" class="rm-back">‹ 교무실로</button>
     <h1>폰 리모컨</h1>
     <p id="rm-msg">확인 중…</p>
-    <form id="rm-login" class="rm-login hidden">
-      <input id="rm-email" type="text" required autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="이메일 또는 이름" aria-label="이메일 또는 이름">
-      <input id="rm-pw" type="password" required autocomplete="current-password" placeholder="비밀번호" aria-label="비밀번호">
-      <button type="submit" id="rm-go" class="rm-mine">로그인</button>
+    <form id="rm-login" class="rm-login fl-form hidden">
+      <label class="fl"><svg class="fl-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg><input id="rm-email" type="text" placeholder=" " required autocomplete="username" autocapitalize="off" spellcheck="false"><span class="fl-lb">이메일 또는 이름</span></label>
+      <label class="fl"><svg class="fl-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg><input id="rm-pw" type="password" placeholder=" " required autocomplete="current-password"><span class="fl-lb">비밀번호</span><button type="button" class="fl-eye" aria-label="비밀번호 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path class="fl-slash" d="M4 4l16 16"/></svg></button></label>
+      <button type="submit" id="rm-go" class="fl-go">로그인</button>
     </form>
     <button type="button" id="rm-mine" class="rm-mine hidden"></button>
     <p id="rm-err" class="rm-err" role="alert"></p>
@@ -67,6 +67,6 @@
     <div class="ob-today"><div class="rm-cap">오늘 기록 <span id="ob-n"></span></div><ul id="ob-list"></ul></div>
   </section>
   <div id="ob-toast" class="ob-toast hidden" role="status"><span id="ob-toast-t"></span><button type="button" id="ob-undo">취소</button></div>
-  <script type="module" src="js/remote.js?v=15"></script>
+  <script type="module" src="js/remote.js?v=16"></script>
 </body>
 </html>

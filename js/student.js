@@ -72,6 +72,11 @@ async function ensureConsent(no, name, pin) {
 
 // ---------------- 로그인 ----------------
 let pendingNew = false;
+// 비밀번호 보기 (눈 모양)
+document.querySelectorAll('.fl-eye').forEach((b) => b.addEventListener('click', () => {
+  const i = b.parentElement.querySelector('input'); const on = i.type === 'password';
+  i.type = on ? 'text' : 'password'; b.classList.toggle('on', on); b.setAttribute('aria-label', on ? '비밀번호 숨기기' : '비밀번호 보기');
+}));
 $('form-login').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   $('login-error').textContent = '';

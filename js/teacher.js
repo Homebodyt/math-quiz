@@ -77,9 +77,10 @@ document.addEventListener('mousemove', (e) => {
 // ---------------- 화면 이동 (2026-12 사용자와 고름: 위 탭 줄 대신 처음 화면 + 카드) ----------------
 // 폰: 처음 화면 카드를 누르면 그 화면 + 위 [‹ 처음 화면] 줄, 뒤로 버튼 = 처음 화면. 넓은 화면: #tabs가 왼쪽 메뉴
 const VIEWS = ['home', 'dash', 'sets', 'students', 'classes', 'bank', 'decks', 'tasks', 'settings'];
-const VIEW_NAME = { dash: '분석', sets: '문제지', students: '학생 · 수업반', classes: '학생 · 수업반', bank: '자료', decks: '자료', tasks: '수행평가', settings: '설정' };
-const NAV_OF = { classes: 'students', decks: 'bank' };   // 탭 안 작은 칩(학생 명단 | 수업반 · 문제 은행 | 수업 자료)
-const OWNER_VIEWS = ['students', 'classes', 'bank', 'decks', 'settings'];   // 동료 교사(보기 권한)는 못 봄
+const VIEW_NAME = { dash: '분석', sets: '문제지 · 자료', bank: '문제지 · 자료', decks: '문제지 · 자료', students: '설정', classes: '설정', settings: '설정', tasks: '수행평가' };
+// 2026-12 사용자: 메뉴 카드 4개 한 줄씩 — 문제지 · 자료 = [문제지|문제 은행|수업 자료], 설정 = [학생 명단|수업반|동료 교사 · 드라이브]
+const NAV_OF = { bank: 'sets', decks: 'sets', classes: 'students', settings: 'students' };
+const OWNER_VIEWS = ['students', 'classes', 'bank', 'decks', 'settings'];   // 동료 교사(보기 권한)는 못 봄 → 문제지 · 자료는 문제지만(칩 숨김), 설정 카드 없음
 function setTab(tab) {
   if (!VIEWS.includes(tab) || (isViewer() && OWNER_VIEWS.includes(tab))) tab = 'home';
   state.tab = tab;
@@ -125,6 +126,14 @@ async function renderHome() {
   if (!isViewer()) api.listStudents().then((x) => { homeCache.students = x; drawHomeRest(); }, () => {});
   api.listTasks().then((x) => { homeCache.tasks = x; tkState.tasks = x; drawHomeRest(); }, () => {});
 }
+// 메뉴 카드 그림(선 그림, currentColor)
+const HM_SVG = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const HM_IC = {
+  dash: HM_SVG('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
+  sets: HM_SVG('<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12h6M10 16h6"/><path d="M4 7v14h11" opacity=".5"/>'),
+  tasks: HM_SVG('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.8h6V4M9 11l2 2 4-4M9 17h6"/>'),
+  students: HM_SVG('<circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/>'),
+};
 function drawHomeRest() {
   if (state.tab !== 'home') return;
   const todo = [], below = homeBelow(), stu = homeCache.students, tasks = homeCache.tasks || [];
@@ -138,13 +147,11 @@ function drawHomeRest() {
   const open = state.sets.filter((x) => x.is_open && !x.series_step).length, closed = state.sets.filter((x) => !x.is_open && !x.series_step).length;
   const cards = [
     ['dash', '분석', below ? `최근 차시 미도달 ${below.low}명` : '차시별 · 유형별 · 학생별', true],
-    ['sets', '문제지', `공개 ${open} · 비공개 ${closed}`],
-    ['students', '학생 · 수업반', `${stu ? `${stu.length}명 · ` : ''}수업반 ${state.groups.length}개`, false, newStu],
-    ['bank', '자료', `문제 은행 · 수업 자료`],
+    ['sets', '문제지 · 자료', isViewer() ? `문제지 ${open}개` : `공개 ${open} · 비공개 ${closed} · 문제 은행 · 수업 자료`],
     ['tasks', '수행평가', homeCache.tasks ? `받는 중 ${tasks.filter(tkOpen).length}개 · 전체 ${tasks.length}개` : '제출 받기 · 현황'],
-    ['settings', '설정', '동료 교사 · 드라이브'],
+    ['students', '설정', `${stu ? `학생 ${stu.length}명 · ` : '학생 명단 · '}수업반 ${state.groups.length}개 · 동료 교사 · 드라이브`, false, newStu],
   ].filter(([t]) => !(isViewer() && OWNER_VIEWS.includes(t)));
-  $('home-menu').innerHTML = cards.map(([t, name, sub, main, dot]) => `<button type="button" class="hm-card${main ? ' main' : ''}" data-tab-go="${t}"><b>${name}</b><span>${esc(sub)}</span>${dot ? `<i class="hm-dot">${dot}</i>` : ''}</button>`).join('');
+  $('home-menu').innerHTML = cards.map(([t, name, sub, main, dot]) => `<button type="button" class="hm-card${main ? ' main' : ''}" data-tab-go="${t}"><i class="hm-ic">${HM_IC[t]}</i><span class="hm-tx"><b>${name}</b><span>${esc(sub)}</span></span>${dot ? `<i class="hm-dot">${dot}</i>` : ''}<i class="hm-go">›</i></button>`).join('');
 }
 $('tab-home').addEventListener('click', (e) => {
   const lv = e.target.closest('[data-home-live]'); if (lv) { openLive(lv.dataset.homeLive); return; }
@@ -1935,7 +1942,7 @@ function goHome() {
 $('brand-home').addEventListener('click', goHome);
 $('brand-home').addEventListener('keydown', (e) => { if (e.key === 'Enter') goHome(); });
 
-// 휴대폰 뒤로 버튼: 수업반 · 수업 자료 → 학생 · 자료, 다른 화면 → 처음 화면, 처음 화면에서는 '종료할까요?'
+// 휴대폰 뒤로 버튼: 칩 화면(문제 은행 · 수업 자료 → 문제지, 수업반 · 동료 교사 → 학생 명단), 다른 화면 → 처음 화면, 처음 화면에서는 '종료할까요?'
 setupBack(() => {
   if (rmIsOpen()) { if (!$('rm-frame')?.contentWindow?.rmBack?.()) closeRemote(); return true; }
   if ($('tabs').classList.contains('hidden')) return false;   // 로그인 전

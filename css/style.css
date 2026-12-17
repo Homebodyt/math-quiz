@@ -2477,3 +2477,17 @@ main.wrap > #view-login.card { width: 100%; margin: 40px auto 0; flex: none; }
 .ttc-chips.lets .ttc-chip { padding: 8px 0; text-align: center; }
 .ttc-chips + .ttc-chips { margin-top: 6px; }
 .ttc-chips.nums.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+/* 교사 처음 화면 메뉴: 카드 4개 한 줄씩(2026-12 사용자: 학생 · 수업반은 설정 안, 문제지 · 자료는 한 탭) */
+#home-menu { grid-template-columns: 1fr; gap: 8px; }
+@media (min-width: 700px) { #home-menu { grid-template-columns: 1fr 1fr; } }
+#home-menu .hm-card { flex-direction: row; align-items: center; gap: 12px; min-height: 0; padding: 11px 14px; }
+#home-menu .hm-ic { flex: none; width: 38px; height: 38px; border-radius: 50%; background: #f3ebdf; color: #8a5a2b; display: grid; place-items: center; font-style: normal; }
+#home-menu .hm-card.main .hm-ic { background: #54453a; color: #f1e9dc; }
+#home-menu .hm-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: inherit; color: inherit; }
+#home-menu .hm-tx span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#home-menu .hm-go { flex: none; font-style: normal; font-size: 1.3rem; color: #b9a68f; line-height: 1; }
+#home-menu .hm-card.main .hm-go { color: #e2d3bd; }
+#home-menu .hm-dot { position: static; flex: none; }
+.sub-chips { flex-wrap: wrap; }
+.sub-chips button { white-space: nowrap; }

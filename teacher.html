@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>수학 한 걸음 교무실</title>
   <link rel="stylesheet" href="fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="css/style.css?v=190">
+  <link rel="stylesheet" href="css/style.css?v=191">
   <link rel="manifest" href="manifest-teacher.webmanifest?v=7">
   <link rel="icon" href="icons/teacher-192.png?v=4">
   <link rel="apple-touch-icon" href="icons/teacher-192.png?v=4">
@@ -326,14 +326,7 @@
     <form id="form-ttc" method="dialog">
       <div class="dlg-body">
         <h2 id="ttc-title"></h2>
-        <div id="ttc-groups"></div>
-        <div id="ttc-own" class="ttc-own hidden">
-          <label class="field auto"><span>과목</span><select id="ttc-subj"></select></label>
-          <label class="field"><span>반</span><input id="ttc-cls" type="text" maxlength="20" placeholder="예: 보충반 · 2-3반"></label>
-        </div>
-        <p class="ttc-cap">교실 <span class="muted">(반 이름과 다를 때만)</span></p>
-        <input id="ttc-room" type="text" maxlength="20" placeholder="예: 3-5 · 수학실" autocomplete="off">
-        <div id="ttc-rooms" class="ttc-chips"></div>
+        <div id="ttc-main"></div>
         <div id="ttc-error" class="error"></div>
       </div>
       <div class="dlg-foot">
@@ -558,7 +551,7 @@
   </dialog>
 
   <div id="tooltip" class="tooltip hidden" role="tooltip"></div>
-  <script type="module" src="js/teacher.js?v=139"></script>
+  <script type="module" src="js/teacher.js?v=140"></script>
 <!-- 2026-12 사용자: 리모컨이 새 창으로 열려 불편 → 앱 안에 겹쳐 엶, [나가기] · 뒤로 버튼으로 닫음 -->
 <div id="rm-layer" class="rm-layer hidden"></div>
 </body>

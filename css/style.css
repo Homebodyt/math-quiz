@@ -2461,3 +2461,15 @@ html { word-break: keep-all; overflow-wrap: break-word; text-wrap: pretty; }
 /* 로그인 카드는 화면 세로 가운데(조금 위) (2026-12 사용자: 위쪽에 쏠려 보임) — 로고가 카드 위로 40px 나오므로 위 여백 40px */
 main.wrap:has(> #view-login:not(.hidden)) { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; padding-top: 24px; padding-bottom: 9vh; }
 main.wrap > #view-login.card { width: 100%; margin: 40px auto 0; flex: none; }
+/* 칸 고르기: 과목 칩 · [분반 | 학번 반] · 번호 칩 (2026-12 사용자: 편하게 입력) */
+.ttc-chips.nums { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.ttc-chips.nums .ttc-chip { padding: 8px 0; text-align: center; font-size: .84rem; white-space: nowrap; }
+.ttc-chip.dash { border-style: dashed; color: #8a5a2b; grid-column: span 2; }
+.ttc-chip.dash.on { color: #fff; }
+.ttc-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 0; background: #f3ece1; border-radius: 12px; padding: 3px; margin-bottom: 8px; }
+.ttc-seg button { margin: 0; border: 0; border-radius: 10px; padding: 7px 4px; background: none; font: inherit; font-size: .86rem; font-weight: 700; color: var(--text-2); line-height: 1.25; }
+.ttc-seg button small { display: block; font-size: .7rem; font-weight: 500; }
+.ttc-seg button.on { background: #fff; color: var(--text); box-shadow: 0 1px 4px rgba(90,60,20,.15); }
+.ttc-room-g { display: flex; gap: 6px; margin-bottom: 6px; }
+#ttc-name, #ttc-room { width: 100%; margin: 8px 0 0; }
+.dlg-ttc .dlg-body { max-height: 72vh; overflow: auto; }

@@ -2056,7 +2056,6 @@ function drawTT() {
 document.addEventListener('click', (e) => { if (e.target.closest('#tt-go, [data-tt-open]')) openTT(); });
 async function openTT() {
   if (!tt) await loadTT();
-  if (!isViewer() && !homeCache.students) homeCache.students = await api.listStudents().catch(() => null);
   drawTTGrid(); $('dlg-tt').showModal();
 }
 function drawTTGrid() {
@@ -2071,53 +2070,78 @@ function drawTTGrid() {
   }
   $('tt-grid').innerHTML = h;
 }
-const ttc = { d: 0, p: 0, key: null, subj: '', cls: '' };
-const hbLabel = (k) => `${k[0]}-${Number(k.slice(1))}반`;
+// 칸 고르기 (2026-12 사용자와 정함): 이동수업 분반은 학교 시간표 이름 그대로 '1반' + 교실 '3-1', 원래 반 수업은 '3-1반'(교실 없음).
+// 과목 칩 → [분반 | 학번 반] → 번호 칩만 눌러서 넣기. 분반 이름이 그 과목 수업반과 같으면 그 명단에 이어 붙임(지난 수업 줄)
+const ttc = { d: 0, p: 0, subj: '', mode: 'bun', name: '', g: 3, c: 0, room: '', rg: 3, own: false };
+const TT_NUMS = 10;
+function ttGroupFor(subj, name) { return state.groups.find((g) => g.subject === subj && g.name.replace(/\s/g, '') === name.replace(/\s/g, '')); }
+function ttLastSubj() { return tt.at(-1)?.subject || '확률과 통계'; }
 $('tt-grid').addEventListener('click', (e) => {
   const b = e.target.closest('[data-ttc]'); if (!b) return;
   const [d, p] = b.dataset.ttc.split(',').map(Number);
   const t = tt.find((x) => x.dow === d && x.period === p);
-  Object.assign(ttc, { d, p, key: t ? t.cls_key : null, subj: t?.subject || '', cls: t?.cls || '', own: !!t && !t.cls_key.startsWith('g:') });
+  const hb = t && /^\d{3}$/.test(t.cls_key);
+  const rm = (t?.room || tt.findLast((x) => x.room)?.room || '').match(/^(\d)-/);
+  Object.assign(ttc, { d, p, subj: t?.subject || ttLastSubj(), mode: hb ? 'hb' : 'bun', name: hb ? '' : t?.cls || '',
+    g: hb ? +t.cls_key[0] : 3, c: hb ? +t.cls_key.slice(1) : 0, room: t?.room || '', rg: rm ? +rm[1] : 3, own: false });
+  if (t && !hb && !/^\d{1,2}반$/.test(t.cls) && !ttGroupFor(t.subject, t.cls)) ttc.own = true;
   $('ttc-title').innerHTML = `${DOW[d]}요일 ${p}교시 <span class="muted small">${pTime(p)}</span>`;
-  $('ttc-room').value = t?.room || '';
   $('ttc-error').textContent = '';
   $('ttc-clear').classList.toggle('hidden', !t);
   drawTTC(); $('dlg-ttc').showModal();
 });
 function drawTTC() {
-  const gs = [...state.groups].sort((a, b) => gLabel(a).localeCompare(gLabel(b), 'ko', { numeric: true }));
-  const nos = new Set([...(homeCache.students || []).map((x) => x.student_no), ...state.summary.map((r) => r.student_no)]);
-  const hb = [...new Set([...nos].filter((n) => /^\d{5}$/.test(n)).map((n) => n.slice(0, 3)))].sort();
-  const chip = (k, label, on) => `<button type="button" class="ttc-chip${on ? ' on' : ''}" data-k="${esc(k)}">${esc(label)}</button>`;
-  $('ttc-groups').innerHTML = (gs.length ? `<p class="ttc-cap">수업반</p><div class="ttc-chips">${gs.map((g) => chip('g:' + g.id, gLabel(g), ttc.key === 'g:' + g.id)).join('')}</div>` : '')
-    + `<p class="ttc-cap">${gs.length ? '학번 반 (수업반이 없을 때)' : '반'}</p><div class="ttc-chips">${hb.map((k) => chip(k, hbLabel(k), ttc.key === k)).join('')}${chip('', '+ 직접 쓰기', ttc.key === '')}</div>`;
-  const own = ttc.key != null && !ttc.key.startsWith('g:');
-  $('ttc-own').classList.toggle('hidden', !own);
-  if (own) {
-    const subs = [...new Set([...SUBJECTS, ...tt.map((t) => t.subject)])];
-    const pick = ttc.subj || tt.filter((t) => !t.cls_key.startsWith('g:')).at(-1)?.subject || '확률과 통계';
-    $('ttc-subj').innerHTML = subs.map((x) => `<option${x === pick ? ' selected' : ''}>${esc(x)}</option>`).join('');
-    $('ttc-cls').value = ttc.cls;
+  const chip = (attr, label, on, cls = '') => `<button type="button" class="ttc-chip${cls}${on ? ' on' : ''}" ${attr}>${esc(label)}</button>`;
+  const subs = [...new Set([...SUBJECTS, ...tt.map((t) => t.subject)])];
+  let h = `<p class="ttc-cap">과목</p><div class="ttc-chips">${subs.map((x) => chip(`data-subj="${esc(x)}"`, ttShort(x), x === ttc.subj)).join('')}</div>`;
+  h += `<p class="ttc-cap">반</p><div class="ttc-seg"><button type="button" data-mode="bun" class="${ttc.mode === 'bun' ? 'on' : ''}">분반 · 이동수업 <small>1반 · 2반</small></button><button type="button" data-mode="hb" class="${ttc.mode === 'hb' ? 'on' : ''}">학번 반 <small>3-1반</small></button></div>`;
+  if (ttc.mode === 'bun') {
+    const gnames = state.groups.filter((g) => g.subject === ttc.subj).map((g) => g.name).sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
+    const names = [...new Set([...gnames, ...Array.from({ length: TT_NUMS }, (_, i) => `${i + 1}반`)])];
+    h += `<div class="ttc-chips nums">${names.map((n) => chip(`data-name="${esc(n)}"`, n, !ttc.own && ttc.name === n)).join('')}${chip('data-own', '직접 쓰기', ttc.own, ' dash')}</div>`;
+    if (ttc.own) h += `<input id="ttc-name" type="text" maxlength="20" placeholder="예: 보충반 · 심화반" value="${esc(ttc.name)}" autocomplete="off">`;
+    h += `<p class="ttc-cap">교실</p><div class="ttc-room-g">${[1, 2, 3].map((g) => chip(`data-rg="${g}"`, `${g}학년`, ttc.rg === g, ' sm')).join('')}</div>
+      <div class="ttc-chips nums">${Array.from({ length: 12 }, (_, i) => `${ttc.rg}-${i + 1}`).map((r) => chip(`data-room="${r}"`, r, ttc.room === r)).join('')}</div>
+      <input id="ttc-room" type="text" maxlength="20" placeholder="다른 곳: 수학실 · 2층 세미나실" value="${/^\d-\d{1,2}$/.test(ttc.room) ? '' : esc(ttc.room)}" autocomplete="off">`;
+  } else {
+    h += `<div class="ttc-room-g">${[1, 2, 3].map((g) => chip(`data-hg="${g}"`, `${g}학년`, ttc.g === g, ' sm')).join('')}</div>
+      <div class="ttc-chips nums">${Array.from({ length: 12 }, (_, i) => chip(`data-hc="${i + 1}"`, `${ttc.g}-${i + 1}반`, ttc.c === i + 1)).join('')}</div>`;
   }
-  const rooms = [...new Set(tt.map((t) => t.room).filter(Boolean))].slice(0, 8);
-  $('ttc-rooms').innerHTML = rooms.map((r) => `<button type="button" class="ttc-chip sm" data-room="${esc(r)}">${esc(r)}</button>`).join('');
+  $('ttc-main').innerHTML = h;
 }
-$('dlg-ttc').addEventListener('click', (e) => {
-  const r = e.target.closest('[data-room]'); if (r) { $('ttc-room').value = r.dataset.room; return; }
-  const c = e.target.closest('[data-k]'); if (!c) return;
-  const k = c.dataset.k, g = k.startsWith('g:') && state.groups.find((x) => 'g:' + x.id === k);
-  if (!$('ttc-room').value) $('ttc-room').value = tt.filter((t) => t.cls_key === k && k).at(-1)?.room || '';   // 그 반에 지난번 적은 교실
-  Object.assign(ttc, { key: k, subj: g ? g.subject : $('ttc-subj').value || ttc.subj, cls: g ? g.name : k ? hbLabel(k) : '' });
+$('ttc-main').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const d = b.dataset;
+  if (d.subj) ttc.subj = d.subj;
+  else if (d.mode) ttc.mode = d.mode;
+  else if (d.name) { ttc.name = d.name; ttc.own = false; }
+  else if ('own' in d) { ttc.own = true; ttc.name = ''; }
+  else if (d.rg) ttc.rg = +d.rg;
+  else if (d.room) ttc.room = ttc.room === d.room ? '' : d.room;   // 다시 누르면 교실 지움
+  else if (d.hg) { ttc.g = +d.hg; }
+  else if (d.hc) ttc.c = +d.hc;
+  else return;
+  $('ttc-error').textContent = '';
   drawTTC();
-  if (k === '') $('ttc-cls').focus();
+  if ('own' in d) $('ttc-name').focus();
+});
+$('ttc-main').addEventListener('input', (e) => {
+  if (e.target.id === 'ttc-name') ttc.name = e.target.value;
+  if (e.target.id === 'ttc-room') { ttc.room = e.target.value; $('ttc-main').querySelectorAll('[data-room].on').forEach((x) => x.classList.remove('on')); }
 });
 $('form-ttc').addEventListener('submit', async (e) => {
   e.preventDefault();
-  if (ttc.key == null) { $('ttc-error').textContent = '반을 골라 주세요.'; return; }
-  const g = ttc.key.startsWith('g:') && state.groups.find((x) => 'g:' + x.id === ttc.key);
-  const subj = g ? g.subject : $('ttc-subj').value, cls = g ? g.name : $('ttc-cls').value.trim();
-  if (!cls) { $('ttc-error').textContent = '반 이름을 적어 주세요.'; return; }
-  try { await api.saveTimetable(ttc.d, ttc.p, subj, ttc.key, cls, $('ttc-room').value); $('dlg-ttc').close(); await loadTT(); }
+  let key = '', cls, room = '';
+  if (ttc.mode === 'hb') {
+    if (!ttc.c) { $('ttc-error').textContent = '반을 골라 주세요.'; return; }
+    key = `${ttc.g}${String(ttc.c).padStart(2, '0')}`; cls = `${ttc.g}-${ttc.c}반`;
+  } else {
+    cls = ttc.name.trim();
+    if (!cls) { $('ttc-error').textContent = '반을 골라 주세요.'; return; }
+    const g = ttGroupFor(ttc.subj, cls); if (g) key = 'g:' + g.id;
+    room = ttc.room.trim();
+  }
+  try { await api.saveTimetable(ttc.d, ttc.p, ttc.subj, key, cls, room); $('dlg-ttc').close(); await loadTT(); }
   catch (err) { $('ttc-error').textContent = err.message; }
 });
 $('ttc-clear').addEventListener('click', async () => {

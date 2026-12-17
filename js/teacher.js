@@ -1,10 +1,10 @@
-import { api, isDemo, demoByUrl, COLLEAGUE_DOMAIN } from './api.js?v=71';
+import { api, isDemo, demoByUrl, COLLEAGUE_DOMAIN } from './api.js?v=72';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
 import { fracText } from './paper.js?v=15';
-import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars, DEFAULT_TARGET_GRADE, SUPABASE_URL, SUPABASE_ANON_KEY, classPoints, addBin, accBin, wAcc, ACC_NOTE, setSort, seriesLabel } from './config.js?v=30';
+import { DEFAULT_THRESHOLD, SUBJECTS, KINDS, kindOf, stars, DEFAULT_TARGET_GRADE, SUPABASE_URL, SUPABASE_ANON_KEY, classPoints, addBin, accBin, wAcc, ACC_NOTE, setSort, seriesLabel, UNIT_TYPES } from './config.js?v=30';
 
 const $ = (id) => document.getElementById(id);
 const state = { problems: [], sets: [], summary: [], tab: 'home', last: null, groups: [], groupSet: new Map() };
@@ -106,7 +106,7 @@ $('btn-nav-home').addEventListener('click', () => go('home'));
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-tab-go]'); if (b) go(b.dataset.tabGo); });
 
 // 처음 화면: 오늘 수업(교실 코드 · 리모컨 — 2026-12 사용자: 아래 문제지 3줄은 공간만 차지해 뺌, 수업 중이면 '지금 볼 것'에) · 지금 볼 것(손이 필요한 것만) · 메뉴 카드
-const homeCache = { students: null, tasks: null };
+const homeCache = { students: null, tasks: null, events: null };
 // 미도달: 최근 7일 안에 응시가 있는 가장 최근 차시(한 걸음만) — 학생 점수 < 기준
 function homeBelow() {
   const rows = state.summary.filter((r) => (r.stage || 1) === 1 && Date.now() - Date.parse(r.created_at) < 7 * 864e5);
@@ -125,6 +125,7 @@ async function renderHome() {
   drawHomeRest();
   if (!isViewer()) api.listStudents().then((x) => { homeCache.students = x; drawHomeRest(); }, () => {});
   api.listTasks().then((x) => { homeCache.tasks = x; tkState.tasks = x; drawHomeRest(); }, () => {});
+  loadEvents();
 }
 // 메뉴 카드 그림 — 교실 화면 연결 마크(RM_MARK)와 같은 모양: 모래색 동그라미 안 아이보리 물건 + 진한 갈색 선 (2026-12 사용자: 일관성)
 const HM_SVG = (d) => `<svg viewBox="0 0 100 100">${d}</svg>`;
@@ -132,6 +133,7 @@ const HM_IC = {
   dash: HM_SVG('<rect x="12" y="16" width="62" height="50" rx="6" fill="#fbf7f0" stroke="#3a2f25" stroke-width="5"/><path d="M26 54V44M38 54V34M50 54V39M62 54V27" stroke="#3a2f25" stroke-width="6" stroke-linecap="round"/><path d="M30 76H56" stroke="#3a2f25" stroke-width="5" stroke-linecap="round"/><circle cx="72" cy="70" r="13" fill="#3a2f25" stroke="#b9895a" stroke-width="3"/><path d="M82 80l9 9" stroke="#3a2f25" stroke-width="7" stroke-linecap="round"/><circle cx="72" cy="70" r="6.5" fill="#fbf7f0"/>'),
   sets: HM_SVG('<rect x="30" y="10" width="48" height="62" rx="5" fill="#fbf7f0" stroke="#3a2f25" stroke-width="4" opacity=".55"/><path d="M20 22h34l12 12v54H20z" fill="#fbf7f0" stroke="#3a2f25" stroke-width="5" stroke-linejoin="round"/><path d="M54 22v12h12" fill="none" stroke="#3a2f25" stroke-width="4.5" stroke-linejoin="round"/><path d="M30 50h26M30 62h26M30 74h16" stroke="#3a2f25" stroke-width="4.5" stroke-linecap="round"/>'),
   tasks: HM_SVG('<rect x="20" y="18" width="56" height="70" rx="7" fill="#fbf7f0" stroke="#3a2f25" stroke-width="5"/><rect x="34" y="10" width="28" height="15" rx="5" fill="#3a2f25" stroke="#b9895a" stroke-width="3"/><path d="M34 52l9 9 17-19" fill="none" stroke="#3a2f25" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M34 75h28" stroke="#3a2f25" stroke-width="4.5" stroke-linecap="round"/>'),
+  events: HM_SVG('<rect x="14" y="20" width="72" height="66" rx="8" fill="#fbf7f0" stroke="#3a2f25" stroke-width="5"/><path d="M14 40h72" stroke="#3a2f25" stroke-width="5"/><path d="M32 12v16M68 12v16" stroke="#3a2f25" stroke-width="6" stroke-linecap="round"/><rect x="52" y="52" width="20" height="18" rx="4" fill="#3a2f25" stroke="#b9895a" stroke-width="3"/><path d="M28 56h12M28 70h12" stroke="#3a2f25" stroke-width="4.5" stroke-linecap="round"/>'),
   students: HM_SVG('<path d="M50.0 24.0 L56.6 16.7 L63.0 18.6 L64.4 28.4 L68.4 31.6 L78.3 31.1 L81.4 37.0 L75.5 44.9 L76.0 50.0 L83.3 56.6 L81.4 63.0 L71.6 64.4 L68.4 68.4 L68.9 78.3 L63.0 81.4 L55.1 75.5 L50.0 76.0 L43.4 83.3 L37.0 81.4 L35.6 71.6 L31.6 68.4 L21.7 68.9 L18.6 63.0 L24.5 55.1 L24.0 50.0 L16.7 43.4 L18.6 37.0 L28.4 35.6 L31.6 31.6 L31.1 21.7 L37.0 18.6 L44.9 24.5Z" fill="#fbf7f0" stroke="#3a2f25" stroke-width="5" stroke-linejoin="round"/><circle cx="50" cy="50" r="10" fill="#3a2f25"/>'),
 };
 function drawHomeRest() {
@@ -145,10 +147,11 @@ function drawHomeRest() {
     ['dash', '분석', below?.low && below.set ? `미도달 ${below.low}명 · ${below.set.title}` : '차시별 · 유형별 · 학생별', true],
     ['sets', '문제지 · 자료', isViewer() ? `문제지 ${open}개` : `공개 ${open} · 비공개 ${closed} · 문제 은행 · 수업 자료`],
     ['tasks', '수행평가', homeCache.tasks ? `받는 중 ${tasks.filter(tkOpen).length}개 · 전체 ${tasks.length}개` : '제출 받기 · 현황'],
+    ['events', '일정', evHomeSub()],
     ['students', '설정', `${stu ? `학생 ${stu.length}명 · ` : '학생 명단 · '}수업반 ${state.groups.length}개 · 동료 교사 · 드라이브`, false, newStu],
   ].filter(([t]) => !(isViewer() && OWNER_VIEWS.includes(t)));
   // 미도달이 있으면 분석 카드 = 그 차시, 새 가입이 있으면 설정 카드 = '최근 2일 가입만'
-  const goAttr = (t) => (t === 'dash' && below?.low && below.set ? `data-home-below="${esc(below.set.id)}"` : t === 'students' && newStu ? 'data-home-new' : `data-tab-go="${t}"`);
+  const goAttr = (t) => (t === 'dash' && below?.low && below.set ? `data-home-below="${esc(below.set.id)}"` : t === 'students' && newStu ? 'data-home-new' : t === 'events' ? 'data-home-ev' : `data-tab-go="${t}"`);
   $('home-menu').innerHTML = cards.map(([t, name, sub, main, dot]) => `<button type="button" class="hm-card${main ? ' main' : ''}" ${goAttr(t)}><i class="hm-ic">${HM_IC[t]}</i><span class="hm-tx"><b>${name}</b><span>${esc(sub)}</span></span>${dot ? `<i class="hm-dot">${dot}</i>` : ''}<i class="hm-go">›</i></button>`).join('');
 }
 $('tab-home').addEventListener('click', (e) => {
@@ -156,6 +159,7 @@ $('tab-home').addEventListener('click', (e) => {
   const bl = e.target.closest('[data-home-below]');
   if (bl) { picks.set = bl.dataset.homeBelow; setDashView('set'); go('dash'); return; }
   if (e.target.closest('[data-home-new]')) { $('stu-new-only').checked = true; go('students'); }
+  if (e.target.closest('[data-home-ev]')) openEvents();
 });
 
 async function loadAll() {
@@ -2444,4 +2448,131 @@ $('g-del').addEventListener('click', async () => {
   const g = grp.edit; if (!g || !confirm(`${g.name}을 지울까요? 학생 기록은 그대로 남아요.`)) return;
   try { await api.deleteClassGroup(g.id); setGroups(await api.listClassGroups()); fillFilters(); $("dlg-group").close(); renderGroups(); toast('지웠어요'); }
   catch (err) { $('g-error').textContent = err.message; }
+});
+
+// ---------------- 072 시험 · 수행평가 일정 (2026-12 사용자: 교사가 넣으면 학생 처음 화면에 D-day) ----------------
+// 처음 화면 메뉴 카드 '일정'(설명 = 가장 가까운 일정) → 목록 창 → 넣기 창(종류 · 이름 · 과목 · 날짜 · 교시 · 누구에게 · 시험 범위 · 한 줄 안내)
+const EV_KIND = { exam: '시험', task: '수행평가', etc: '기타' };
+const evToday = () => new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
+const evN = (day) => Math.round((Date.parse(day) - Date.parse(evToday())) / 864e5);
+const evDD = (n) => (n === 0 ? 'D-day' : n > 0 ? `D-${n}` : `D+${-n}`);
+const evDayK = (d) => { const [y, m, dd] = d.split('-').map(Number); return `${m}/${dd}(${DOW[new Date(Date.UTC(y, m - 1, dd)).getUTCDay()]})`; };
+async function loadEvents() {
+  try { homeCache.events = await api.listEvents(); } catch { homeCache.events = homeCache.events || []; }
+  drawHomeRest();
+  if ($('dlg-evs').open) drawEvents();
+}
+function evHomeSub() {
+  if (!homeCache.events) return '시험 · 수행평가 일정';
+  const up = homeCache.events.filter((e) => evN(e.day) >= 0);
+  return up.length ? `${evDD(evN(up[0].day))} ${up[0].title}${up.length > 1 ? ` 외 ${up.length - 1}개` : ''}` : '시험 · 수행평가 날짜를 넣으면 학생에게 D-day';
+}
+function evTargetLabel(ts) {
+  if (!ts?.length) return '모든 학생';
+  return ts.map((k) => {
+    if (k.startsWith('y:')) return `${k.slice(2)}학년`;
+    if (k.startsWith('c:')) return `${k[2]}-${+k.slice(3)}`;
+    const g = state.groups.find((x) => 'g:' + x.id === k); return g ? gLabel(g) : '(지운 수업반)';
+  }).join(' · ');
+}
+function openEvents() { drawEvents(); $('evs-error').textContent = ''; $('dlg-evs').showModal(); if (!homeCache.events) loadEvents(); }
+function drawEvents() {
+  const list = homeCache.events || [], up = list.filter((e) => evN(e.day) >= 0), past = list.filter((e) => evN(e.day) < 0).reverse();
+  const row = (e) => { const n = evN(e.day);
+    return `<button type="button" class="evs-row${n >= 0 && n <= 7 ? ' soon' : ''}${n < 0 ? ' past' : ''}" ${isViewer() ? 'disabled' : `data-ev="${esc(e.id)}"`}>
+      <span class="evs-d">${evDD(n)}</span><span class="evs-tx"><b><i class="evs-k k-${e.kind}">${EV_KIND[e.kind]}</i>${esc(e.title)}</b>
+      <span>${evDayK(e.day)}${e.period ? ` ${e.period}교시` : ''} · ${esc(evTargetLabel(e.targets))}${(e.units || []).length || (e.set_ids || []).length ? ' · 범위 있음' : ''}</span></span>${isViewer() ? '' : '<i class="evs-go">›</i>'}</button>`; };
+  $('evs-list').innerHTML = !homeCache.events ? '<p class="muted small">불러오는 중…</p>'
+    : (up.length ? up.map(row).join('') : '<p class="muted small evs-empty">다가오는 일정이 없어요.</p>')
+      + (past.length ? `<details class="evs-past"><summary>지난 일정 ${past.length}개</summary>${past.map(row).join('')}</details>` : '');
+}
+$('evs-list').addEventListener('click', (e) => { const b = e.target.closest('[data-ev]'); if (b) openEv(homeCache.events.find((x) => x.id === b.dataset.ev)); });
+$('evs-add').addEventListener('click', () => openEv(null));
+const evf = {};
+function openEv(ev) {
+  const last = (homeCache.events || []).at(-1);
+  const d0 = ev?.day || new Date(Date.now() + 9 * 36e5 + 7 * 864e5).toISOString().slice(0, 10);
+  Object.assign(evf, { id: ev?.id || null, kind: ev?.kind || 'exam', title: ev?.title || '', subject: ev?.subject || last?.subject || ttLastSubjSafe(),
+    day: ev?.day || '', period: ev?.period || null, note: ev?.note || '', targets: [...(ev?.targets || [])], units: [...(ev?.units || [])], set_ids: [...(ev?.set_ids || [])],
+    month: d0.slice(0, 7) });
+  $('ev-title').textContent = ev ? '일정 고치기' : '일정 넣기';
+  $('ev-ok').textContent = ev ? '바꾸기' : '넣기';
+  $('ev-del').classList.toggle('hidden', !ev);
+  $('ev-error').textContent = '';
+  drawEv(); $('dlg-ev').showModal(); $('dlg-ev').querySelector('.dlg-body').scrollTop = 0;
+}
+function ttLastSubjSafe() { return (tt || []).at(-1)?.subject || '확률과 통계'; }
+function drawEv() {
+  const chip = (attr, label, on, cls = '') => `<button type="button" class="ttc-chip${cls}${on ? ' on' : ''}" ${attr}>${esc(label)}</button>`;
+  let h = `<p class="ttc-cap">종류</p><div class="ttc-chips">${Object.entries(EV_KIND).map(([k, v]) => chip(`data-kind="${k}"`, v, evf.kind === k)).join('')}</div>
+    <p class="ttc-cap">이름</p><input id="ev-name" type="text" maxlength="40" autocomplete="off" value="${esc(evf.title)}" placeholder="${evf.kind === 'exam' ? '예: 1학기 중간고사' : evf.kind === 'task' ? '예: 확률 탐구 보고서' : '예: 단원 점검 퀴즈'}">
+    <p class="ttc-cap">과목</p><div class="ttc-chips">${SUBJECTS.map((x) => chip(`data-esubj="${esc(x)}"`, SUBJ_SHORT[x] || x, evf.subject === x)).join('')}</div>`;
+  // 날짜: 앱 모양 달력(수행평가 예약 고르기 창과 같은 모양), 오늘부터 1년
+  const [Y, M] = evf.month.split('-').map(Number), first = new Date(Y, M - 1, 1).getDay(), n = new Date(Y, M, 0).getDate();
+  const today = evToday(), max = new Date(Date.now() + 9 * 36e5 + 365 * 864e5).toISOString().slice(0, 10);
+  const others = new Set((homeCache.events || []).filter((e) => e.id !== evf.id).map((e) => e.day));
+  let days = '<span></span>'.repeat(first);
+  for (let d = 1; d <= n; d++) {
+    const ds = `${Y}-${String(M).padStart(2, '0')}-${String(d).padStart(2, '0')}`, w = (first + d - 1) % 7;
+    const cls = [w === 0 ? 'sun' : w === 6 ? 'sat' : '', ds === evf.day ? 'is-s is-e' : '', ds === today ? 'today' : '', others.has(ds) ? 'has' : ''].filter(Boolean).join(' ');
+    days += `<button type="button" data-eday="${ds}" class="${cls}"${ds < today || ds > max ? ' disabled' : ''}>${d}</button>`;
+  }
+  const curM = today.slice(0, 7);
+  h += `<p class="ttc-cap">날짜${evf.day ? ` <span class="ev-pick">${evDayK(evf.day)} · ${evDD(evN(evf.day))}</span>` : ''}</p>
+    <div class="ev-cal"><div class="pk-mon"><button type="button" data-emon="-1" aria-label="이전 달"${evf.month <= curM ? ' disabled' : ''}>‹</button><strong>${Y}년 ${M}월</strong><button type="button" data-emon="1" aria-label="다음 달">›</button></div>
+    <div class="pk-week"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div><div class="pk-days">${days}</div></div>
+    <p class="ttc-cap">교시</p><div class="ttc-chips">${chip('data-eper="0"', '정하지 않음', !evf.period, ' sm')}${[1, 2, 3, 4, 5, 6, 7].map((p) => chip(`data-eper="${p}"`, `${p}교시`, evf.period === p, ' sm')).join('')}</div>`;
+  // 누구에게: 비우면 모든 학생 / 학년 / 수업반 / 시간표의 원래 반
+  const hb = [...new Set((tt || []).filter((t) => /^\d{3}$/.test(t.cls_key)).map((t) => t.cls_key))].sort();
+  const tg = (k) => evf.targets.includes(k);
+  h += `<p class="ttc-cap">누구에게</p><div class="ttc-chips">${chip('data-etg=""', '모든 학생', !evf.targets.length)}${[1, 2, 3].map((y) => chip(`data-etg="y:${y}"`, `${y}학년 전체`, tg('y:' + y), ' sm')).join('')}</div>`
+    + (state.groups.length ? `<div class="ttc-chips ev-sub">${state.groups.map((g) => chip(`data-etg="g:${esc(g.id)}"`, gLabel(g), tg('g:' + g.id), ' sm')).join('')}</div>` : '')
+    + (hb.length ? `<div class="ttc-chips ev-sub">${hb.map((k) => chip(`data-etg="c:${k}"`, `${k[0]}-${+k.slice(1)}`, tg('c:' + k), ' sm')).join('')}</div>` : '');
+  // 시험 범위: 단원 · 차시 문제지 (학생 화면이 범위 유형 중 약한 것을 골라 연습으로)
+  if (evf.kind === 'exam') {
+    const us = (UNIT_TYPES[evf.subject] || []).map((x) => x[0]);
+    const ss = state.sets.filter((x) => !x.series_step && (x.subject || '확률과 통계') === evf.subject && LESSON.has(kindOf(x))).sort(setSort);
+    h += `<p class="ttc-cap">시험 범위 <span class="ev-hint">학생에게 범위 안 약한 유형을 연습으로 이어 줘요</span></p>`
+      + (us.length ? `<div class="ttc-chips">${us.map((u) => chip(`data-eunit="${esc(u)}"`, u, evf.units.includes(u), ' sm')).join('')}</div>` : '')
+      + (ss.length ? `<details class="ev-sets"${evf.set_ids.length ? ' open' : ''}><summary>차시로 고르기${evf.set_ids.length ? ` · ${evf.set_ids.length}개` : ''}</summary><div class="ttc-chips">${ss.map((x) => chip(`data-eset="${esc(x.id)}"`, x.title, evf.set_ids.includes(x.id), ' sm')).join('')}</div></details>` : '')
+      + (!us.length && !ss.length ? '<p class="muted small">이 과목은 아직 고를 단원 · 차시가 없어요.</p>' : '');
+  }
+  h += `<p class="ttc-cap">한 줄 안내 <span class="muted small">(선택)</span></p><input id="ev-note" type="text" maxlength="60" autocomplete="off" value="${esc(evf.note)}" placeholder="${evf.kind === 'exam' ? '예: 교과서 10~44쪽 · 계산기 없음' : '예: 준비물 태블릿'}">`;
+  $('ev-main').innerHTML = h;
+}
+const evToggle = (arr, v) => { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); };
+$('ev-main').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  const d = b.dataset;
+  if (d.kind) evf.kind = d.kind;
+  else if (d.esubj) { if (evf.subject !== d.esubj) { evf.units = []; evf.set_ids = []; } evf.subject = d.esubj; }
+  else if (d.emon) { const [y, m] = evf.month.split('-').map(Number), t = new Date(y, m - 1 + +d.emon, 1); evf.month = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`; }
+  else if (d.eday) evf.day = d.eday;
+  else if (d.eper != null) evf.period = +d.eper || null;
+  else if (d.etg != null) { if (!d.etg) evf.targets = []; else evToggle(evf.targets, d.etg); }
+  else if (d.eunit) evToggle(evf.units, d.eunit);
+  else if (d.eset) evToggle(evf.set_ids, d.eset);
+  else return;
+  $('ev-error').textContent = '';
+  const open = $('ev-main').querySelector('.ev-sets')?.open, y = $('dlg-ev').querySelector('.dlg-body').scrollTop;
+  drawEv();
+  if (open) $('ev-main').querySelector('.ev-sets').open = true;
+  $('dlg-ev').querySelector('.dlg-body').scrollTop = y;
+});
+$('ev-main').addEventListener('input', (e) => {
+  if (e.target.id === 'ev-name') evf.title = e.target.value;
+  if (e.target.id === 'ev-note') evf.note = e.target.value;
+});
+$('form-ev').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!evf.title.trim()) { $('ev-error').textContent = '이름을 넣어 주세요.'; $('ev-name').focus(); return; }
+  if (!evf.day) { $('ev-error').textContent = '날짜를 골라 주세요.'; return; }
+  const row = { ...evf, units: evf.kind === 'exam' ? evf.units : [], set_ids: evf.kind === 'exam' ? evf.set_ids : [] };
+  try { await api.saveEvent(row); $('dlg-ev').close(); await loadEvents(); }
+  catch (err) { $('ev-error').textContent = err.message; }
+});
+$('ev-del').addEventListener('click', async () => {
+  if (!evf.id || !confirm('이 일정을 지울까요? 학생 화면에서도 사라져요.')) return;
+  try { await api.deleteEvent(evf.id); $('dlg-ev').close(); await loadEvents(); }
+  catch (err) { $('ev-error').textContent = err.message; }
 });

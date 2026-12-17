@@ -47,6 +47,14 @@ async function pageAll(make) {
 }
 // 파일 → base64 글자 (data: 앞부분 뺌)
 async function blobToBase64(blob) { const u = await blobToDataUrl(blob); return u.slice(u.indexOf(',') + 1); }
+// 072 일정 한 줄 (저장할 모양)
+function evRow(ev) {
+  const title = String(ev.title || '').trim().slice(0, 40);
+  if (!title) throw new Error('이름을 넣어 주세요.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ev.day || '')) throw new Error('날짜를 골라 주세요.');
+  return { kind: ['exam', 'task', 'etc'].includes(ev.kind) ? ev.kind : 'exam', title, subject: String(ev.subject || '').slice(0, 20), day: ev.day,
+    period: ev.period ? +ev.period : null, note: String(ev.note || '').trim().slice(0, 60), targets: ev.targets || [], units: ev.units || [], set_ids: ev.set_ids || [] };
+}
 // 학생용 함수는 실패를 {"error": "..."} 로 돌려준다
 function unwrap(res) {
   if (res && res.error) throw new Error(res.error);
@@ -309,6 +317,18 @@ const supabaseApi = {
   },
   async saveClassGroup(id, subject, name, members) { return ok(await (await client()).rpc('save_class_group', { p_id: id || null, p_subject: subject, p_name: name, p_members: members })); },
   async deleteClassGroup(id) { ok(await (await client()).from('class_groups').delete().eq('id', id)); },
+  // 072 시험 · 수행평가 일정 (교사): 30일 전부터
+  async listEvents() {
+    const from = new Date(Date.now() - 30 * 864e5 + 9 * 36e5).toISOString().slice(0, 10);
+    return ok(await (await client()).from('events').select('id, kind, title, subject, day, period, note, targets, units, set_ids, created_at').gte('day', from).order('day').order('period', { nullsFirst: true }));
+  },
+  async saveEvent(ev) {
+    const c = await client(), row = evRow(ev);
+    if (ev.id) ok(await c.from('events').update(row).eq('id', ev.id)); else ok(await c.from('events').insert(row));
+  },
+  async deleteEvent(id) { ok(await (await client()).from('events').delete().eq('id', id)); },
+  // 학생: { today, events: [{id, kind, title, subject, day, period, note, units, types}], tasks: [{id, title, subject, s, e}] }
+  async getMyEvents(no, name, pin) { return unwrap(ok(await (await client()).rpc('get_my_events', { p_student_no: no, p_student_name: name, p_pin: pin }))); },
   // 071 내 시간표: [{dow 1~5, period 1~7, subject, cls_key('g:id' · 학번 앞 3자리 · ''), cls, room, last: {title, at} | null}]
   async getTimetable() { return ok(await (await client()).rpc('get_timetable')) || []; },
   async saveTimetable(dow, period, subject, key, cls, room) { ok(await (await client()).rpc('save_timetable', { p_dow: dow, p_period: period, p_subject: subject || '', p_key: key || '', p_cls: cls || '', p_room: room || '' })); },
@@ -427,6 +447,13 @@ function load() {
     const pick = (lo, hi, k) => { const xs = pool.filter((q) => (q.difficulty || 2) >= lo && (q.difficulty || 2) <= hi); return [0, 1, 2].map((j) => xs[(k + j) % xs.length].id).filter((v, i, a) => a.indexOf(v) === i); };
     [[1, 1], [1, 2], [1, 3], [2, 1], [2, 2], [3, 1]].forEach(([st, no], i) => db.sets.push({ id: `demo-ser${i + 1}`, title: `경우의 수 STEP ${st} · ${no}회`, is_open: true, mode: 'timed',
       subject: '확률과 통계', kind: '단원 문제집', series_step: st, series_unit: 'Ⅰ. 경우의 수', series_no: no, problem_ids: pick(st, st + 2, no), created_at: at }));
+    save(db);
+  }
+  if (!db.events) {   // 072 일정 예시: 5일 뒤 확통 시험(범위 = 확통 학습지) · 16일 뒤 기타
+    const d = (k) => new Date(Date.now() + 9 * 36e5 + k * 864e5).toISOString().slice(0, 10), now = new Date().toISOString();
+    const st = db.sets.find((x) => (x.subject || '확률과 통계') === '확률과 통계' && /학습지|차시/.test(x.title));
+    db.events = [{ id: uid(), kind: 'exam', title: '1학기 중간고사', subject: '확률과 통계', day: d(5), period: 2, note: '교과서 10~29쪽 · 계산기 없음', targets: [], units: ['Ⅰ. 경우의 수'], set_ids: st ? [st.id] : [], created_at: now },
+      { id: uid(), kind: 'etc', title: '단원 점검 퀴즈', subject: '확률과 통계', day: d(16), period: null, note: '수업 시작 10분', targets: [], units: [], set_ids: [], created_at: now }];
     save(db);
   }
   if (!db.hintsSeeded) { for (const p of db.problems) if (!p.hints && DEMO_HINTS[p.body]) p.hints = DEMO_HINTS[p.body]; db.hintsSeeded = true; save(db); }
@@ -959,6 +986,34 @@ const demoApi = {
     save(db); return delay(g.id);
   },
   async deleteClassGroup(id) { const db = load(); db.groups = (db.groups || []).filter((x) => x.id !== id); save(db); return delay(); },
+  async listEvents() {
+    const from = new Date(Date.now() - 30 * 864e5 + 9 * 36e5).toISOString().slice(0, 10);
+    return delay(structuredClone((load().events || []).filter((e) => e.day >= from).sort((a, b) => a.day.localeCompare(b.day) || (a.period || 0) - (b.period || 0))));
+  },
+  async saveEvent(ev) {
+    const db = load(); db.events = db.events || [];
+    const row = evRow(ev), old = ev.id && db.events.find((x) => x.id === ev.id);
+    if (old) Object.assign(old, row); else db.events.push({ id: uid(), created_at: new Date().toISOString(), ...row });
+    save(db); return delay();
+  },
+  async deleteEvent(id) { const db = load(); db.events = (db.events || []).filter((x) => x.id !== id); save(db); return delay(); },
+  async getMyEvents(no, name, pin) {
+    if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('처음 화면에서 비밀번호를 먼저 정하세요.');
+    const db = load(); no = String(no).trim();
+    const today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), end = new Date(Date.now() + 9 * 36e5 + 30 * 864e5).toISOString().slice(0, 10);
+    const keys = new Set(['y:' + no[0], 'c:' + no.slice(0, 3), ...(db.groups || []).filter((g) => g.members.includes(no)).map((g) => 'g:' + g.id)]);
+    const probs = new Map((db.problems || []).map((p) => [p.id, p]));
+    const events = (db.events || []).filter((e) => e.day >= today && e.day <= end && (!e.targets?.length || e.targets.some((k) => keys.has(k))))
+      .sort((a, b) => a.day.localeCompare(b.day) || (a.period || 0) - (b.period || 0))
+      .map((e) => ({ id: e.id, kind: e.kind, title: e.title, subject: e.subject, day: e.day, period: e.period, note: e.note, units: e.units || [],
+        types: [...new Set((db.sets || []).filter((x) => (e.set_ids || []).includes(x.id)).flatMap((x) => (x.problem_ids || []).map((id) => probs.get(id)?.category)).filter(Boolean))] }));
+    const now = Date.now(), lim = now + 31 * 864e5;
+    const tasks = (db.tasks || []).filter((t) => !demoTaskOpen(t)).map((t) => {
+      const w = (t.windows || []).filter((x) => +new Date(x.s) > now && +new Date(x.s) < lim).sort((a, b) => a.s.localeCompare(b.s))[0];
+      return w && { id: t.id, title: t.title, subject: t.subject, s: w.s, e: w.e };
+    }).filter(Boolean).sort((a, b) => a.s.localeCompare(b.s));
+    return delay({ today, events, tasks });
+  },
   async speedBoard() {
     const db = load(), { week, list } = demoSpeedRanks(db);
     return delay({ week, rows: list.filter((x) => x.cls_rank <= 3 || x.grade_rank === 1).sort((a, b) => a.cls.localeCompare(b.cls) || a.cls_rank - b.cls_rank)

@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=71';
+import { api, isDemo, demoByUrl } from './api.js?v=72';
 import { problemHtml, bodyHtml, mathText, fracText } from './paper.js?v=15';
 import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
@@ -202,7 +202,8 @@ async function loadAll() {
     api.getTimeStats(student.no, student.name, student.pin).catch(() => null), api.getMySteps(student.no, student.name, student.pin).catch(() => null),
     api.getPracticeList(student.no, student.name, student.pin).catch(() => null), loadNote(),
     api.getSpeedRank(student.no, student.name, student.pin).then((r) => { lastRank = r; }).catch(() => { lastRank = null; }),
-    api.getMyClassLog(student.no, student.name, student.pin).then((r) => { lastClass = r; }).catch(() => {})]);
+    api.getMyClassLog(student.no, student.name, student.pin).then((r) => { lastClass = r; }).catch(() => {}),
+    api.getMyEvents(student.no, student.name, student.pin).then((r) => { lastEvents = r; }).catch(() => { lastEvents = null; })]);
   setCache = { sets, done, tasks };
   // 048: 지금 수업에서 이미 낸 문제지면 설명 시간을 따라감 (앱을 다시 열어도)
   const lv = sets.find((s) => s.live_on && (done.get(s.id) || []).some((a) => a.created_at && Date.parse(a.created_at) >= Date.parse(s.live_at) - 2000));
@@ -1430,8 +1431,64 @@ function speedUps() {
     .sort((a, b) => (a.now - a.prev) - (b.now - b.prev)) : [];
 }
 const fewNames = (xs, n = 2) => xs.slice(0, n).map((x) => esc(x.c)).join(' · ') + (xs.length > n ? ` 외 ${xs.length - n}개` : '');
+// ---------------- 다가오는 일정 (072, 2026-12 사용자: 시험 · 수행평가 일정 + D-day) ----------------
+// 교사가 넣은 일정(30일 안, 내 학년 · 반 · 수업반) + 앞으로 열릴 수행평가 제출 예약. 7일 안은 진하게.
+// 시험 범위(단원 · 차시)가 있으면 범위 유형 중 약한 것 3개 → 유형별 연습, 범위 단원 문제집. D-14부터 오늘 할 일 '시험 대비'.
+let lastEvents = null;
+const EV_KIND = { exam: '시험', task: '수행평가', etc: '안내' };
+const WD = ['일', '월', '화', '수', '목', '금', '토'];
+const evDay = (d) => { const [y, m, dd] = d.split('-').map(Number); return `${m}/${dd}(${WD[new Date(Date.UTC(y, m - 1, dd)).getUTCDay()]})`; };
+const ddayOf = (day, today) => Math.round((Date.parse(day) - Date.parse(today)) / 864e5);
+const ddLabel = (n) => (n === 0 ? 'D-day' : `D-${n}`);
+const hmOf = (t) => { const d = kstDate(t), h = d.getUTCHours(), m = d.getUTCMinutes(); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(m).padStart(2, '0')}`; };
+function evList() {
+  if (!lastEvents) return [];
+  const { today, events = [], tasks = [] } = lastEvents;
+  const out = events.map((e) => ({ ...e, n: ddayOf(e.day, today), when: `${evDay(e.day)}${e.period ? ` ${e.period}교시` : ''}` }));
+  for (const t of tasks) {
+    const day = kstDate(t.s).toISOString().slice(0, 10);
+    out.push({ id: 't' + t.id, kind: 'task', title: t.title, subject: t.subject, day, n: ddayOf(day, today), when: `${evDay(day)} ${hmOf(t.s)}부터 제출`, note: '', units: [], types: [] });
+  }
+  return out.sort((a, b) => a.n - b.n);
+}
+// 시험 범위 유형: 차시 문제지 유형 + 단원 유형 (교육과정 순서)
+function evScope(e) {
+  const us = UNIT_TYPES[e.subject] || [], set = new Set(e.types || []);
+  for (const [u, cs] of us) if ((e.units || []).includes(u)) cs.forEach((c) => set.add(c));
+  return [...set];
+}
+// 범위 안 약한 유형: 성취도 낮은 순 → 아직 안 푼 유형 (연습 문제가 있는 것 먼저)
+function evWeak(e, k = 3) {
+  const acc = new Map(typeData().list.filter((x) => x.acc != null).map((x) => [x.c, x.acc]));
+  return evScope(e).map((c) => ({ c, acc: acc.get(c) ?? null, p: pracHas(c) }))
+    .filter((x) => x.acc == null ? x.p : x.acc < 100)
+    .sort((a, b) => (a.acc ?? 101) - (b.acc ?? 101) || b.p - a.p).slice(0, k);
+}
+const evExam = () => evList().find((e) => e.kind === 'exam' && evScope(e).length);
+function evSerUnit(e) {
+  const have = new Set(serSets().filter((s) => subjOf(s) === e.subject).map((s) => s.series_unit));
+  const us = (e.units || []).length ? e.units : [...new Set(evScope(e).map((c) => unitOf(e.subject, c)[0]))];
+  return us.find((u) => have.has(u));
+}
+function renderEvents() {
+  const list = evList().slice(0, 4), ex = evExam();
+  $('events').classList.toggle('hidden', !list.length);
+  if (!list.length) return;
+  const row = (e) => `<div class="ev-row${e.n <= 7 ? ' soon' : ''}"><div class="ev-d"><b>${ddLabel(e.n)}</b></div>
+    <div class="ev-tx"><b><span class="ev-k ev-${e.kind}">${EV_KIND[e.kind]}</span>${esc(e.title)}</b>
+    <span>${e.when}${e.kind === 'exam' && (e.units || []).length ? ` · ${esc(e.units.join(', '))}` : ''}</span>${e.note ? `<span class="ev-note">${esc(e.note)}</span>` : ''}</div></div>`;
+  let acts = '';
+  if (ex) {
+    const w = evWeak(ex), su = evSerUnit(ex);
+    if (w.length || su) acts = `<div class="ev-acts"><p class="ev-al">${esc(ex.title)} 범위에서 먼저 볼 유형</p>${w.map((x) => `<button type="button" class="ev-ty" data-go="go=${x.p ? 'prac' : 'type'}&c=${encodeURIComponent(x.c)}"><span>${esc(x.c)}</span><em>${x.acc == null ? '안 풀어 봄' : `성취도 ${x.acc}%`}</em><i>${x.p ? '연습' : '보기'} ›</i></button>`).join('')}
+      ${su ? `<button type="button" class="ev-ser soft" data-go="go=series&c=${encodeURIComponent(su)}&sj=${encodeURIComponent(ex.subject)}">범위 단원 문제집 · ${esc(su)} ›</button>` : ''}</div>`;
+  }
+  $('ev-body').innerHTML = list.map(row).join('') + acts;
+}
+
 function renderHome() {
   renderClimb();
+  renderEvents();
   renderLive();
   renderTaskCards();
   const live = setCache.sets.filter((s) => s.live_on), open = setCache.sets.filter((s) => !s.live_on && !s.series_step);
@@ -1457,6 +1514,11 @@ function renderHome() {
       lines.push(['speed', '속도 연습', fewNames(speed), pSp ? '연습' : '보기', pSp ? `go=prac&c=${encodeURIComponent(pSp.c)}` : `go=type&c=${encodeURIComponent(speed[0].c)}`]);
     }
     if (miss.length) lines.push(['miss', '실수 줄이기', fewNames(miss), '보기', `go=type&c=${encodeURIComponent(miss[0].c)}`]);
+  }
+  const ex = evExam();
+  if (ex && ex.n <= 14) {
+    const w = evWeak(ex);
+    if (w.length) lines.unshift(['exam', '시험 대비', `${esc(ex.title)} ${ddLabel(ex.n)} · ${w.slice(0, 2).map((x) => esc(x.c)).join(' · ')}${w.length > 2 ? ` 외 ${w.length - 2}개` : ''}`, w[0].p ? '연습' : '보기', `go=${w[0].p ? 'prac' : 'type'}&c=${encodeURIComponent(w[0].c)}`]);
   }
   const sr = serRecs()[0];
   if (sr) lines.push(['ser', '단원 문제집', `${esc(sr.u.unit)} · ${SERIES[sr.u.rec].name}${sr.u.next.series_no ? ` · ${sr.u.next.series_no}회` : ''}`, '풀기', `go=series&c=${encodeURIComponent(sr.u.unit)}&sj=${encodeURIComponent(sr.sj)}`]);
@@ -1868,7 +1930,7 @@ function goRecType(cat) {
     if (row) { row.scrollIntoView({ behavior: 'smooth', block: 'center' }); row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); }
   });
 }
-$('today-body').addEventListener('click', (ev) => {
+const goHandler = (ev) => {
   const b = ev.target.closest('[data-go]'); if (!b) return;
   const p = new URLSearchParams(b.dataset.go), c = p.get('c');
   if (p.get('go') === 'todo') { doneFilter = 'todo'; showSets(); }
@@ -1877,7 +1939,9 @@ $('today-body').addEventListener('click', (ev) => {
   else if (p.get('go') === 'wrong') openGallery(c);
   else if (p.get('go') === 'prac') startPractice(c);
   else goRecType(c);
-});
+};
+$('today-body').addEventListener('click', goHandler);
+$('ev-body').addEventListener('click', goHandler);
 $('hm-sets').addEventListener('click', () => { doneFilter = 'all'; showSets(); });
 $('hm-note').addEventListener('click', () => showNotes());
 $('hm-ser').addEventListener('click', () => { serUnit = null; serSubj = null; showSeries(); });

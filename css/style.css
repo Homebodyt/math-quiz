@@ -2505,3 +2505,9 @@ main.wrap > #view-login.card { width: 100%; margin: 40px auto 0; flex: none; }
 #home-menu .hm-ic, #home-menu .hm-card.main .hm-ic { width: 40px; height: 40px; background: #b9895a; }
 #home-menu .hm-ic svg { width: 30px; height: 30px; display: block; }
 #home-menu .hm-card.main .hm-ic { box-shadow: 0 0 0 2px #54453a; }
+/* 교실 화면 연결 줄 = 메뉴 카드와 같은 크기(2026-12 사용자): 그림 40px · 제목 1.02rem · 설명 .8rem, 글 시작 = 메뉴 글 시작 */
+.home-today .dc-em { width: 40px; height: 40px; }
+.home-today .dc-em svg { width: 30px; height: 30px; }
+.home-today .dc-t { font-size: 1.02rem; }
+.home-today .day-code .dc-lab { font-size: .8rem; }
+.home-today .day-code { gap: 12px; padding-left: 0; padding-right: 0; }

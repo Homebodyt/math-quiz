@@ -2568,3 +2568,7 @@ main.wrap > #view-login.card { width: 100%; margin: 40px auto 0; flex: none; }
 .ev-who { flex-wrap: nowrap; gap: 5px; }
 .ev-who .ttc-chip { flex: 1 1 auto; padding-left: 6px; padding-right: 6px; white-space: nowrap; text-align: center; }
 .ev-subcap { margin: 10px 0 6px; font-size: .76rem; font-weight: 700; color: #8a5a2b; }
+/* 등산로 카드 위 여백 (2026-12 사용자: 넓어 보임 — 큰 걸음 숫자 줄 높이 때문에 제목이 18px 아래서 시작 → 다른 카드처럼 약 10px) */
+#climb.climb-card { padding-top: 9px; }
+#climb .climb-head { line-height: 1.25; }
+#climb .climb-total b { line-height: 1; }

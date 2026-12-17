@@ -2299,7 +2299,7 @@ a.rm-btn:active { transform: scale(.97); }
 .hd-row { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid #f0e8da; border-radius: 0; padding: 9px 0; margin: 0; color: var(--text); font: inherit; font-size: .93rem; }
 .hd-row:first-of-type { border-top: 0; }
 .hd-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#home-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .hm-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; background: #fff; border: 0; border-radius: 16px; padding: 14px; min-height: 78px; margin: 0; color: var(--text); box-shadow: 0 1px 3px rgba(58,47,37,.06); }
 .hm-card b { font-size: 1.02rem; }
 .hm-card span { font-size: .8rem; color: #8a7b6a; line-height: 1.4; }
@@ -2307,7 +2307,7 @@ a.rm-btn:active { transform: scale(.97); }
 .hm-card.main b { color: #fff; }
 .hm-card.main span { color: #e2d3bd; }
 .hm-dot { position: absolute; top: 10px; right: 10px; background: #c0533a; color: #fff; border-radius: 9px; font-size: .72rem; font-style: normal; font-weight: 700; padding: 1px 6px; }
-@media (min-width: 700px) { .home-menu { grid-template-columns: repeat(3, 1fr); } }
+@media (min-width: 700px) { #home-menu { grid-template-columns: repeat(3, 1fr); } }
 @media (min-width: 1000px) {
   main.wrap:has(> #tabs:not(.hidden)) { max-width: 1280px; }
   main.wrap:has(> #tabs:not(.hidden)) > :not(#tabs):not(dialog) { margin-left: 214px; }

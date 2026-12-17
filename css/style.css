@@ -2514,3 +2514,5 @@ main.wrap > #view-login.card { width: 100%; margin: 40px auto 0; flex: none; }
 /* [코드 켜기] · [폰 리모컨] 같은 크기(2026-12 사용자) — 앞의 폭별 규칙(padding 11px 등)을 덮음 */
 .home-today .day-code .dc-on, .home-today .day-code a.rm-btn { box-sizing: border-box; height: 38px; min-width: 100px; padding: 0 14px; font-size: .88rem; display: inline-flex; align-items: center; justify-content: center; }
 .home-today .day-code.on { padding-left: 0; padding-right: 0; }
+/* 맨 위 [리모컨] 알약이 생겨도 윗줄 높이 그대로(2026-12 사용자: 코드 켜면 화면이 4px 내려감) */
+.top-links a.top-rm { margin-top: -4px; margin-bottom: -4px; }

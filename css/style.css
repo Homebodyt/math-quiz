@@ -2325,3 +2325,6 @@ body.rm-open { overflow: hidden; }
 /* 동료 교사: 이름 + 처음 비밀번호 (070) */
 .col-form #col-name { flex: .7; }
 .col-acts { margin-left: auto; display: inline-flex; gap: 6px; }
+/* 교무실 로그인: '이메일 또는 이름'이 한 줄에 들어가게 */
+#view-login #form-login label.field { grid-template-columns: max-content 1fr; }
+#view-login #form-login label.field > span { white-space: nowrap; min-width: 7.6em; }

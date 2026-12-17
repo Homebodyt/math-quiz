@@ -2511,3 +2511,6 @@ main.wrap > #view-login.card { width: 100%; margin: 40px auto 0; flex: none; }
 .home-today .dc-t { font-size: 1.02rem; }
 .home-today .day-code .dc-lab { font-size: .8rem; }
 .home-today .day-code { gap: 12px; padding-left: 0; padding-right: 0; }
+/* [코드 켜기] · [폰 리모컨] 같은 크기(2026-12 사용자) — 앞의 폭별 규칙(padding 11px 등)을 덮음 */
+.home-today .day-code .dc-on, .home-today .day-code a.rm-btn { box-sizing: border-box; height: 38px; min-width: 100px; padding: 0 14px; font-size: .88rem; display: inline-flex; align-items: center; justify-content: center; }
+.home-today .day-code.on { padding-left: 0; padding-right: 0; }

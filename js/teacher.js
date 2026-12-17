@@ -1989,7 +1989,7 @@ async function renderDayCode(pc) {
   $('day-code').innerHTML = `<div class="dc-em" aria-hidden="true">${RM_MARK}</div>` + (pc?.code
     ? `<div class="dc-txt"><span class="dc-lab">교실 코드 · 밤 12시까지</span><span class="deck-code">${esc(pc.code.slice(0, 3))} ${esc(pc.code.slice(3))}</span></div><button type="button" class="dc-off" data-day-off>끄기</button>`
       + `<a class="rm-btn" href="${esc(rmUrl(pc.code))}">폰 리모컨 열기</a>`
-    : `<div class="dc-txt"><b class="dc-t">교실 화면 연결</b><span class="dc-lab">교실 컴퓨터와 폰 리모컨을 이어요</span></div><button type="button" class="dc-on" data-day-on>코드 켜기</button>`);
+    : `<div class="dc-txt"><b class="dc-t">교실 화면 연결</b><span class="dc-lab">교실 컴퓨터에 넣을 코드를 켜요</span></div><button type="button" class="dc-on" data-day-on>코드 켜기</button>`);
 }
 $('day-code').addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;

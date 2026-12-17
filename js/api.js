@@ -1082,7 +1082,7 @@ const demoApi = {
   },
   async presentRemoteCmd(code, cmd) {
     const db = load(); if (!demoCodeOk(db, code)) throw new Error('코드 시간이 지났어요.');
-    if (!['next', 'prev'].includes(cmd)) throw new Error('알 수 없는 명령');
+    if (!['next', 'prev', 'blank', 'unblank'].includes(cmd)) throw new Error('알 수 없는 명령');
     const r = (db.remote ||= {}); r.cmd = cmd; r.cmd_n = (r.cmd_n || 0) + 1; r.remote_at = Date.now(); save(db); return delay({ n: r.cmd_n });
   },
   async presentLive(code, deck, on) {

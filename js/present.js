@@ -5,7 +5,7 @@
 // - [열기]를 누르면 바로 전체 화면(사용자 요청: 화면 가득)
 // - 연결된 문제지가 있으면 수업 모드 시작/끝(사용자 선택: 교실 컴퓨터에서도 가능) · 상태(숫자만) · 결과(문항별 정답률, 이름 없음)
 // - 선생님이 코드를 끄거나 시간이 지나면 다음 확인(5초) 때 코드 화면으로 돌아감
-import { api } from './api.js?v=68';
+import { api } from './api.js?v=69';
 import { SUBJECTS, DEFAULT_THRESHOLD } from './config.js?v=30';
 import { esc, CHOICE_MARKS } from './grade.js';
 import { fracText, mathText, problemHtml } from './paper.js?v=15';
@@ -149,6 +149,14 @@ $('pv-switch').addEventListener('click', async () => {
 
 // ── 슬라이드
 let wipeKey = null;   // 064 빈 화면을 켠 장
+// 빈 화면 켜기 · 끄기 (필기 도구 줄 · 아래 줄 [빈 화면] · 폰 리모컨, 2026-12 사용자: 오른쪽 판서 칸 대신 필요할 때만)
+function setWipe(on) {
+  const e = seq[idx]; if (!e || !vis('pv-show') || e.type === 'blank') return;
+  const k = on ? e.key : null; if (k === wipeKey) return;
+  wipeKey = k; draw();
+  if (on && !penOn) setPen(true);   // 빈 화면은 쓰려고 켜는 것 → 필기도 같이 켬
+}
+$('pv-wipe').addEventListener('click', () => setWipe(!wipeKey));
 function draw() {
   const n = seq.length;
   idx = Math.max(0, Math.min(idx, n - 1));
@@ -180,6 +188,7 @@ function draw() {
   $('pv-prev').disabled = $('pv-sl').disabled = idx <= 0 && !(e?.type === 'lc' && e.shown > 0);
   $('pv-next').disabled = $('pv-sr').disabled = idx >= n - 1;
   if (e) { const k = w ? e.key + '~w' : e.key; stageInk.bind(k, inkList(k)); }
+  const wb = $('pv-wipe'); wb.classList.toggle('hidden', !e || e.type === 'blank'); wb.textContent = w ? '원래 화면' : '빈 화면'; wb.classList.toggle('on', w);
   inkbarUi();
   for (const k of [idx + 1, idx - 1]) if (seq[k]?.type === 'page') { const im = new Image(); im.src = deck.pages[seq[k].i]; }   // 앞뒤 장 미리 받기
   rmSync();
@@ -266,7 +275,8 @@ async function rmTick() {
       if (rmN === null) rmN = r.n;
       else if (r.n !== rmN) {
         const k = Math.min(3, Math.max(1, r.n - rmN)); rmN = r.n;   // 사이에 여러 번 눌렀으면 3번까지
-        if (vis('pv-show')) for (let j = 0; j < k; j++) go(r.cmd === 'prev' ? -1 : 1);
+        if (r.cmd === 'blank' || r.cmd === 'unblank') setWipe(r.cmd === 'blank');   // 069 폰에서 빈 화면 켜기 · 끄기
+        else if (vis('pv-show')) for (let j = 0; j < k; j++) go(r.cmd === 'prev' ? -1 : 1);
       }
       if (r.remote && !rmOn) rmLast = '';   // 폰이 새로 연결되면 지금 장을 다시 올림
       rmOn = !!r.remote; if (rmOn) rmSync();
@@ -664,9 +674,7 @@ $('pv-inkbar').addEventListener('click', (ev) => {
     if (act === 'bg') { const i = BGS.findIndex(([k]) => k === (e.b.bg || 'line')); e.b.bg = BGS[(i + 1) % BGS.length][0]; }
     else { blanks = blanks.filter((x) => x !== e.b); delete inkStore[e.key]; idx = Math.max(0, idx - 1); }
     saveInk(); buildSeq(); draw(); return;
-  } else if (act === 'wipe') {
-    const e = seq[idx]; if (!e || !vis('pv-show')) return;
-    wipeKey = wipeKey ? null : e.key; draw(); return;
+  } else if (act === 'wipe') { setWipe(!wipeKey); return;
   } else if (act === 'blankadd') { if (vis('pv-show')) addBlank(); return;
   } else if (act === 'all') {
     if (!confirm('이 수업 자료에 쓴 필기와 빈 칠판을 모두 지울까요?\n(다른 반 수업 전에 누르면 돼요)')) return;

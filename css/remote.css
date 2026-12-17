@@ -136,3 +136,6 @@ body.rm { background: #f6f1e8; overflow: auto; height: auto; min-height: 100%; }
 .rm-back { display: none; position: absolute; top: 12px; left: 12px; background: #fff; color: #3a2f25; border: 1.5px solid #d8c8b0; border-radius: 999px; padding: 6px 14px; font-size: 14px; font-weight: 700; }
 body.in-app .rm-back { display: block; }
 .rm-code { position: relative; }
+/* 069 [빈 화면]: 이전 · 다음 사이 작게, 켜져 있으면 갈색 */
+#rm-wipe { flex: .8; font-size: 15px; padding: 0 6px; white-space: nowrap; }
+#rm-wipe.on { background: #8a5a2b; color: #fff; border-color: #8a5a2b; box-shadow: 0 5px 0 #5e3d1d, 0 8px 14px rgba(58,47,37,.18); }

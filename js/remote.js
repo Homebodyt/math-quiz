@@ -1,6 +1,6 @@
 // 065 폰 리모컨 (2026-12 사용자와 고른 A안): 교실 컴퓨터 발표 화면(present.html)이 올린 지금 장을 1초마다 받아 보여 주고,
 // ◀ ▶를 누르면 칠판이 넘어감(서버 명령 번호). 판서 메모(수업 흐름의 % 줄) · 예제 정답 · 해설은 이 폰에만.
-import { api } from './api.js?v=68';
+import { api } from './api.js?v=69';
 import { esc, CHOICE_MARKS } from './grade.js';
 import { mathText, fracText, problemHtml } from './paper.js?v=15';
 import { conceptHtml, lessonSlideHtml } from './concept.js?v=7';
@@ -154,11 +154,13 @@ function render(r) {
 }
 // 아래 버튼: 더 넘길 것이 없으면 흐리게
 function navText(p) {
-  if (!p) { $('rm-prev').disabled = $('rm-fwd').disabled = true; return; }
+  if (!p) { $('rm-prev').disabled = $('rm-fwd').disabled = $('rm-wipe').disabled = true; return; }
   const steps = p.type === 'lc' ? (p.slide?.lines || []).filter((l) => l.step).length : 0, shown = p.shown || 0;
   const more = shown < steps, back = p.type === 'lc' && shown > 0;
   $('rm-prev').disabled = p.i <= 0 && !back;
   $('rm-fwd').disabled = p.i >= p.n - 1 && !more;
+  // 069 빈 화면: 칠판 지금 장을 가리고 제목만 남긴 빈 칠판(누르면 칠판 필기도 켜짐), 다시 누르면 원래 화면
+  const w = $('rm-wipe'); w.disabled = p.type === 'blank'; w.classList.toggle('on', !!p.wipe); w.textContent = p.wipe ? '원래 화면' : '빈 화면';
 }
 setInterval(clock, 20000);
 
@@ -169,6 +171,7 @@ async function send(cmd) {
 }
 $('rm-prev').addEventListener('click', () => send('prev'));
 $('rm-fwd').addEventListener('click', () => send('next'));
+$('rm-wipe').addEventListener('click', () => send($('rm-wipe').classList.contains('on') ? 'unblank' : 'blank'));
 
 // 수업 중 폰 화면이 꺼지지 않게(되는 브라우저만)
 async function keepAwake() { try { if (!wake || wake.released) wake = await navigator.wakeLock?.request('screen'); } catch { /* 무시 */ } }

@@ -458,13 +458,9 @@ body.pv-nocursor .pv-unfold { cursor: none; }
 .pv-lc-card { max-width: none; }
 .lc-f { width: fit-content; max-width: 100%; padding-left: 1.2em; padding-right: 1.2em; }
 
-/* 오른쪽 판서 칸 (2026-12 사용자와 고른 A안): 큰 화면에서 카드는 왼쪽 약 60 %, 오른쪽은 연한 줄이 있는 빈 칸(필기를 켜고 여기에 판서) */
-@media (min-width: 761px) {
-  .pv-lc { display: flex; align-items: stretch; gap: clamp(14px, 1.6vw, 28px); }   /* 카드와 판서 칸이 같은 높이(사용자: 판서 칸만 아래까지 있어 어색함) */
-  .pv-lc-card { flex: 0 0 60%; width: 60%; }
-  .pv-lc::after { content: ""; flex: 1; border: 2px dashed #e3d6c2; border-radius: 22px;
-    background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(2.6em - 1px), #efe5d5 calc(2.6em - 1px), #efe5d5 2.6em) #fffdf8; background-position: 0 1.3em; font-size: clamp(19px, 1.85vw, 32px); }
-}
+/* (예전 오른쪽 판서 칸은 2026-12 사용자와 의논해 없앰: 늘 비워 두니 글씨만 작아짐 → 카드는 화면 폭 전체, 판서는 필요할 때 [빈 화면])
+   폭이 넓어진 만큼 글씨를 조금 키움 (길면 fitLc가 줄임) */
+@media (min-width: 761px) { .pv-lc-card { font-size: clamp(20px, 2.05vw, 36px); } }
 /* 새로 나온 줄 잠깐 강조 */
 @keyframes lcNew { 0% { background-color: #fff1b8; box-shadow: 0 0 0 .25em #fff1b8; } 100% { box-shadow: 0 0 0 .25em transparent; } }
 .lc-new { animation: lcNew 1.4s ease-out; border-radius: 8px; }
@@ -472,8 +468,7 @@ body.pv-nocursor .pv-unfold { cursor: none; }
 /* 2026-12 사용자: 2차시 예제 1 도로망 그림이 칠판에서 너무 큼 → 예제 그림은 화면 높이의 36%까지(비율 그대로, 왼쪽 맞춤) — 풀이 쓸 자리 확보 */
 #pv-ex img { max-width: 100%; max-height: 36vh; max-height: 36dvh; object-fit: contain; object-position: left top; }
 
-/* 2026-12 사용자: 오른쪽 판서 칸 줄 없애기 · 흰 카드 위아래 여백 줄이기(학생 앱처럼) */
-@media (min-width: 761px) { .pv-lc::after { background: #fffdf8; } }
+/* 2026-12 사용자: 흰 카드 위아래 여백 줄이기(학생 앱처럼) */
 .pv-lc-card { padding-top: clamp(10px, 1.2vw, 22px); padding-bottom: clamp(10px, 1.2vw, 22px); }
 .lc-h { margin: .1em 0 .35em; }
 
@@ -492,3 +487,7 @@ body.pv-nocursor .pv-unfold { cursor: none; }
 .pv-lc-card .cc-pt b { font-size: .76em; padding: 0 .6em; margin-right: .55em; }
 .pv-lc-card .cc-ex { padding-top: .3em; border-top: 2px dashed #e0d3bf; }
 .pv-lc-card .cc-ex-t { font-size: .76em; border-width: 2px; }
+/* 아래 줄 [빈 화면] (2026-12): 켜져 있으면 갈색 */
+.pv-wipe.on { background: #8a5a2b !important; color: #fff !important; }
+/* 전체 화면에서 필기를 켜면 필기 칸(z-index 2)이 아래 줄을 덮어 [필기 끝] · [빈 화면]이 안 눌렸음 → 아래 줄을 위로 */
+body.pv-fs .pv-bar { z-index: 4; }

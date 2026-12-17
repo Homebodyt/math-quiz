@@ -1795,7 +1795,7 @@ const ringOf = (sp) => (lastRank?.grade_top ? ' ring-top' : lastRank?.cls_rank ?
 function speedCelebrate(sp, semKey) {
   const k = (x) => `math-quiz-cele:${student.no}:${x}`, todo = [];
   if (sp.cur != null && sp.cur <= 3 && !localStorage.getItem(k(`${semKey}:g${sp.cur}`))) {
-    todo.push([k(`${semKey}:g${sp.cur}`), sp.cur, `${sp.cur}등급, ${animalOf(sp.cur)[0]}${sp.cur === 1 ? '를' : '을'} 만났어요!`,
+    todo.push([k(`${semKey}:g${sp.cur}`), sp.cur, `${sp.cur}등급, ${animalOf(sp.cur)[0]}${eulReul(animalOf(sp.cur)[0])} 만났어요!`,
       sp.cur === 1 ? '가장 높은 하늘까지 올라왔어요.<br>이번 학기 기록으로 남아요.' : '최상위 속도까지 올라왔어요.<br>이번 학기 기록으로 남아요.']);
   }
   const wk = lastRank?.week?.slice(0, 10);
@@ -2735,3 +2735,5 @@ async function checkFresh() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkFresh(); });
 setTimeout(checkFresh, 1500);
+// 받침이 있으면 '을', 없으면 '를' (사슴을 · 호랑이를)
+function eulReul(w) { const c = String(w || '').charCodeAt(String(w || '').length - 1) - 0xAC00; return c >= 0 && c < 11172 && c % 28 ? '을' : '를'; }

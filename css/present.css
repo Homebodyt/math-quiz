@@ -495,3 +495,5 @@ body.pv-fs .pv-bar { z-index: 4; }
    글자가 위로 붙음(잰 값: 공식 상자 위 25px · 아래 34px) → 위를 조금 늘리고 아래를 줄여 눈으로 가운데 */
 .lc-f, .pv-lc-card .cc-f { padding-top: .45em; padding-bottom: .25em; }
 .lc-key { padding-top: .36em; padding-bottom: .24em; }
+/* 한글은 낱말(띄어쓰기) 단위로 줄바꿈 — '넣으세/요' · '점수/는'처럼 낱말 중간에서 끊기지 않게 (2026-12 사용자) */
+html { word-break: keep-all; overflow-wrap: break-word; text-wrap: pretty; }

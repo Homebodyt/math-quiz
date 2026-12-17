@@ -2354,3 +2354,5 @@ body.rm-open { overflow: hidden; }
 #view-login .fl-form:invalid button.primary { background: #cfc4b2; box-shadow: 0 4px 0 #b9ad99; color: #fff; }
 /* 로그인 카드는 세로 줄이기에서 뺌 (로고가 제목을 가렸음) */
 body:has(#view-login) main #view-login.card { padding-top: 50px; padding-bottom: 20px; }
+/* 한글은 낱말(띄어쓰기) 단위로 줄바꿈 — '넣으세/요' · '점수/는'처럼 낱말 중간에서 끊기지 않게 (2026-12 사용자) */
+html { word-break: keep-all; overflow-wrap: break-word; text-wrap: pretty; }

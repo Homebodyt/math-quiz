@@ -2073,7 +2073,7 @@ function drawTTGrid() {
 // 칸 고르기 (2026-12 사용자와 정함): 이동수업 분반은 '1반' · 'A반' + 교실 '3-1', 원래 반 수업은 '3-3'('반' 없이, 교실 없음).
 // 과목 칩 → [분반 | 학번 반] → 번호 칩만 눌러서 넣기. 분반 이름이 그 과목 수업반과 같으면 그 명단에 이어 붙임(지난 수업 줄)
 const ttc = { d: 0, p: 0, subj: '', mode: 'bun', name: '', g: 3, c: 0, room: '', rg: 3, own: false };
-const TT_LET = 'ABCDEF';
+const TT_LET = 'ABCDEFGHIJKL';   // 사용자 학교: 글자는 I를 넘기도 함, 번호는 많아야 3
 const ttParse = (n) => { const m = /^([A-Z])(\d{1,2})$/.exec(n) || /^([A-Z])반$/.exec(n); return m ? { L: m[1], N: +(m[2] || 0) } : null; };
 function ttGroupFor(subj, name) { return state.groups.find((g) => g.subject === subj && g.name.replace(/\s/g, '') === name.replace(/\s/g, '')); }
 function ttLastSubj() { return tt.at(-1)?.subject || '확률과 통계'; }
@@ -2102,7 +2102,7 @@ function drawTTC() {
     const cur = ttc.own ? null : ttParse(ttc.name), extra = gnames.filter((n) => !ttParse(n));
     if (extra.length) h += `<div class="ttc-chips">${extra.map((n) => chip(`data-name="${esc(n)}"`, n, !ttc.own && ttc.name === n)).join('')}</div>`;
     h += `<div class="ttc-chips lets">${[...TT_LET].map((L) => chip(`data-let="${L}"`, L, cur?.L === L)).join('')}</div>
-      <div class="ttc-chips nums">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((N) => chip(`data-num="${N}"`, N ? `${cur?.L || 'A'}${N}` : `${cur?.L || 'A'}반`, cur && cur.N === N)).join('')}</div>
+      <div class="ttc-chips nums n4">${[0, 1, 2, 3].map((N) => chip(`data-num="${N}"`, N ? `${cur?.L || 'A'}${N}` : `${cur?.L || 'A'}반`, cur && cur.N === N)).join('')}</div>
       <div class="ttc-chips">${chip('data-own', '직접 쓰기', ttc.own, ' dash')}</div>`;
     if (ttc.own) h += `<input id="ttc-name" type="text" maxlength="20" placeholder="예: 보충반 · 심화반 · 1반" value="${esc(ttc.name)}" autocomplete="off">`;
     h += `<p class="ttc-cap">교실</p><div class="ttc-room-g">${[1, 2, 3].map((g) => chip(`data-rg="${g}"`, `${g}학년`, ttc.rg === g, ' sm')).join('')}</div>

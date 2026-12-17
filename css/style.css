@@ -2476,3 +2476,4 @@ main.wrap > #view-login.card { width: 100%; margin: 40px auto 0; flex: none; }
 .ttc-chips.lets { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-bottom: 6px; }
 .ttc-chips.lets .ttc-chip { padding: 8px 0; text-align: center; }
 .ttc-chips + .ttc-chips { margin-top: 6px; }
+.ttc-chips.nums.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }

@@ -2070,7 +2070,7 @@ function drawTTGrid() {
   }
   $('tt-grid').innerHTML = h;
 }
-// 칸 고르기 (2026-12 사용자와 정함): 이동수업 분반은 학교 시간표 이름 그대로 '1반' + 교실 '3-1', 원래 반 수업은 '3-1반'(교실 없음).
+// 칸 고르기 (2026-12 사용자와 정함): 이동수업 분반은 '1반' · 'A반' + 교실 '3-1', 원래 반 수업은 '3-3'('반' 없이, 교실 없음).
 // 과목 칩 → [분반 | 학번 반] → 번호 칩만 눌러서 넣기. 분반 이름이 그 과목 수업반과 같으면 그 명단에 이어 붙임(지난 수업 줄)
 const ttc = { d: 0, p: 0, subj: '', mode: 'bun', name: '', g: 3, c: 0, room: '', rg: 3, own: false };
 const TT_NUMS = 10;
@@ -2094,7 +2094,7 @@ function drawTTC() {
   const chip = (attr, label, on, cls = '') => `<button type="button" class="ttc-chip${cls}${on ? ' on' : ''}" ${attr}>${esc(label)}</button>`;
   const subs = [...new Set([...SUBJECTS, ...tt.map((t) => t.subject)])];
   let h = `<p class="ttc-cap">과목</p><div class="ttc-chips">${subs.map((x) => chip(`data-subj="${esc(x)}"`, ttShort(x), x === ttc.subj)).join('')}</div>`;
-  h += `<p class="ttc-cap">반</p><div class="ttc-seg"><button type="button" data-mode="bun" class="${ttc.mode === 'bun' ? 'on' : ''}">분반 · 이동수업 <small>1반 · 2반</small></button><button type="button" data-mode="hb" class="${ttc.mode === 'hb' ? 'on' : ''}">학번 반 <small>3-1반</small></button></div>`;
+  h += `<p class="ttc-cap">반</p><div class="ttc-seg"><button type="button" data-mode="bun" class="${ttc.mode === 'bun' ? 'on' : ''}">분반 · 이동수업 <small>1반 · A반</small></button><button type="button" data-mode="hb" class="${ttc.mode === 'hb' ? 'on' : ''}">원래 반 <small>3-3</small></button></div>`;
   if (ttc.mode === 'bun') {
     const gnames = state.groups.filter((g) => g.subject === ttc.subj).map((g) => g.name).sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
     const names = [...new Set([...gnames, ...Array.from({ length: TT_NUMS }, (_, i) => `${i + 1}반`)])];
@@ -2105,7 +2105,7 @@ function drawTTC() {
       <input id="ttc-room" type="text" maxlength="20" placeholder="다른 곳: 수학실 · 2층 세미나실" value="${/^\d-\d{1,2}$/.test(ttc.room) ? '' : esc(ttc.room)}" autocomplete="off">`;
   } else {
     h += `<div class="ttc-room-g">${[1, 2, 3].map((g) => chip(`data-hg="${g}"`, `${g}학년`, ttc.g === g, ' sm')).join('')}</div>
-      <div class="ttc-chips nums">${Array.from({ length: 12 }, (_, i) => chip(`data-hc="${i + 1}"`, `${ttc.g}-${i + 1}반`, ttc.c === i + 1)).join('')}</div>`;
+      <div class="ttc-chips nums">${Array.from({ length: 12 }, (_, i) => chip(`data-hc="${i + 1}"`, `${ttc.g}-${i + 1}`, ttc.c === i + 1)).join('')}</div>`;
   }
   $('ttc-main').innerHTML = h;
 }
@@ -2134,7 +2134,7 @@ $('form-ttc').addEventListener('submit', async (e) => {
   let key = '', cls, room = '';
   if (ttc.mode === 'hb') {
     if (!ttc.c) { $('ttc-error').textContent = '반을 골라 주세요.'; return; }
-    key = `${ttc.g}${String(ttc.c).padStart(2, '0')}`; cls = `${ttc.g}-${ttc.c}반`;
+    key = `${ttc.g}${String(ttc.c).padStart(2, '0')}`; cls = `${ttc.g}-${ttc.c}`;
   } else {
     cls = ttc.name.trim();
     if (!cls) { $('ttc-error').textContent = '반을 골라 주세요.'; return; }

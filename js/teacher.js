@@ -2074,7 +2074,7 @@ function drawTTGrid() {
 // 과목 칩 → [분반 | 학번 반] → 번호 칩만 눌러서 넣기. 분반 이름이 그 과목 수업반과 같으면 그 명단에 이어 붙임(지난 수업 줄)
 const ttc = { d: 0, p: 0, subj: '', mode: 'bun', name: '', g: 3, c: 0, room: '', rg: 3, own: false };
 const TT_LET = 'ABCDEFGHIJKL';   // 사용자 학교: 글자는 I를 넘기도 함, 번호는 많아야 3
-const ttParse = (n) => { const m = /^([A-Z])(\d{1,2})$/.exec(n) || /^([A-Z])반$/.exec(n); return m ? { L: m[1], N: +(m[2] || 0) } : null; };
+const ttParse = (n) => { const m = /^([A-Z])(\d{1,2})?(반)?$/.exec(n); return m ? { L: m[1], N: +(m[2] || 0) } : null; };
 function ttGroupFor(subj, name) { return state.groups.find((g) => g.subject === subj && g.name.replace(/\s/g, '') === name.replace(/\s/g, '')); }
 function ttLastSubj() { return tt.at(-1)?.subject || '확률과 통계'; }
 $('tt-grid').addEventListener('click', (e) => {
@@ -2095,14 +2095,14 @@ function drawTTC() {
   const chip = (attr, label, on, cls = '') => `<button type="button" class="ttc-chip${cls}${on ? ' on' : ''}" ${attr}>${esc(label)}</button>`;
   const subs = [...new Set([...SUBJECTS, ...tt.map((t) => t.subject)])];
   let h = `<p class="ttc-cap">과목</p><div class="ttc-chips">${subs.map((x) => chip(`data-subj="${esc(x)}"`, ttShort(x), x === ttc.subj)).join('')}</div>`;
-  h += `<p class="ttc-cap">반</p><div class="ttc-seg"><button type="button" data-mode="bun" class="${ttc.mode === 'bun' ? 'on' : ''}">분반 · 이동수업 <small>A반 · A1</small></button><button type="button" data-mode="hb" class="${ttc.mode === 'hb' ? 'on' : ''}">원래 반 <small>3-3</small></button></div>`;
+  h += `<p class="ttc-cap">반</p><div class="ttc-seg"><button type="button" data-mode="bun" class="${ttc.mode === 'bun' ? 'on' : ''}">분반 · 이동수업 <small>A · A1</small></button><button type="button" data-mode="hb" class="${ttc.mode === 'hb' ? 'on' : ''}">원래 반 <small>3-3</small></button></div>`;
   if (ttc.mode === 'bun') {
     const gnames = state.groups.filter((g) => g.subject === ttc.subj).map((g) => g.name).sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
-    // A반 · B반 또는 A1 · A2 (사용자 학교 표기): 글자 칩 + 번호 칩(없음 = 'A반'), 그 과목 수업반 이름은 위에 따로
+    // A · B 또는 A1 · A2 (사용자 학교 표기, '반'은 안 붙임): 글자 칩 + 번호 칩(없음 = 'A반'), 그 과목 수업반 이름은 위에 따로
     const cur = ttc.own ? null : ttParse(ttc.name), extra = gnames.filter((n) => !ttParse(n));
     if (extra.length) h += `<div class="ttc-chips">${extra.map((n) => chip(`data-name="${esc(n)}"`, n, !ttc.own && ttc.name === n)).join('')}</div>`;
     h += `<div class="ttc-chips lets">${[...TT_LET].map((L) => chip(`data-let="${L}"`, L, cur?.L === L)).join('')}</div>
-      <div class="ttc-chips nums n4">${[0, 1, 2, 3].map((N) => chip(`data-num="${N}"`, N ? `${cur?.L || 'A'}${N}` : `${cur?.L || 'A'}반`, cur && cur.N === N)).join('')}</div>
+      <div class="ttc-chips nums n4">${[0, 1, 2, 3].map((N) => chip(`data-num="${N}"`, N ? `${cur?.L || 'A'}${N}` : `${cur?.L || 'A'}`, cur && cur.N === N)).join('')}</div>
       <div class="ttc-chips">${chip('data-own', '직접 쓰기', ttc.own, ' dash')}</div>`;
     if (ttc.own) h += `<input id="ttc-name" type="text" maxlength="20" placeholder="예: 보충반 · 심화반 · 1반" value="${esc(ttc.name)}" autocomplete="off">`;
     h += `<p class="ttc-cap">교실</p><div class="ttc-room-g">${[1, 2, 3].map((g) => chip(`data-rg="${g}"`, `${g}학년`, ttc.rg === g, ' sm')).join('')}</div>
@@ -2120,8 +2120,8 @@ $('ttc-main').addEventListener('click', (e) => {
   if (d.subj) ttc.subj = d.subj;
   else if (d.mode) ttc.mode = d.mode;
   else if (d.name) { ttc.name = d.name; ttc.own = false; }
-  else if (d.let) { const c = ttParse(ttc.name); ttc.name = c?.N ? `${d.let}${c.N}` : `${d.let}반`; ttc.own = false; }
-  else if (d.num != null) { const L = ttParse(ttc.name)?.L || 'A', N = +d.num; ttc.name = N ? `${L}${N}` : `${L}반`; ttc.own = false; }
+  else if (d.let) { const c = ttParse(ttc.name); ttc.name = c?.N ? `${d.let}${c.N}` : d.let; ttc.own = false; }
+  else if (d.num != null) { const L = ttParse(ttc.name)?.L || 'A', N = +d.num; ttc.name = N ? `${L}${N}` : L; ttc.own = false; }
   else if ('own' in d) { ttc.own = true; ttc.name = ''; }
   else if (d.rg) ttc.rg = +d.rg;
   else if (d.room) ttc.room = ttc.room === d.room ? '' : d.room;   // 다시 누르면 교실 지움

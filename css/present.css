@@ -476,3 +476,19 @@ body.pv-nocursor .pv-unfold { cursor: none; }
 @media (min-width: 761px) { .pv-lc::after { background: #fffdf8; } }
 .pv-lc-card { padding-top: clamp(10px, 1.2vw, 22px); padding-bottom: clamp(10px, 1.2vw, 22px); }
 .lc-h { margin: .1em 0 .35em; }
+
+/* 2026-12 사용자: 종류 칩(개념 · 확인 …)을 제목 앞 같은 줄에 → 위 여백 줄임 */
+.pv-lc-card { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; column-gap: .55em; }
+.pv-lc-card > .lc-kind { flex: none; }
+.pv-lc-card > .lc-h { flex: 1 1 0; min-width: 0; margin: 0 0 .35em; }
+.pv-lc-card > .lc-kind + .lc-h { margin-top: 0; }
+.pv-lc-card > .lc-kind { margin-bottom: .35em; }
+.pv-lc-card > .lc-body, .pv-lc-card > .lc-cc { flex: 0 0 100%; min-width: 0; }
+/* 개념 정리 카드도 수업 흐름 장과 같은 글자 크기 · 모양 (concept.css의 rem 크기를 em으로) */
+.pv-lc-card .cc-body { font-family: "STIX Two Text", "Noto Serif KR", "Nanum Myeongjo", serif; color: #111; line-height: 1.65; gap: .45em; }
+.pv-lc-card .cc-f { border-radius: 16px; padding: .35em 1.2em; gap: .3em; width: fit-content; max-width: 100%; }
+.pv-lc-card .cc-fl { font-size: 1.15em; }
+.pv-lc-card .cc-cap { font-size: .68em; }
+.pv-lc-card .cc-pt b { font-size: .76em; padding: 0 .6em; margin-right: .55em; }
+.pv-lc-card .cc-ex { padding-top: .3em; border-top: 2px dashed #e0d3bf; }
+.pv-lc-card .cc-ex-t { font-size: .76em; border-width: 2px; }

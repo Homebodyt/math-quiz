@@ -159,8 +159,8 @@ function draw() {
   $('pv-img').classList.toggle('hidden', e?.type !== 'page' || w);
   $('pv-ex').classList.toggle('hidden', e?.type !== 'ex' || w);
   $('pv-blank').classList.toggle('hidden', e?.type !== 'blank' && !w);
-  $('pv-cc').classList.toggle('hidden', e?.type !== 'cc' || w);
-  $('pv-lc').classList.toggle('hidden', e?.type !== 'lc' || w);
+  $('pv-cc').classList.add('hidden');   // 2026-12 사용자: 개념 정리도 수업 흐름 장과 같은 카드(같은 글자 크기 · 왼쪽 선 · 오른쪽 판서 칸)
+  $('pv-lc').classList.toggle('hidden', (e?.type !== 'lc' && e?.type !== 'cc') || w);
   // 064: 슬라이드 없는 수업(문제지 · 수업 흐름)은 왼쪽 위에 차시 제목 + 지금 단계가 늘 보임
   const lt = !!e && !(deck.pages || []).length;
   $('pv-stage').classList.toggle('lt', lt);
@@ -173,7 +173,7 @@ function draw() {
   else if (e.type === 'page') $('pv-img').src = deck.pages[e.i];
   else if (e.type === 'ex') drawEx(e.ex);
   else if (e.type === 'lc') { $('pv-lc-card').innerHTML = lessonSlideHtml(e.slide, esc); lcShow(e); fitLc(); $('pv-lc').scrollTop = 0; }
-  else if (e.type === 'cc') $('pv-cc').innerHTML = `<div class="pv-cc-card"><div class="cc-h">개념 정리</div><div class="cc-t">${esc(e.cc.category)}</div>${conceptHtml(e.cc.body)}</div>`;
+  else if (e.type === 'cc') { $('pv-lc-card').innerHTML = `<span class="lc-kind">개념 정리</span><div class="lc-h">${esc(e.cc.category)}</div><div class="lc-cc">${conceptHtml(e.cc.body)}</div>`; fitLc(); $('pv-lc').scrollTop = 0; }
   else $('pv-blank').className = `pv-blank bg-${e.bg || 'line'}`;
   if (w) $('pv-blank').className = 'pv-blank bg-plain';
   $('pv-pg').textContent = n ? `${idx + 1} / ${n}${e.type === 'ex' ? ` · 예제 ${exName(e.ex)}` : e.type === 'blank' ? ' · 빈 칠판' : e.type === 'cc' ? ' · 개념 정리' : e.type === 'lc' ? (e.slide.kind ? ` · ${e.slide.kind}` : '') : ''}${w ? ' · 빈 화면' : ''}` : '0 / 0';
@@ -206,7 +206,7 @@ function ltPad() {
   st.style.setProperty('--lt-b', Math.round(lt.getBoundingClientRect().bottom - (lt.offsetParent || st).getBoundingClientRect().top + Math.min(20, innerHeight * .025)) + 'px');
 }
 if (window.ResizeObserver) new ResizeObserver(() => ltPad()).observe($('pv-lt'));   // 숨겨졌다 보일 때 · 글꼴을 받은 뒤 다시 잼
-addEventListener('resize', () => { ltPad(); if (seq[idx]?.type === 'lc' && !$('pv-lc').classList.contains('hidden')) fitLc(); });
+addEventListener('resize', () => { ltPad(); if (['lc', 'cc'].includes(seq[idx]?.type) && !$('pv-lc').classList.contains('hidden')) fitLc(); });
 // 새로 나온 줄을 잠깐 연한 노란색으로(사용자 승인 B안: 학생 눈이 방금 나온 줄로)
 const lcFlash = (i) => { const el = document.querySelectorAll('#pv-lc-card .lc-s')[i]; if (!el) return; el.classList.remove('lc-new'); void el.offsetWidth; el.classList.add('lc-new'); };
 const lcShow = (e) => { document.querySelectorAll('#pv-lc-card .lc-s').forEach((el, i) => el.classList.toggle('lc-hide', i >= (e.shown || 0))); };
@@ -362,7 +362,7 @@ function barUi() {
 function setBarFold(v) {
   barFold = v; try { localStorage.setItem(BAR_FOLD_KEY, v ? '1' : '0'); } catch { /* 무시 */ }
   menuClose(); barUi();
-  setTimeout(() => { if (seq[idx]?.type === 'lc' && !$('pv-lc').classList.contains('hidden')) fitLc(); if (penOn) inkbarUi(); }, 350);
+  setTimeout(() => { if (['lc', 'cc'].includes(seq[idx]?.type) && !$('pv-lc').classList.contains('hidden')) fitLc(); if (penOn) inkbarUi(); }, 350);
 }
 $('pv-fold').addEventListener('click', (ev) => { ev.stopPropagation(); setBarFold(true); });
 $('pv-unfold').addEventListener('click', (ev) => { ev.stopPropagation(); setBarFold(false); });
@@ -533,7 +533,7 @@ probInk = new Ink(document.querySelector('.pv-prob-main'), saveInk);
 // 보여 줄 차례: 장 · 예제 · 빈 칠판
 // 064: 왼쪽 위 단계 표시 — 개념과 예제는 번갈아 나오므로 한 단계로
 const PHASES = ['도입', '개념 · 예제', '풀기', '마무리'];
-const PHASE_OF = { 시작: '도입', 도입: '도입', 개념: '개념 · 예제', 확인: '개념 · 예제', 요약: '개념 · 예제', 풀기: '풀기', 마무리: '마무리' };
+const PHASE_OF = { 시작: '-',   /* 첫 장은 단계 칩을 켜지 않음(2026-12 사용자) */ 도입: '도입', 개념: '개념 · 예제', 확인: '개념 · 예제', 요약: '개념 · 예제', 풀기: '풀기', 마무리: '마무리' };
 // 빈 칠판처럼 단계가 없는 장은 바로 앞 장의 단계를 따름, 문제지만으로 띄운 수업은 개념 카드 · 예제가 '개념 · 예제'
 function phaseOf(i) {
   for (let k = i; k >= 0; k--) { const e = seq[k]; if (e.phase) return e.phase; if (e.type === 'cc' || e.type === 'ex') return '개념 · 예제'; }

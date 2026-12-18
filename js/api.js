@@ -53,7 +53,7 @@ function evRow(ev) {
   if (!title) throw new Error('이름을 넣어 주세요.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(ev.day || '')) throw new Error('날짜를 골라 주세요.');
   return { kind: ['exam', 'task', 'etc'].includes(ev.kind) ? ev.kind : 'exam', title, subject: String(ev.subject || '').slice(0, 20), day: ev.day,
-    period: ev.period ? +ev.period : null, note: String(ev.note || '').trim().slice(0, 60), targets: ev.targets || [], units: ev.units || [], set_ids: ev.set_ids || [] };
+    period: ev.period ? +ev.period : null, note: String(ev.note || '').trim().slice(0, 60), detail: String(ev.detail || '').trim().slice(0, 1000), targets: ev.targets || [], units: ev.units || [], set_ids: ev.set_ids || [] };
 }
 // 학생용 함수는 실패를 {"error": "..."} 로 돌려준다
 function unwrap(res) {
@@ -320,7 +320,7 @@ const supabaseApi = {
   // 072 시험 · 수행평가 일정 (교사): 30일 전부터
   async listEvents() {
     const from = new Date(Date.now() - 30 * 864e5 + 9 * 36e5).toISOString().slice(0, 10);
-    return ok(await (await client()).from('events').select('id, kind, title, subject, day, period, note, targets, units, set_ids, created_at').gte('day', from).order('day').order('period', { nullsFirst: true }));
+    return ok(await (await client()).from('events').select('id, kind, title, subject, day, period, note, detail, targets, units, set_ids, created_at').gte('day', from).order('day').order('period', { nullsFirst: true }));
   },
   async saveEvent(ev) {
     const c = await client(), row = evRow(ev);
@@ -452,7 +452,7 @@ function load() {
   if (!db.events) {   // 072 일정 예시: 5일 뒤 확통 시험(범위 = 확통 학습지) · 16일 뒤 기타
     const d = (k) => new Date(Date.now() + 9 * 36e5 + k * 864e5).toISOString().slice(0, 10), now = new Date().toISOString();
     const st = db.sets.find((x) => (x.subject || '확률과 통계') === '확률과 통계' && /학습지|차시/.test(x.title));
-    db.events = [{ id: uid(), kind: 'exam', title: '1학기 중간고사', subject: '확률과 통계', day: d(5), period: 2, note: '교과서 10~29쪽 · 계산기 없음', targets: [], units: ['Ⅰ. 경우의 수'], set_ids: st ? [st.id] : [], created_at: now },
+    db.events = [{ id: uid(), kind: 'exam', title: '1학기 중간고사', subject: '확률과 통계', day: d(5), period: 2, note: '교과서 10~29쪽 · 계산기 없음', detail: '시험 시간 50분 · 객관식 15문항, 서술형 5문항\n컴퓨터용 사인펜 · 수정테이프를 챙겨요\n서술형은 풀이 과정을 꼭 써야 점수가 있어요', targets: [], units: ['Ⅰ. 경우의 수'], set_ids: st ? [st.id] : [], created_at: now },
       { id: uid(), kind: 'etc', title: '단원 점검 퀴즈', subject: '확률과 통계', day: d(16), period: null, note: '수업 시작 10분', targets: [], units: [], set_ids: [], created_at: now }];
     save(db);
   }
@@ -1005,7 +1005,7 @@ const demoApi = {
     const probs = new Map((db.problems || []).map((p) => [p.id, p]));
     const events = (db.events || []).filter((e) => e.day >= today && e.day <= end && (!e.targets?.length || e.targets.some((k) => keys.has(k))))
       .sort((a, b) => a.day.localeCompare(b.day) || (a.period || 0) - (b.period || 0))
-      .map((e) => ({ id: e.id, kind: e.kind, title: e.title, subject: e.subject, day: e.day, period: e.period, note: e.note, units: e.units || [],
+      .map((e) => ({ id: e.id, kind: e.kind, title: e.title, subject: e.subject, day: e.day, period: e.period, note: e.note, detail: e.detail || '', units: e.units || [], sets: (db.sets || []).filter((x) => (e.set_ids || []).includes(x.id)).map((x) => x.title),
         types: [...new Set((db.sets || []).filter((x) => (e.set_ids || []).includes(x.id)).flatMap((x) => (x.problem_ids || []).map((id) => probs.get(id)?.category)).filter(Boolean))] }));
     const now = Date.now(), lim = now + 61 * 864e5;
     const tasks = (db.tasks || []).filter((t) => !demoTaskOpen(t)).map((t) => {

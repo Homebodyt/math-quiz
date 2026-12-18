@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=73';
+import { api, isDemo, demoByUrl } from './api.js?v=74';
 import { problemHtml, bodyHtml, mathText, fracText } from './paper.js?v=15';
 import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
@@ -1471,6 +1471,18 @@ function evSerUnit(e) {
   const us = (e.units || []).length ? e.units : [...new Set(evScope(e).map((c) => unitOf(e.subject, c)[0]))];
   return us.find((u) => have.has(u));
 }
+// 줄을 누르면 펼침: 날짜 · 대상 범위(단원 · 차시 · 유형) · 자세한 안내 (2026-12 사용자 요청)
+let evOpen = null;
+function evDetail(e) {
+  const li = (k, v) => `<div class="ev-dl"><dt>${k}</dt><dd>${v}</dd></div>`;
+  let h = li('날짜', `${e.when}${e.n === 0 ? ' · 오늘' : ` · ${e.n}일 남음`}`);
+  if (e.kind === 'task' && String(e.id).startsWith('t')) h += li('제출', '이 시간이 되면 처음 화면에 수행평가 칸이 생겨 낼 수 있어요');
+  if ((e.units || []).length) h += li('범위 단원', esc(e.units.join(', ')));
+  if ((e.sets || []).length) h += li('범위 차시', esc(e.sets.join(', ')));
+  if (e.note) h += li('안내', esc(e.note));
+  const det = String(e.detail || '').trim();
+  return `<div class="ev-det">${h}${det ? `<p class="ev-detail">${esc(det)}</p>` : ''}</div>`;
+}
 function renderEvents() {
   // 2026-12 사용자: 가까운 2주(EV_NEAR) 안만 보이고 나머지(60일까지)는 [더 보기]. 2주 안이 없으면 가장 가까운 하나
   const all = evList(), ex = evExam();
@@ -1478,9 +1490,9 @@ function renderEvents() {
   if (!all.length) return;
   let near = all.filter((e) => e.n <= EV_NEAR); if (!near.length) near = all.slice(0, 1);
   const rest = all.slice(near.length), list = evMore ? all : near;
-  const row = (e) => `<div class="ev-row${e.n <= 7 ? ' soon' : ''}"><div class="ev-d"><b>${ddLabel(e.n)}</b></div>
+  const row = (e) => `<button type="button" class="ev-row${e.n <= 7 ? ' soon' : ''}${evOpen === e.id ? ' open' : ''}" data-ev-open="${esc(e.id)}" aria-expanded="${evOpen === e.id}"><div class="ev-d"><b>${ddLabel(e.n)}</b></div>
     <div class="ev-tx"><b><span class="ev-k ev-${e.kind}">${EV_KIND[e.kind]}</span>${esc(e.title)}</b>
-    <span>${e.when}${e.kind === 'exam' && (e.units || []).length ? ` · ${esc(e.units.join(', '))}` : ''}${e.note ? ` · <span class="ev-note">${esc(e.note)}</span>` : ''}</span></div></div>`;
+    <span>${e.when}${e.kind === 'exam' && (e.units || []).length ? ` · ${esc(e.units.join(', '))}` : ''}${e.note ? ` · <span class="ev-note">${esc(e.note)}</span>` : ''}</span></div><i class="ev-chev">⌄</i></button>${evOpen === e.id ? evDetail(e) : ''}`;
   let acts = '';
   if (ex) {
     const w = evWeak(ex), su = evSerUnit(ex);
@@ -1946,7 +1958,7 @@ const goHandler = (ev) => {
   else goRecType(c);
 };
 $('today-body').addEventListener('click', goHandler);
-$('ev-body').addEventListener('click', (ev) => { if (ev.target.closest('[data-ev-more]')) { evMore = !evMore; renderEvents(); return; } goHandler(ev); });
+$('ev-body').addEventListener('click', (ev) => { if (ev.target.closest('[data-ev-more]')) { evMore = !evMore; renderEvents(); return; } const o = ev.target.closest('[data-ev-open]'); if (o) { evOpen = evOpen === o.dataset.evOpen ? null : o.dataset.evOpen; renderEvents(); return; } goHandler(ev); });
 $('hm-sets').addEventListener('click', () => { doneFilter = 'all'; showSets(); });
 $('hm-note').addEventListener('click', () => showNotes());
 $('hm-ser').addEventListener('click', () => { serUnit = null; serSubj = null; showSeries(); });

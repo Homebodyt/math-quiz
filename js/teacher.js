@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl, COLLEAGUE_DOMAIN } from './api.js?v=73';
+import { api, isDemo, demoByUrl, COLLEAGUE_DOMAIN } from './api.js?v=74';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';
@@ -2493,7 +2493,7 @@ function openEv(ev) {
   const last = (homeCache.events || []).at(-1);
   const d0 = ev?.day || new Date(Date.now() + 9 * 36e5 + 7 * 864e5).toISOString().slice(0, 10);
   Object.assign(evf, { id: ev?.id || null, kind: ev?.kind || 'exam', title: ev?.title || '', subject: ev?.subject || last?.subject || ttLastSubjSafe(),
-    day: ev?.day || '', period: ev?.period || null, note: ev?.note || '', targets: [...(ev?.targets || [])], units: [...(ev?.units || [])], set_ids: [...(ev?.set_ids || [])],
+    day: ev?.day || '', period: ev?.period || null, note: ev?.note || '', detail: ev?.detail || '', targets: [...(ev?.targets || [])], units: [...(ev?.units || [])], set_ids: [...(ev?.set_ids || [])],
     month: d0.slice(0, 7) });
   $('ev-title').textContent = ev ? '일정 고치기' : '일정 넣기';
   $('ev-ok').textContent = ev ? '바꾸기' : '넣기';
@@ -2541,7 +2541,8 @@ function drawEv() {
       + (ss.length ? `<details class="ev-sets"${evf.set_ids.length ? ' open' : ''}><summary>차시로 고르기${evf.set_ids.length ? ` · ${evf.set_ids.length}개` : ''}</summary><div class="ttc-chips">${ss.map((x) => chip(`data-eset="${esc(x.id)}"`, x.title, evf.set_ids.includes(x.id), ' sm')).join('')}</div></details>` : '')
       + (!us.length && !ss.length ? '<p class="muted small">이 과목은 아직 고를 단원 · 차시가 없어요.</p>' : '');
   }
-  h += `<p class="ttc-cap">한 줄 안내 <span class="muted small">(선택)</span></p><input id="ev-note" type="text" maxlength="60" autocomplete="off" value="${esc(evf.note)}" placeholder="${evf.kind === 'exam' ? '예: 교과서 10~44쪽 · 계산기 없음' : '예: 준비물 태블릿'}">`;
+  h += `<p class="ttc-cap">한 줄 안내 <span class="muted small">(선택)</span></p><input id="ev-note" type="text" maxlength="60" autocomplete="off" value="${esc(evf.note)}" placeholder="${evf.kind === 'exam' ? '예: 교과서 10~44쪽 · 계산기 없음' : '예: 준비물 태블릿'}">
+    <p class="ttc-cap">자세한 안내 <span class="muted small">(선택 · 학생이 일정을 누르면 보여요)</span></p><textarea id="ev-detail" rows="4" maxlength="1000" placeholder="예: 시험 시간 50분 · 객관식 15문항, 서술형 5문항&#10;준비물: 컴퓨터용 사인펜">${esc(evf.detail)}</textarea>`;
   $('ev-main').innerHTML = h;
 }
 const evToggle = (arr, v) => { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); };
@@ -2566,6 +2567,7 @@ $('ev-main').addEventListener('click', (e) => {
 $('ev-main').addEventListener('input', (e) => {
   if (e.target.id === 'ev-name') evf.title = e.target.value;
   if (e.target.id === 'ev-note') evf.note = e.target.value;
+  if (e.target.id === 'ev-detail') evf.detail = e.target.value;
 });
 $('form-ev').addEventListener('submit', async (e) => {
   e.preventDefault();

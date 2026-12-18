@@ -2588,3 +2588,15 @@ main.wrap > #view-login.card { width: 100%; margin: 40px auto 0; flex: none; }
 #events .ev-ty em { font-size: .74rem; }
 #events .ev-ser { align-self: flex-start; background: none; border: 0; padding: 2px 0; font: inherit; font-size: .8rem; font-weight: 700; color: #8a5a2b; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 #events .ev-more { display: block; width: 100%; margin: 0; padding: 7px 0 3px; border: 0; border-top: 1px solid #efe6d8; border-radius: 0; background: none; font: inherit; font-size: .8rem; font-weight: 700; color: #8a5a2b; text-align: center; cursor: pointer; }
+/* 074 일정 누르면 펼치기 */
+#events .ev-row { width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid #efe6d8; border-radius: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; }
+#events .ev-row:first-of-type { border-top: 0; }
+#events .ev-chev { flex: none; font-style: normal; font-size: .9rem; color: #b9a184; transition: transform .15s; }
+#events .ev-row.open .ev-chev { transform: rotate(180deg); }
+#events .ev-det { margin: 0 0 8px 60px; padding: 8px 12px; background: #faf5ec; border-radius: 12px; font-size: .8rem; }
+#events .ev-dl { display: flex; gap: 10px; padding: 2px 0; }
+#events .ev-dl dt { flex: none; width: 64px; color: var(--muted); }
+#events .ev-dl dd { margin: 0; flex: 1; min-width: 0; }
+#events .ev-detail { margin: 6px 0 0; padding-top: 6px; border-top: 1px dashed #e6dccb; white-space: pre-wrap; line-height: 1.55; }
+.dlg-ev textarea { width: 100%; box-sizing: border-box; font: inherit; }
+@media (max-width: 380px) { #events .ev-det { margin-left: 0; } }

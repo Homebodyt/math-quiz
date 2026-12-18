@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl } from './api.js?v=72';
+import { api, isDemo, demoByUrl } from './api.js?v=73';
 import { problemHtml, bodyHtml, mathText, fracText } from './paper.js?v=15';
 import { Pad, drawWorkThumb, workIsEmpty, nextPadBg, padBgName } from './pad.js?v=3';
 import { setupBack } from './back.js?v=5';
@@ -1434,7 +1434,8 @@ const fewNames = (xs, n = 2) => xs.slice(0, n).map((x) => esc(x.c)).join(' · ')
 // ---------------- 다가오는 일정 (072, 2026-12 사용자: 시험 · 수행평가 일정 + D-day) ----------------
 // 교사가 넣은 일정(30일 안, 내 학년 · 반 · 수업반) + 앞으로 열릴 수행평가 제출 예약. 7일 안은 진하게.
 // 시험 범위(단원 · 차시)가 있으면 범위 유형 중 약한 것 3개 → 유형별 연습, 범위 단원 문제집. D-14부터 오늘 할 일 '시험 대비'.
-let lastEvents = null;
+let lastEvents = null, evMore = false;
+const EV_NEAR = 14;   // 처음에 보이는 범위(일)
 const EV_KIND = { exam: '시험', task: '수행평가', etc: '안내' };
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
 const evDay = (d) => { const [y, m, dd] = d.split('-').map(Number); return `${m}/${dd}(${WD[new Date(Date.UTC(y, m - 1, dd)).getUTCDay()]})`; };
@@ -1471,9 +1472,12 @@ function evSerUnit(e) {
   return us.find((u) => have.has(u));
 }
 function renderEvents() {
-  const list = evList().slice(0, 4), ex = evExam();
-  $('events').classList.toggle('hidden', !list.length);
-  if (!list.length) return;
+  // 2026-12 사용자: 가까운 2주(EV_NEAR) 안만 보이고 나머지(60일까지)는 [더 보기]. 2주 안이 없으면 가장 가까운 하나
+  const all = evList(), ex = evExam();
+  $('events').classList.toggle('hidden', !all.length);
+  if (!all.length) return;
+  let near = all.filter((e) => e.n <= EV_NEAR); if (!near.length) near = all.slice(0, 1);
+  const rest = all.slice(near.length), list = evMore ? all : near;
   const row = (e) => `<div class="ev-row${e.n <= 7 ? ' soon' : ''}"><div class="ev-d"><b>${ddLabel(e.n)}</b></div>
     <div class="ev-tx"><b><span class="ev-k ev-${e.kind}">${EV_KIND[e.kind]}</span>${esc(e.title)}</b>
     <span>${e.when}${e.kind === 'exam' && (e.units || []).length ? ` · ${esc(e.units.join(', '))}` : ''}${e.note ? ` · <span class="ev-note">${esc(e.note)}</span>` : ''}</span></div></div>`;
@@ -1483,7 +1487,8 @@ function renderEvents() {
     if (w.length || su) acts = `<div class="ev-acts"><p class="ev-al">${esc(ex.title)} 범위에서 먼저 볼 유형</p><div class="ev-tys">${w.map((x) => `<button type="button" class="ev-ty" data-go="go=${x.p ? 'prac' : 'type'}&c=${encodeURIComponent(x.c)}"><span>${esc(x.c)}</span><em>${x.acc == null ? '안 풀어 봄' : `${x.acc}%`}</em> ›</button>`).join('')}</div>
       ${su ? `<button type="button" class="ev-ser" data-go="go=series&c=${encodeURIComponent(su)}&sj=${encodeURIComponent(ex.subject)}">범위 단원 문제집 · ${esc(su)} ›</button>` : ''}</div>`;
   }
-  $('ev-body').innerHTML = list.map(row).join('') + acts;
+  const more = rest.length ? `<button type="button" class="ev-more" data-ev-more>${evMore ? '접기 ⌃' : `다른 일정 ${rest.length}개 더 보기 ⌄`}</button>` : '';
+  $('ev-body').innerHTML = list.map(row).join('') + more + acts;
 }
 
 function renderHome() {
@@ -1941,7 +1946,7 @@ const goHandler = (ev) => {
   else goRecType(c);
 };
 $('today-body').addEventListener('click', goHandler);
-$('ev-body').addEventListener('click', goHandler);
+$('ev-body').addEventListener('click', (ev) => { if (ev.target.closest('[data-ev-more]')) { evMore = !evMore; renderEvents(); return; } goHandler(ev); });
 $('hm-sets').addEventListener('click', () => { doneFilter = 'all'; showSets(); });
 $('hm-note').addEventListener('click', () => showNotes());
 $('hm-ser').addEventListener('click', () => { serUnit = null; serSubj = null; showSeries(); });

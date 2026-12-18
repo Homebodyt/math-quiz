@@ -1,4 +1,4 @@
-import { api, isDemo, demoByUrl, COLLEAGUE_DOMAIN } from './api.js?v=72';
+import { api, isDemo, demoByUrl, COLLEAGUE_DOMAIN } from './api.js?v=73';
 import { esc, imgHtml, CHOICE_MARKS } from './grade.js';
 import { resizeImage } from './image.js';
 import { drawWorkThumb } from './pad.js?v=3';

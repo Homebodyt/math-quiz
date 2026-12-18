@@ -1000,14 +1000,14 @@ const demoApi = {
   async getMyEvents(no, name, pin) {
     if ((await this.checkStudent(no, name, pin)).status !== 'ok') throw new Error('처음 화면에서 비밀번호를 먼저 정하세요.');
     const db = load(); no = String(no).trim();
-    const today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), end = new Date(Date.now() + 9 * 36e5 + 30 * 864e5).toISOString().slice(0, 10);
+    const today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), end = new Date(Date.now() + 9 * 36e5 + 60 * 864e5).toISOString().slice(0, 10);
     const keys = new Set(['y:' + no[0], 'c:' + no.slice(0, 3), ...(db.groups || []).filter((g) => g.members.includes(no)).map((g) => 'g:' + g.id)]);
     const probs = new Map((db.problems || []).map((p) => [p.id, p]));
     const events = (db.events || []).filter((e) => e.day >= today && e.day <= end && (!e.targets?.length || e.targets.some((k) => keys.has(k))))
       .sort((a, b) => a.day.localeCompare(b.day) || (a.period || 0) - (b.period || 0))
       .map((e) => ({ id: e.id, kind: e.kind, title: e.title, subject: e.subject, day: e.day, period: e.period, note: e.note, units: e.units || [],
         types: [...new Set((db.sets || []).filter((x) => (e.set_ids || []).includes(x.id)).flatMap((x) => (x.problem_ids || []).map((id) => probs.get(id)?.category)).filter(Boolean))] }));
-    const now = Date.now(), lim = now + 31 * 864e5;
+    const now = Date.now(), lim = now + 61 * 864e5;
     const tasks = (db.tasks || []).filter((t) => !demoTaskOpen(t)).map((t) => {
       const w = (t.windows || []).filter((x) => +new Date(x.s) > now && +new Date(x.s) < lim).sort((a, b) => a.s.localeCompare(b.s))[0];
       return w && { id: t.id, title: t.title, subject: t.subject, s: w.s, e: w.e };

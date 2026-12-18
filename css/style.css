@@ -2587,3 +2587,4 @@ main.wrap > #view-login.card { width: 100%; margin: 40px auto 0; flex: none; }
 #events .ev-ty span { font-size: .82rem; font-weight: 700; color: var(--text); }
 #events .ev-ty em { font-size: .74rem; }
 #events .ev-ser { align-self: flex-start; background: none; border: 0; padding: 2px 0; font: inherit; font-size: .8rem; font-weight: 700; color: #8a5a2b; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+#events .ev-more { display: block; width: 100%; margin: 0; padding: 7px 0 3px; border: 0; border-top: 1px solid #efe6d8; border-radius: 0; background: none; font: inherit; font-size: .8rem; font-weight: 700; color: #8a5a2b; text-align: center; cursor: pointer; }
